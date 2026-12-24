@@ -72,6 +72,9 @@ export interface GameEventMap {
   structureBuilt: { kind: StructureKind; plotId: number };
   structureDamaged: { kind: StructureKind; plotId: number };
 
+  /** On gentler difficulties, reaching zero health or sanity: the player blacked out and woke somewhere safe. */
+  playerCollapsed: { cause: 'health' | 'sanity'; wokeAt: GridPoint };
+
   // End of game
   gameEnded: { ending: NonNullable<GameState['ending']> };
 }

@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import type { GridPoint } from '../../core/grid';
-import { inBounds, tileIndex } from '../../core/grid';
+import { NEIGHBOUR_STEPS, inBounds, tileIndex } from '../../core/grid';
 import { SEA_LEVEL, Terrain } from '../../world/types';
 import type { Building, IslandData } from '../../world/types';
 import { clamp, lerp } from './maths';
@@ -23,6 +23,8 @@ const MINIMUM_PIER_CLEARANCE = 0.3;
 /** Radius, in tiles, over which the ground is averaged to find the level at which mist settles. */
 const MIST_FLOOR_BLUR_RADIUS = 5;
 const MIST_FLOOR_BLUR_PASSES = 2;
+/** Tiles this close to the open sea count as coast, so waves break there and not on inland pools. */
+const COAST_WIDTH = 3;
 /** Height step while marching a ray towards the ground, in world units. */
 const RAY_MARCH_STEP = 0.3;
 
@@ -32,7 +34,7 @@ export class HeightField {
   readonly latticeSize: number;
   /** Ground height at each lattice point (the sea bed where there is a pier). */
   readonly latticeHeights: Float32Array;
-  /** Red: ground height. Green: level at which mist settles. Covers the island once, linearly filtered. */
+  /** Red: ground height. Green: level at which mist settles. Blue: 1 near the open sea, 0 by inland pools. Covers the island once, linearly filtered. */
   readonly texture: THREE.DataTexture;
 
   private readonly tileGround: Float32Array;
@@ -138,17 +140,19 @@ export class HeightField {
 
   private buildTexture(): THREE.DataTexture {
     const { latticeSize, size } = this;
-    const data = new Uint16Array(latticeSize * latticeSize * 2);
+    const nearSea = tilesNearOpenSea(this.tileGround, size);
+    const data = new Uint16Array(latticeSize * latticeSize * 4);
     for (let row = 0; row < latticeSize; row++) {
       for (let column = 0; column < latticeSize; column++) {
         const lattice = row * latticeSize + column;
         const tileX = Math.min(size - 1, column >> 1);
         const tileY = Math.min(size - 1, row >> 1);
-        data[lattice * 2] = THREE.DataUtils.toHalfFloat(this.latticeHeights[lattice]!);
-        data[lattice * 2 + 1] = THREE.DataUtils.toHalfFloat(this.mistFloor[tileIndex(size, tileX, tileY)]!);
+        data[lattice * 4] = THREE.DataUtils.toHalfFloat(this.latticeHeights[lattice]!);
+        data[lattice * 4 + 1] = THREE.DataUtils.toHalfFloat(this.mistFloor[tileIndex(size, tileX, tileY)]!);
+        data[lattice * 4 + 2] = THREE.DataUtils.toHalfFloat(nearSea[tileIndex(size, tileX, tileY)]!);
       }
     }
-    const texture = new THREE.DataTexture(data, latticeSize, latticeSize, THREE.RGFormat, THREE.HalfFloatType);
+    const texture = new THREE.DataTexture(data, latticeSize, latticeSize, THREE.RGBAFormat, THREE.HalfFloatType);
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
@@ -235,4 +239,33 @@ function blurredGround(ground: Float32Array, size: number): Float32Array {
     source = blurred;
   }
   return source;
+}
+
+/** Marks every tile under the open sea (connected to the map's edge) and the strip of coast around it with 1. */
+function tilesNearOpenSea(ground: Float32Array, size: number): Uint8Array {
+  const isNearSea = new Uint8Array(ground.length);
+  const isWater = (x: number, y: number): boolean => inBounds(size, x, y) && ground[tileIndex(size, x, y)]! < SEA_LEVEL;
+  let frontier: GridPoint[] = [{ x: 0, y: 0 }];
+  isNearSea[0] = 1;
+  const spread = (canEnter: (x: number, y: number) => boolean): void => {
+    const next: GridPoint[] = [];
+    for (const { x, y } of frontier) {
+      for (const step of NEIGHBOUR_STEPS) {
+        const neighbour = { x: x + step.x, y: y + step.y };
+        if (!inBounds(size, neighbour.x, neighbour.y) || !canEnter(neighbour.x, neighbour.y)) continue;
+        const index = tileIndex(size, neighbour.x, neighbour.y);
+        if (isNearSea[index]) continue;
+        isNearSea[index] = 1;
+        next.push(neighbour);
+      }
+    }
+    frontier = next;
+  };
+  while (frontier.length > 0) spread(isWater);
+  for (let ring = 0; ring < COAST_WIDTH; ring++) {
+    frontier = [];
+    isNearSea.forEach((near, index) => { if (near) frontier.push({ x: index % size, y: Math.floor(index / size) }); });
+    spread(() => true);
+  }
+  return isNearSea;
 }

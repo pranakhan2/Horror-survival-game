@@ -15,6 +15,8 @@ import { isEmissive, materialsOf } from './surfaceMaterials';
 /** Lights fade out between these distances from the camera target, in tiles, so hand-overs are invisible. */
 const LIGHT_FADE_START = 13;
 const LIGHT_FADE_END = 20;
+/** Real lights burn this far above their lamp, so the lamp's own fittings are not scorched white, in world units. */
+const LIGHT_RAISE = 0.45;
 /** Halos are drawn out to this distance from the camera target, in tiles. */
 const HALO_REACH = 34;
 /** Painted light pool: triangles per edge, and height above the ground to avoid flicker. */
@@ -166,7 +168,8 @@ export class LampGlow {
       const look = LAMP_LOOKS[spot.size];
       const strength = (spot.alwaysLit ? 1 : lampStrength) * flameFlicker(time, index * 1.7);
       halos.add(spot.position, look.haloSize, spot.colour, look.haloAlpha * strength, 'glow');
-      lights.request(spot.position, spot.colour, look.lightIntensity * strength, look.lightReach, distance + 1);
+      const lightPlace = spot.position.clone().setY(spot.position.y + LIGHT_RAISE);
+      lights.request(lightPlace, spot.colour, look.lightIntensity * strength, look.lightReach, distance + 1);
     };
     this.spots.forEach(showSpot);
     [...this.extraSpots.values()].forEach(showSpot);

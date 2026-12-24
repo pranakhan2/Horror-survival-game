@@ -290,3 +290,31 @@ export const PLAYER_LOOKS_WRONG = [
   "You were humming just now. You came in humming. I'd as soon you didn't know the tune.",
   "You said 'we'. I asked how you were, and you said 'we are well'. You don't remember that, do you?",
 ] as const;
+
+/** "Someone sent me a funeral notice." From those who did not, and from the one who did but will not say so yet. */
+export const NOTICE_DENIALS = [
+  "A notice? With a black edge? No. That wasn't me. I'd have told you to stay where you were.",
+  "Not I. But somebody took trouble over it. There were three people left who'd have known your address, and I've seen two of them since, down on the shore.",
+  "I wondered who'd got you here. I thought it might have been them. They write a lovely letter.",
+] as const;
+export const NOTICE_EVASIONS = [
+  "Did they. Well. I expect whoever it was had a reason. I expect that they've been sorry since. Was there something else?",
+  "The black-edged kind? They don't make that stock any more. I mean, I shouldn't think they do.",
+] as const;
+
+/** "The four green stones. Do you know where any of them went?" {fragmentSite} {where} */
+export const FRAGMENT_LEAD_ANSWERS = [
+  "One went by my window that night, wrapped in somebody's sleeve, and it lit up the inside of the cloth. He was making for {fragmentSite}, {where}. He was running, and it was as if the ground was going the other way.",
+  "I'd not tell just anybody. {fragmentSite}, {where}. One of the families had a hidey-hole there from the bootlegging, the real bootlegging. If a Key's anywhere, it's in that.",
+  "I found one of them dead on the road, and his hands were cupped, like this, round nothing. There was a trail in the dew where a thing had been dragged off toward {fragmentSite}, {where}. I let it go. I'm telling you so that I'm not the only one who knows.",
+  "There's a hum. You can hear it when you put your head to the ground out by {fragmentSite}, {where}. I'd thought it was the generator. There's no generator there.",
+] as const;
+export const NO_FRAGMENT_LEADS = [
+  "Green stone? No. And I've looked, too. I'd have liked to have it to throw in the sea, until I thought about who'd be there to catch it.",
+] as const;
+
+/** Short answers to being asked along when the answer is no. */
+export const CLOSED_DOOR = "There is no one there. There is a coat on a chair, and for a moment that was enough.";
+
+/** Spoken by a resident on their way back from being lost. */
+export const COMING_HOME = "Take me back, would you? I know the way. That's what frightens me, I know the way everywhere.";

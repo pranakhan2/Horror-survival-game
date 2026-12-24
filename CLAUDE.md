@@ -10,6 +10,12 @@ and overrun after a cult ritual went wrong.
 The game is set in Lovecraft's own mythos, as a quiet sequel to *The Shadow over Innsmouth*.
 `docs/LORE.md` is the lore bible: all player-facing text, names and visual motifs must agree with it.
 
+## Design intent
+
+Casual, exploratory, about looking and finding. Not a roguelike: the default difficulty is forgiving and
+collapse is a setback, not the end. Difficulty levels live in `src/sim/difficulty.ts`; any number that makes
+the game harder or easier should be scaled through `difficultyOf(state)`.
+
 ## Commands
 
 - `npm run dev`: dev server

@@ -90,7 +90,7 @@ void main() {
   colour *= mix(vec3(1.0), vec3(0.94, 0.985, 1.05), combat);
 
   // --- Vignette and grain. ---
-  float vignette = edge * edge * (0.3 + 0.14 * combat + unease * (0.4 + 0.12 * breath));
+  float vignette = edge * edge * (0.3 + 0.14 * combat + unease * (0.32 + 0.12 * breath));
   colour *= 1.0 - min(vignette, 0.92);
   float grain = hash(gl_FragCoord.xy + fract(time * 7.13) * 317.0) - 0.5;
   colour += grain * (0.032 + 0.05 * unease) * (1.0 - 0.6 * luminance);

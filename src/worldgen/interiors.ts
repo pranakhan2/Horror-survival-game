@@ -297,10 +297,10 @@ function rotationFacing(direction: Direction): number {
 function furnishFromPlan(room: Room, plan: RoomPlan): void {
   const { building, rng } = room;
   for (const device of plan.devices ?? []) room.addDevice(device);
+  if (BUILDINGS_WITH_BEDS.has(building.kind)) room.addBed();
   for (const container of plan.containers) {
     if (rng.chance(container.chance ?? 1)) room.addContainer(container.kind, container.lootTable);
   }
-  if (BUILDINGS_WITH_BEDS.has(building.kind)) room.addBed();
   if (BUILDINGS_WITH_RUGS.has(building.kind) && rng.chance(0.6)) room.addFloorCovering('rug', room.tileAt(1, 0));
   if (building.kind === 'crypt') dressCrypt(room);
   for (const { kind, placement, count, isOpaque } of plan.furniture) {

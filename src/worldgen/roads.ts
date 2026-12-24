@@ -5,7 +5,7 @@
 import { GridPoint, distance } from '../core/grid';
 import { findPath } from '../core/pathfinding';
 import type { Rng } from '../core/rng';
-import { Site, SiteKind, Terrain } from '../world/types';
+import { MAP_SIZE, Site, SiteKind, Terrain } from '../world/types';
 import { doorstep } from './buildings';
 import { IslandDraft, ORTHOGONAL_STEPS, expandRect, forEachTile } from './draft';
 import { NoiseField } from './noise';
@@ -24,6 +24,8 @@ const CLAIMED_GROUND_COST = 10;
 const SHORELINE_COST = 5;
 /** Random cost that makes routes wander instead of running straight. */
 const WANDER_COST = 3;
+/** The search revisits tiles as it finds cheaper ways in, so it needs well over one expansion per tile. */
+export const MAXIMUM_ROUTE_EXPANSIONS = MAP_SIZE * MAP_SIZE * 10;
 /** Causeway height where a route crosses a marsh pool. */
 const CAUSEWAY_ELEVATION = 0.25;
 /** A route that has left the network for this many tiles deserves a signpost where it rejoins. */
@@ -72,7 +74,7 @@ function layRoute(draft: IslandDraft, wander: NoiseField, from: GridPoint, to: G
     knownCosts.set(tile, cost);
     return cost;
   };
-  const route = findPath(from, to, { size: draft.size, costOf });
+  const route = findPath(from, to, { size: draft.size, costOf, maxExpansions: MAXIMUM_ROUTE_EXPANSIONS });
   if (!route) return false;
   noteJunction(draft, route);
   surfaceRoute(draft, [from, ...route], surface);

@@ -72,7 +72,8 @@ function nearestToRay<T>(
     const { base, height, radius } = capsuleOf(candidate);
     foot.copy(base).setY(base.y + 0.15);
     head.copy(base).setY(base.y + Math.max(height - 0.15, 0.2));
-    const miss = Math.sqrt(ray.distanceSqToSegment(foot, head)) / radius;
+    // Rounding can push a dead-centre hit fractionally below zero, hence the clamp.
+    const miss = Math.sqrt(Math.max(0, ray.distanceSqToSegment(foot, head))) / radius;
     if (miss >= bestMiss) continue;
     best = candidate;
     bestMiss = miss;

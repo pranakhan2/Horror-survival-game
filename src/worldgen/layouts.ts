@@ -152,6 +152,25 @@ function clearGround(
   });
 }
 
+/** Raises a low, broad rise under a site that ought to stand on high ground. */
+function raiseKnoll(draft: IslandDraft, centre: GridPoint, flatRadius: number): void {
+  const knollHeight = 3;
+  const slope = 0.3;
+  const reach = flatRadius + knollHeight / slope;
+  forEachTileInCircle(centre, reach, (x, y) => {
+    if (!draft.isLand(x, y)) return;
+    const tile = draft.index(x, y);
+    const downhill = Math.max(0, distance(centre, { x, y }) - flatRadius) * slope;
+    const height = Math.min(knollHeight - downhill, draft.coastDistance[tile]! * slope);
+    if (height <= draft.elevation[tile]! || draft.heightLocked[tile] === 1) return;
+    draft.elevation[tile] = height;
+    const wasWet = draft.terrain[tile] === Terrain.Marsh || draft.terrain[tile] === Terrain.ShallowWater;
+    if (!wasWet || height < 0.6) return;
+    draft.terrain[tile] = Terrain.Grass;
+    draft.unblock(x, y);
+  });
+}
+
 function setAnchor(draft: IslandDraft, site: Site, tile: GridPoint): void {
   draft.siteAnchors[site.id] = tile;
   draft.keepClear(tile.x, tile.y);
@@ -209,7 +228,11 @@ function layOutDock(context: LayoutContext, dock: DockPlan): void {
   for (let row = -4; row <= -2; row++) {
     for (const column of [0, 1]) {
       const { x, y } = dockTile(dock, row, column);
-      paveStreetTile(draft, x, y);
+      if (!draft.isLand(x, y)) continue;
+      // Unlike a village street, the landing runs right down to the waterline.
+      draft.terrain[draft.index(x, y)] = Terrain.Road;
+      draft.unblock(x, y);
+      draft.keepClear(x, y);
     }
   }
   setAnchor(draft, site, dockTile(dock, -4, 0));
@@ -445,6 +468,7 @@ function layOutLighthouse(context: LayoutContext): void {
 /** The Order's gate circle: an altar ringed by pillars on bare stone. */
 function layOutRitualSite(context: LayoutContext): void {
   const { draft, site, rng } = context;
+  raiseKnoll(draft, site.centre, site.radius);
   clearGround(draft, rng, site.centre, site.radius - 1, Terrain.Rock, []);
   draft.addDevice({ kind: 'ritual_altar', tile: site.centre, siteId: site.id, buildingId: null, rotation: rng.range(0, Math.PI * 2) });
   for (const tile of ringOfTiles(site.centre, RITUAL_RING_RADIUS, RITUAL_PILLAR_COUNT, rng.range(0, 1))) {
@@ -460,6 +484,7 @@ function layOutRitualSite(context: LayoutContext): void {
 /** The ring the settlers never touched: five carved stones among plain ones. */
 function layOutStandingStones(context: LayoutContext): void {
   const { draft, site, rng } = context;
+  raiseKnoll(draft, site.centre, site.radius);
   clearGround(draft, rng, site.centre, site.radius, Terrain.Grass, [Terrain.Rock]);
   const ring = ringOfTiles(site.centre, RUNE_RING_RADIUS, RUNE_STONE_COUNT * 2, rng.range(0, 1));
   const glyphs = rng.shuffled(Array.from({ length: RUNE_STONE_COUNT }, (_, glyph) => glyph));

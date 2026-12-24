@@ -6,6 +6,7 @@ import { GridPoint, tileIndex } from '../core/grid';
 import { findPath } from '../core/pathfinding';
 import { Prop, PropKind, Terrain } from '../world/types';
 import { doorstep } from './buildings';
+import { MAXIMUM_ROUTE_EXPANSIONS } from './roads';
 import { IslandDraft, ORTHOGONAL_STEPS } from './draft';
 
 /** Scenery that may be removed to open a path. Anything else that blocks stays. */
@@ -71,6 +72,7 @@ function openWay(draft: IslandDraft, from: GridPoint, target: GridPoint): boolea
   const route = findPath(from, target, {
     size: draft.size,
     allowDiagonals: false,
+    maxExpansions: MAXIMUM_ROUTE_EXPANSIONS,
     costOf: (x, y) => {
       const tile = draft.index(x, y);
       if (draft.blocked[tile] === 0 || tile === targetTile) return 1;

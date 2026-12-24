@@ -1,0 +1,167 @@
+/**
+ * What happens when the player lays hands on a device. Those that need a decision
+ * become the "active device", and choices.ts offers what can be done with them.
+ */
+import {
+  ALTAR_CARD, DEVICE_LINES, FERRY_ARRIVES, GRAVE_BEAT, GRAVE_JOURNAL, HIEROPHANT_STANDS, LAMP_LIT, RADIO_CONTACT, SHRINE_CARD,
+  STONES_RIGHT, STONES_WRONG,
+} from '../../content/text/storyText';
+import { glyphName } from '../../content/text/runes';
+import type { DeviceSpot } from '../../world/types';
+import type { SimContext } from '../context';
+import { countItem } from '../inventory';
+import { livingMonsters } from '../queries';
+import type { LogTone } from '../events';
+import type { InteractableState } from '../types';
+import { changeSanity, takeFromPack } from './effects';
+import { FLAGS, flagSet } from './flags';
+import { writeJournal } from './journal';
+import { readUnclesDesk, recallFerry, showCard } from './mainStory';
+import { fill, worldSlots } from './phrases';
+import { devicesOfKind } from './places';
+import { startStonesQuest } from './runes';
+import { SANITY } from './tuning';
+
+export function useDevice(ctx: SimContext, device: DeviceSpot): void {
+  ctx.state.flags[FLAGS.activeDevice] = device.id;
+  switch (device.kind) {
+    case 'generator': return tendGenerator(ctx, device);
+    case 'lighthouse_lamp': return lightLamp(ctx, device);
+    case 'radio_transmitter': return callMainland(ctx, device);
+    case 'rune_stone': return touchStone(ctx, device);
+    case 'uncle_desk': return searchDesk(ctx, device);
+    case 'grave': return visitGrave(ctx, device);
+    case 'ritual_altar': return standAtAltar(ctx, device);
+    case 'shrine': return isActivated(ctx, device) ? say(ctx, DEVICE_LINES.shrineQuiet) : showCard(ctx, 'shrine', SHRINE_CARD);
+    case 'ferry_ramp': return standAtRamp(ctx, device);
+  }
+}
+
+function progressOf(ctx: SimContext, device: DeviceSpot): InteractableState {
+  return (ctx.state.interactables[device.id] ??= {});
+}
+
+export function isActivated(ctx: SimContext, device: DeviceSpot): boolean {
+  return ctx.state.interactables[device.id]?.activated === true;
+}
+
+/** Marks a device as having done its work, and announces it the first time. */
+export function activate(ctx: SimContext, device: DeviceSpot): void {
+  if (isActivated(ctx, device)) return;
+  progressOf(ctx, device).activated = true;
+  ctx.events.emit('deviceActivated', { interactableId: device.id });
+}
+
+function say(ctx: SimContext, text: string, tone: LogTone = 'neutral'): void {
+  ctx.events.emit('log', { text, tone });
+}
+
+/** Fits whatever the player has brought; starts when both parts are in. */
+function tendGenerator(ctx: SimContext, generator: DeviceSpot): void {
+  if (isActivated(ctx, generator)) return say(ctx, DEVICE_LINES.generatorRunning);
+  const progress = progressOf(ctx, generator);
+  const fitted = (progress.fitted ??= []);
+  for (const [part, line] of [['fuel_can', DEVICE_LINES.generatorFuel], ['fuse', DEVICE_LINES.generatorFuse]] as const) {
+    if (fitted.includes(part) || !takeFromPack(ctx, [{ item: part, quantity: 1 }])) continue;
+    fitted.push(part);
+    say(ctx, line, 'good');
+  }
+  const hasFuel = fitted.includes('fuel_can');
+  const hasFuse = fitted.includes('fuse');
+  if (hasFuel && hasFuse) {
+    say(ctx, DEVICE_LINES.generatorStarts, 'good');
+    activate(ctx, generator);
+  } else {
+    say(ctx, hasFuse ? DEVICE_LINES.generatorNeedsFuel : hasFuel ? DEVICE_LINES.generatorNeedsFuse : DEVICE_LINES.generatorNeedsBoth);
+  }
+}
+
+/** A site with no generator of its own is taken to have power. */
+function hasPower(ctx: SimContext, siteId: number): boolean {
+  const generators = devicesOfKind(ctx, 'generator').filter((d) => d.siteId === siteId);
+  return generators.length === 0 || generators.some((generator) => isActivated(ctx, generator));
+}
+
+function lightLamp(ctx: SimContext, lamp: DeviceSpot): void {
+  if (isActivated(ctx, lamp)) return say(ctx, DEVICE_LINES.lampLitAlready);
+  if (!hasPower(ctx, lamp.siteId)) return say(ctx, DEVICE_LINES.noPower);
+  ctx.state.flags[FLAGS.lighthouseLit] = true;
+  changeSanity(ctx, SANITY.lampLit);
+  writeJournal(ctx, 'event', LAMP_LIT.title, fill(LAMP_LIT.text, worldSlots(ctx)));
+  showCard(ctx, 'lamp_lit', LAMP_LIT);
+  activate(ctx, lamp);
+}
+
+function callMainland(ctx: SimContext, radio: DeviceSpot): void {
+  if (isActivated(ctx, radio)) return say(ctx, DEVICE_LINES.radioAgain, 'eerie');
+  if (!hasPower(ctx, radio.siteId)) return say(ctx, DEVICE_LINES.noPower);
+  if (!takeFromPack(ctx, [{ item: 'radio_part', quantity: 1 }])) return say(ctx, DEVICE_LINES.radioNeedsPart);
+  changeSanity(ctx, SANITY.radio);
+  writeJournal(ctx, 'event', RADIO_CONTACT.title, RADIO_CONTACT.text);
+  showCard(ctx, 'radio_contact', RADIO_CONTACT);
+  activate(ctx, radio);
+  recallFerry(ctx);
+}
+
+/** The puzzle of the ring. A wrong stone undoes the sequence; the last right one settles it for good. */
+function touchStone(ctx: SimContext, stone: DeviceSpot): void {
+  const { state, island } = ctx;
+  if (flagSet(state, FLAGS.stonesBoon)) return say(ctx, DEVICE_LINES.stoneAsleep);
+  startStonesQuest(ctx);
+  const glyph = stone.glyph ?? 0;
+  const alreadyTouched = state.runeSequence.includes(glyph);
+  const isRight = island.runeOrder[state.runeSequence.length] === glyph;
+  // Resting a hand again on a stone that has already answered does no harm.
+  if (alreadyTouched && !isRight) return say(ctx, DEVICE_LINES.stoneAsleep, 'eerie');
+  if (!isRight) {
+    state.runeSequence = [];
+    changeSanity(ctx, SANITY.runeWrong);
+    return showCard(ctx, 'stones_wrong', STONES_WRONG);
+  }
+  state.runeSequence.push(glyph);
+  say(ctx, fill(DEVICE_LINES.stoneTouched, { glyph: glyphName(glyph) }), 'eerie');
+  if (state.runeSequence.length === island.runeOrder.length) settleTheRing(ctx);
+}
+
+function settleTheRing(ctx: SimContext): void {
+  ctx.state.flags[FLAGS.stonesBoon] = true;
+  changeSanity(ctx, SANITY.runeRight);
+  writeJournal(ctx, 'event', STONES_RIGHT.title, fill(STONES_RIGHT.text, worldSlots(ctx)));
+  showCard(ctx, 'stones_right', STONES_RIGHT);
+  for (const stone of devicesOfKind(ctx, 'rune_stone')) activate(ctx, stone);
+}
+
+function searchDesk(ctx: SimContext, desk: DeviceSpot): void {
+  if (isActivated(ctx, desk)) return say(ctx, DEVICE_LINES.deskAgain);
+  activate(ctx, desk);
+  readUnclesDesk(ctx);
+}
+
+function visitGrave(ctx: SimContext, grave: DeviceSpot): void {
+  if (isActivated(ctx, grave)) return say(ctx, DEVICE_LINES.graveAgain);
+  changeSanity(ctx, SANITY.grave);
+  writeJournal(ctx, 'event', GRAVE_JOURNAL.title, GRAVE_JOURNAL.text);
+  showCard(ctx, 'grave', GRAVE_BEAT);
+  activate(ctx, grave);
+}
+
+function standAtAltar(ctx: SimContext, altar: DeviceSpot): void {
+  const knowsEnough = !['arrival', 'homecoming'].includes(ctx.state.storyteller.mainStoryStage);
+  showCard(ctx, 'altar', ALTAR_CARD);
+  if (!knowsEnough) say(ctx, DEVICE_LINES.altarDormant, 'eerie');
+  if (ctx.state.storyteller.mainStoryStage === 'the_choice') activate(ctx, altar);
+  if (hierophantBars(ctx) && countItem(ctx.state.player.inventory, 'ritual_fragment') > 0) showCard(ctx, 'hierophant', HIEROPHANT_STANDS);
+}
+
+/** Whether the Unravelled still stands between the player and the altar. */
+export function hierophantBars(ctx: SimContext): boolean {
+  return !flagSet(ctx.state, FLAGS.stonesBoon) && livingMonsters(ctx.state).some((m) => m.kind === 'unraveled' && !m.isHallucination);
+}
+
+function standAtRamp(ctx: SimContext, ramp: DeviceSpot): void {
+  if (flagSet(ctx.state, FLAGS.ferryArrived)) {
+    activate(ctx, ramp);
+    return showCard(ctx, 'ferry_ramp', FERRY_ARRIVES);
+  }
+  say(ctx, flagSet(ctx.state, FLAGS.ferryRecalled) ? DEVICE_LINES.ferryComing : DEVICE_LINES.ferryGone);
+}

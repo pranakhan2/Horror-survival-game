@@ -40,7 +40,7 @@ const NOISE_TEXTURE_SIZE = 256;
 /** How far the tip of a one-unit-tall plant leans in the wind, in world units. */
 const SWAY_AMPLITUDE = 0.035;
 /** Radius around the player, in world units, in which obstructing scenery thins out. */
-const SEE_THROUGH_RADIUS = 1.7;
+const SEE_THROUGH_RADIUS = 2.5;
 /** Height above the floor at which camera-facing walls are cut away once inside, in world units. */
 const CUTAWAY_WALL_HEIGHT = 0.75;
 
@@ -60,7 +60,7 @@ uniform vec4 atmosphereRitual;         // xz position, radius, extra density
 uniform vec3 atmosphereRitualColour;
 uniform vec4 atmosphereLamp;           // player's lamp: position and radius (0 = no lamp)
 uniform vec3 atmosphereLampScatter;    // colour the lamp lends to the fog around it
-uniform sampler2D atmosphereGround;    // r = ground height, g = level where mist settles
+uniform sampler2D atmosphereGround;    // see atmosphereGroundSample
 uniform float atmosphereMapSize;
 uniform sampler2D atmosphereNoise;     // r, g = two tiling cloud patterns
 uniform vec4 atmosphereCutaway;        // footprint of the building being entered: min xz, max xz
@@ -71,10 +71,10 @@ bool insideCutaway(vec3 place, float margin) {
       && all(lessThan(place.xz, atmosphereCutaway.zw + margin));
 }
 
-/** Ground height (r) and mist settling level (g) at a place, aligned with the terrain lattice. */
-vec2 atmosphereGroundSample(vec2 place) {
+/** Ground height (r), mist settling level (g) and nearness to open sea (b), aligned with the terrain lattice. */
+vec3 atmosphereGroundSample(vec2 place) {
   float lattice = atmosphereMapSize * 2.0 + 1.0;
-  return texture2D(atmosphereGround, (place * 2.0 + 0.5) / lattice).rg;
+  return texture2D(atmosphereGround, (place * 2.0 + 0.5) / lattice).rgb;
 }
 
 float atmosphereRitualTaint(vec2 place) {
@@ -193,7 +193,7 @@ float dissolveAmount(vec3 place) {
     vec3 toEye = normalize(cameraPosition - atmosphereSubject);
     float along = dot(place - atmosphereSubject, toEye);
     float away = length(place - atmosphereSubject - toEye * along);
-    float hides = (1.0 - smoothstep(${(SEE_THROUGH_RADIUS * 0.45).toFixed(2)}, ${SEE_THROUGH_RADIUS.toFixed(2)}, away)) * smoothstep(0.5, 1.4, along);
+    float hides = (1.0 - smoothstep(${(SEE_THROUGH_RADIUS * 0.35).toFixed(2)}, ${SEE_THROUGH_RADIUS.toFixed(2)}, away)) * smoothstep(0.5, 1.4, along);
     amount = hides * 0.86 * atmosphereSeeThrough;
   #endif
   #ifdef SURFACE_IS_ROOF

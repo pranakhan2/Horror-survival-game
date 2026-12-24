@@ -20,6 +20,8 @@ const BASE_RADIUS = 62;
 const CORNER_STRETCH = 0.16;
 /** How far (tiles) noise pushes the coastline in and out. */
 const COAST_ROUGHNESS = 11;
+/** Average extra distance (tiles) the coast keeps from the ocean margin, varying from none to twice this. */
+const EDGE_WAVER = 2.5;
 const BAY_DEPTH = 13;
 const HEADLAND_REACH = 17;
 
@@ -110,7 +112,10 @@ function carveCoastline(draft: IslandDraft, plan: TerrainPlan, rng: Rng): void {
       for (const feature of features) radius += feature.reach * bell(angleBetween(angle, feature.angle), feature.width);
 
       const roughened = radius + roughness.layered(x / 21, y / 21, 4) * COAST_ROUGHNESS;
-      const inland = Math.min(roughened - Math.hypot(x - middle, y - middle), (edgeDistance - OCEAN_MARGIN) * 1.5);
+      // Where the island presses against the map's edge, waver the limit so the shore is never a ruled line.
+      const edgeWaver = (1 + roughness.layered(x / 9 + 50, y / 9 + 50, 2)) * EDGE_WAVER;
+      const roomToEdge = edgeDistance - OCEAN_MARGIN - edgeWaver;
+      const inland = Math.min(roughened - Math.hypot(x - middle, y - middle), roomToEdge);
       if (inland > 0) draft.insideCoast[draft.index(x, y)] = 1;
     }
   }

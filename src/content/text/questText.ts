@@ -294,3 +294,12 @@ export const OBJECTIVE_TEXT = {
   survive: "Live until morning",
   grave: "Visit the grave at {site}",
 } as const;
+
+/** The search for a member of the household who has walked out into the fog. */
+export const MISSING_RESIDENT_TEXT = {
+  title: "Where {first} went",
+  description: "{name} walked out of the house in the night, toward {site}, {where}. {He} may only be sitting somewhere. They do sit, at first. I would like to be the one who finds {him}.",
+  objective: "Find {first}, near {site}",
+  done: "Found {first} at {site}, sitting with {his} hands in {his} lap, listening. {He} came away with me quite readily. {He} asked me not to say how readily {he} would have gone the other way.",
+  failed: "It has been two days. Somebody has made up {first}'s bed with clean sheets, and shut the door of the room, and nobody has gone in. There were wet footprints on the step this morning. They stopped at the mat, as {his} always did.",
+} as const;

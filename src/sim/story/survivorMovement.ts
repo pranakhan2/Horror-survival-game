@@ -80,8 +80,8 @@ function staysIndoorsOrNear(ctx: SimContext, survivor: SurvivorState): (tile: Gr
 /** Now and then takes a single step onto a permitted neighbouring tile. */
 function idle(ctx: SimContext, survivor: SurvivorState, seconds: number, permitted: (tile: GridPoint) => boolean): void {
   if (survivor.path.length === 0) {
-    const pause = ctx.rng.range(IDLE_SHUFFLE_SECONDS.min, IDLE_SHUFFLE_SECONDS.max);
-    if (isTimeToThink(survivor, seconds, pause)) {
+    if (isTimeToThink(survivor, seconds, 0)) {
+      secondsToNextThought.set(survivor, ctx.rng.range(IDLE_SHUFFLE_SECONDS.min, IDLE_SHUFFLE_SECONDS.max));
       const step = ctx.rng.pick(NEIGHBOUR_STEPS.slice(0, 4));
       const tile = { x: survivor.tile.x + step.x, y: survivor.tile.y + step.y };
       const isDoorway = ctx.island.buildings.some((building) => sameTile(building.door, tile));

@@ -13,7 +13,7 @@ import {
   CATASTROPHE_SENTENCES, KNEW_UNCLE_SENTENCES, OF_THE_BLOOD_SENTENCES, OPPOSED_TRAITS, ORIGINS, TRAITS, Trait,
 } from '../../content/text/peopleText';
 import type { SimContext } from '../context';
-import { baseResidents, findSurvivor } from '../queries';
+import { findSurvivor } from '../queries';
 import type { SurvivorProfession, SurvivorState } from '../types';
 import { changeHouseholdMorale } from './effects';
 import { FLAGS, flagFor, flagNumber } from './flags';
@@ -187,9 +187,9 @@ export function bedCapacity(ctx: SimContext): number {
   return ctx.state.base.structures.some((s) => s.kind === 'bunks') ? BEDS_WITH_BUNKS : BEDS_WITHOUT_BUNKS;
 }
 
-/** People with a bed at the house: residents, and residents out walking with the player. */
+/** Everyone with a bed at the house, including any out walking or told to wait somewhere. */
 export function household(ctx: SimContext): SurvivorState[] {
-  return baseResidents(ctx.state).filter((s) => s.status === 'resident' || s.toldTopics.includes(LIVES_AT_HOUSE));
+  return ctx.state.survivors.filter((s) => s.status !== 'dead' && s.status !== 'missing' && livesAtHouse(s));
 }
 
 /** Kept among topics so that a resident who goes out as a follower still has a bed. */
@@ -211,7 +211,7 @@ export function joinHousehold(ctx: SimContext, survivor: SurvivorState): void {
   ctx.events.emit('survivorJoined', { survivorId: survivor.id });
 }
 
-/** Someone gives up their bed: gone for good (`missing` with nowhere to be found) or simply out of the household. */
+/** Someone is no longer at the house. The caller decides where, if anywhere, they can be found. */
 export function leaveHousehold(ctx: SimContext, survivor: SurvivorState, reason: string): void {
   survivor.status = 'missing';
   survivor.job = 'idle';

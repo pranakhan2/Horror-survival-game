@@ -55,6 +55,7 @@ export function findIslandProblems(island: IslandData): string[] {
     ...checkLandmarks(island),
     ...checkBuildings(island),
     ...checkReachability(island, reachable),
+    ...checkRoadNetwork(island),
     ...checkSpawns(island, reachable),
     ...checkStoryItems(island),
     ...checkSafes(island),
@@ -153,6 +154,21 @@ function checkReachability(island: IslandData, reachable: Uint8Array): string[] 
     if (!isReached) problems.push(`site ${site.kind} is unreachable`);
   }
   return problems;
+}
+
+/** Every doorstep must be joined to the pier by an unbroken line of road, path or planks. */
+function checkRoadNetwork(island: IslandData): string[] {
+  const offRoad = island.terrain.map((terrain, tile) => {
+    const isRoute = terrain === Terrain.Road || terrain === Terrain.Path || terrain === Terrain.Planks;
+    return isRoute && island.blocked[tile] === 0 ? 0 : 1;
+  });
+  const onNetwork = findReachableTiles(offRoad, island.size, island.playerStart);
+  return island.buildings
+    .filter((building) => {
+      const { x, y } = doorstep(building);
+      return onNetwork[tileIndex(island.size, x, y)] === 0;
+    })
+    .map((building) => `no road or path joins the ${building.kind} (building ${building.id}) to the dock`);
 }
 
 function checkSpawns(island: IslandData, reachable: Uint8Array): string[] {

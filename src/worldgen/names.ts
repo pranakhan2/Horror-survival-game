@@ -36,7 +36,8 @@ export class PlaceNamer {
     const word = this.rng.pick(ISLAND_WORDS);
     const family = this.rng.pick(OLD_FAMILIES);
     return this.rng.pick([
-      `${word} Island`, `${word} Island`, `${family}'s Island`, `Isle of ${word === 'Bitter' ? 'Sorrow' : word}`, `Great ${word} Island`,
+      `${word} Island`, `${word} Island`, `${word} Rock`, `${family} Island`, `${family}'s Island`, `${family}'s Rest`,
+      `Great ${word} Island`, `Outer ${word}`,
     ]);
   }
 

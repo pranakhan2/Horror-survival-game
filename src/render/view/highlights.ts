@@ -13,6 +13,8 @@ const LIFT = 0.06;
 /** Squares per tile edge, so that overlays follow uneven ground. */
 const DRAPE_DIVISIONS = 2;
 const PATH_DOTS_PER_TILE = 3;
+/** Opacity of overlays where something stands in front of them. */
+const HIDDEN_STRENGTH = 0.4;
 
 /** How each kind of tile is painted, matching the branches in the shader below. */
 const TILE_STYLES = { reachable: 0, attackable: 1, destination: 2, hover: 3, pathDot: 4 } as const;
@@ -45,6 +47,7 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 uniform float time;
+uniform float strength;
 varying vec2 vPlace;
 varying vec4 vOpenSides;
 varying vec3 vTint;
@@ -63,7 +66,7 @@ void main() {
     vec4 nearSide = smoothstep(vec4(0.76), vec4(0.94), vec4(-vPlace.x, vPlace.x, -vPlace.y, vPlace.y)) * vOpenSides;
     float border = max(max(nearSide.x, nearSide.y), max(nearSide.z, nearSide.w));
     float seam = smoothstep(0.9, 0.99, max(inward.x, inward.y));
-    alpha = 0.17 + 0.05 * seam + 0.55 * border;
+    alpha = 0.13 + 0.05 * seam + 0.55 * border;
   } else if (vStyle < 1.5) {
     // Attackable: a ring that tightens like a held breath.
     float beat = 0.5 + 0.5 * sin(time * 4.0);
@@ -78,7 +81,7 @@ void main() {
   } else {
     alpha = 0.8 * (1.0 - smoothstep(0.45, 0.95, length(vPlace)));
   }
-  gl_FragColor = vec4(vTint, alpha);
+  gl_FragColor = vec4(vTint, alpha * strength);
 }`;
 
 /** Collects draped squares into the buffers of one mesh. */
@@ -130,15 +133,18 @@ export class Highlights {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly current: TileHighlights = { reachable: [], attackable: [], path: [], hover: null };
 
+  private readonly time = { value: 0 };
+  /** The same tiles seen faintly through trees and walls, so nothing tactical is ever hidden. */
+  private readonly hiddenMesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+
   constructor(private readonly ground: HeightField) {
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader: VERTEX, fragmentShader: FRAGMENT,
-      transparent: true, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 4;
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.createMaterial(1, THREE.LessEqualDepth));
+    this.hiddenMesh = new THREE.Mesh(this.mesh.geometry, this.createMaterial(HIDDEN_STRENGTH, THREE.GreaterDepth));
+    this.mesh.add(this.hiddenMesh);
+    for (const mesh of [this.mesh, this.hiddenMesh]) {
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 4;
+    }
     this.mesh.visible = false;
   }
 
@@ -149,12 +155,22 @@ export class Highlights {
   }
 
   update(time: number): void {
-    this.mesh.material.uniforms.time!.value = time;
+    this.time.value = time;
   }
 
   dispose(): void {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
+    this.hiddenMesh.material.dispose();
+  }
+
+  private createMaterial(strength: number, depthFunc: THREE.DepthModes): THREE.ShaderMaterial {
+    return new THREE.ShaderMaterial({
+      uniforms: { time: this.time, strength: { value: strength } },
+      vertexShader: VERTEX, fragmentShader: FRAGMENT,
+      transparent: true, depthWrite: false, depthFunc,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    });
   }
 
   private rebuild(): void {
@@ -171,6 +187,7 @@ export class Highlights {
 
     this.mesh.geometry.dispose();
     this.mesh.geometry = squares.build();
+    this.hiddenMesh.geometry = this.mesh.geometry;
     this.mesh.visible = reachable.length + attackable.length + path.length > 0 || hover !== null;
   }
 

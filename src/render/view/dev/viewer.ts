@@ -14,7 +14,7 @@ import { createFixtureIsland } from './fixtureIsland';
 import { createPlaceholderModels } from './placeholderModels';
 
 /** Seconds simulated per frame while stepping by hand, so screenshots are repeatable. */
-const MANUAL_STEP_SECONDS = 1 / 30;
+const MANUAL_STEP_SECONDS = 0.1;
 const DRAG_THRESHOLD_PIXELS = 6;
 
 declare global {

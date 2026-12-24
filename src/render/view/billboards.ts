@@ -78,7 +78,9 @@ export class BillboardBatch {
           // Distant glows sink into the haze but, being light, reach further through it than surfaces do.
           float visibility = sqrt(1.0 - atmosphereHaze(vPlace));
           float alpha = shape * vTint.a * visibility;
-          gl_FragColor = vec4(vTint.rgb * alpha, alpha * covers);
+          // Smoke is lit by its surroundings, so it borrows the brightness of the fog.
+          vec3 surroundings = min(atmosphereFogColour * 3.0 + 0.04, vec3(1.3));
+          gl_FragColor = vec4(vTint.rgb * mix(vec3(1.0), surroundings, covers) * alpha, alpha * covers);
         }`,
       transparent: true, depthWrite: false,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,

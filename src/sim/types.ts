@@ -12,6 +12,7 @@
 import type { GridPoint } from '../core/grid';
 import type { ItemStack } from '../content/defs';
 import type { ItemId, MonsterKind, StructureKind } from '../content/ids';
+import type { DifficultyLevel } from './difficulty';
 
 // ---------------------------------------------------------------------------
 // Tuning constants shared by every system
@@ -296,6 +297,8 @@ export interface GameState {
   /** Version of this save format; bump when the shape changes. */
   version: 1;
   seed: string;
+  /** Chosen by the player; may be changed mid-game. Read its effects with `difficultyOf` (difficulty.ts). */
+  difficulty: DifficultyLevel;
   /** State of the gameplay random generator, so reloading does not re-roll fate. */
   rngState: number;
   /** Game minutes since midnight before arrival. Minute of day = `clockMinutes % MINUTES_PER_DAY`. */
