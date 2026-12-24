@@ -3,6 +3,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { distance, tileIndex } from '../src/core/grid';
+import { chapterLayouts } from '../src/sim/story/chapters/layout';
+import { liesInItsSite } from '../src/world/siteBounds';
 import { ContainerSpot, DeviceSpot, IslandData, Terrain } from '../src/world/types';
 import { generateIsland } from '../src/worldgen';
 import { findReachableTiles, hasReachableNeighbour } from '../src/worldgen/repair';
@@ -245,5 +247,35 @@ describe('findIslandProblems', () => {
     const { door } = island.buildings[0]!;
     island.blocked[tileIndex(island.size, door.x, door.y)] = 1;
     expect(findIslandProblems(island)).not.toEqual([]);
+  });
+});
+
+describe('things the player is sent to find, over many islands', () => {
+  const islands = Array.from({ length: 40 }, (_, index) => generateIsland(`play-${index + 1}`));
+
+  it('lie where their site is marked, as do the papers of every chapter', () => {
+    for (const island of islands) {
+      for (const spot of containersOf(island).filter(({ guaranteed }) => guaranteed.length > 0)) {
+        expect(liesInItsSite(island.sites, spot), `${island.seed}: ${spot.guaranteed.map(({ item }) => item).join()} in ${spot.id}`).toBe(true);
+      }
+      for (const { id, notes } of chapterLayouts(island)) {
+        expect(notes.length, `${island.seed}: ${id}`).toBeGreaterThanOrEqual(3);
+        for (const note of notes) expect(liesInItsSite(island.sites, note), `${island.seed}: ${id} paper ${note.id}`).toBe(true);
+      }
+    }
+  });
+
+  it('include parts enough for a radio set, some at the station and some in the shop', () => {
+    for (const island of islands) {
+      for (const part of ['electronics', 'wire'] as const) {
+        const holding = containersOf(island).filter(({ guaranteed }) => guaranteed.some(({ item }) => item === part));
+        const count = (accept: (spot: ContainerSpot) => boolean): number => holding.filter(accept)
+          .flatMap(({ guaranteed }) => guaranteed).filter(({ item }) => item === part).reduce((total, { quantity }) => total + quantity, 0);
+        expect(count(() => true), `${island.seed} ${part}`).toBeGreaterThanOrEqual(8);
+        expect(count((spot) => spot.siteId === island.landmarks.radioTower), `${island.seed} ${part}`).toBeGreaterThanOrEqual(3);
+        expect(count((spot) => spot.buildingId !== null && island.buildings[spot.buildingId]!.kind === 'shop'), `${island.seed} ${part}`).toBeGreaterThanOrEqual(2);
+        expect(holding.every((spot) => spot.lock === null), `${island.seed} ${part}`).toBe(true);
+      }
+    }
   });
 });

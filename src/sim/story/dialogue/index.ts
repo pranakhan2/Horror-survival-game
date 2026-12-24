@@ -7,37 +7,35 @@ import type { Rng } from '../../../core/rng';
 import type { ItemId } from '../../../content/ids';
 import { ITEMS } from '../../../content/items';
 import {
-  CAME_TO_THE_HOUSE, CLOSED_DOOR, COMING_HOME, DANGER_FACTS, FOLLOW_ACCEPTED, GIFT_ACCEPTED, GIFT_LOVED, GIFT_QUESTION, GIFT_UNEASY,
-  GO_HOME_ACCEPTED, GO_TO_THE_HOUSE_FIRST, HIDING_PLACES, ILL_ANSWERS, ILL_CURED, INTRODUCTIONS, INVITE_ACCEPTED, JOB_ACCEPTED, JOB_QUESTION,
-  TRADE_DONE, TRADE_NOTHING, TRADE_OPENERS, WAIT_ACCEPTED,
+  CAME_TO_THE_HOUSE, CLOSED_DOOR, COMING_HOME, COMPANY_QUESTION, DANGER_FACTS, FOLLOW_ACCEPTED, GIFT_ACCEPTED, GIFT_LOVED,
+  GIFT_QUESTION, GIFT_UNEASY, GOODS_QUESTION, GO_HOME_ACCEPTED, GO_TO_THE_HOUSE_FIRST, HIDING_PLACES, ILL_ANSWERS, ILL_CURED, INTRODUCTIONS, INVITE_ACCEPTED, JOB_ACCEPTED, JOB_QUESTION,
+  TOPICS_QUESTION, TRADE_DONE, TRADE_NOTHING, TRADE_OPENERS, WAIT_ACCEPTED,
 } from '../../../content/text/dialogueTopics';
 import { FOUND_GREETINGS } from '../../../content/text/dialogueVoice';
 import { NOTHING_NEEDED } from '../../../content/text/questText';
 import { BACKGROUND_KINSHIP } from '../../../content/text/backgroundText';
 import { FIRST_ADVICE } from '../../../content/text/shelterText';
 import type { SimContext } from '../../context';
-import { countItem } from '../../inventory';
 import { findSurvivor } from '../../queries';
-import type { DialogueOption, DialogueView, QuestState, SurvivorJob, SurvivorState } from '../../types';
-import { JOB_LABELS, assignJob, jobRefusal } from '../base/jobs';
-import { hasCampfire } from '../base/settled';
+import type { DialogueView, QuestState, SurvivorState } from '../../types';
+import { JOBS, assignJob } from '../base/jobs';
 import { hearTestimony } from '../chapters/index';
 import { changeTrust, describeStack, takeFromPack } from '../effects';
 import { FLAGS, flagSet } from '../flags';
 import { cureIllness } from '../illness';
 import { fill, personSlots, siteName, worldSlots } from '../phrases';
 import { siteById } from '../places';
-import { activeQuests, deliver, noteTalk, pendingDelivery, questLines, questsAwaitingTalk } from '../quests/engine';
-import { acceptOffer, declineOffer, hasStandingOffer, mayOfferQuest, offerFrom } from '../quests/offers';
-import { bedCapacity, household, isIll, joinHousehold, livesAtHouse, meetSurvivor } from '../survivors';
-import { GIFT_TRUST, KINSHIP_TRUST, TRUST_PER_TRADE, TRUST_TO_FOLLOW, TRUST_TO_INVITE } from '../tuning';
-import { NEEDS_TRUST, TOPICS, openTopics, raiseTopic, topicLabel, wayToTheHouse } from './topics';
+import { activeQuests, deliver, noteTalk, questLines, questsAwaitingTalk } from '../quests/engine';
+import { acceptOffer, declineOffer, offerFrom } from '../quests/offers';
+import { isIll, joinHousehold, livesAtHouse, meetSurvivor } from '../survivors';
+import { GIFT_TRUST, KINSHIP_TRUST, TRUST_PER_TRADE } from '../tuning';
+import {
+  ANY_TOPIC, BACK, GOODBYE, companyOptions, followRefusal, giftOptions, goodsOptions, invitationRefusal, jobOptions, mainOptions, optionsAfterAsking,
+  topicOptions,
+} from './options';
+import { TOPICS, openTopics, raiseTopic, wayToTheHouse } from './topics';
 import { acceptTrade, giftReaction, giftableItems, tradeOffers } from './trade';
 import { conversationRng, farewell, greeting, inTheirVoice } from './voice';
-
-const GOODBYE: DialogueOption = { id: 'bye', label: 'Goodbye' };
-const BACK: DialogueOption = { id: 'back', label: 'Back' };
-const JOBS: readonly SurvivorJob[] = ['guard', 'scavenge', 'garden', 'tinker', 'nurse', 'idle'];
 
 /** Opens a conversation. First words make a stranger known, and finish any errand that was to speak to them. */
 export function getDialogue(ctx: SimContext, survivorId: number): DialogueView {
@@ -117,7 +115,10 @@ export function chooseDialogueOption(ctx: SimContext, survivorId: number, option
     case 'remind': return remind(ctx, survivor, Number(argument));
     case 'deliver': return handOver(ctx, survivor, Number(argument));
     case 'cure': return giveMedicine(ctx, survivor);
-    case 'gifts': return view(ctx, survivor, GIFT_QUESTION, giftOptions(ctx));
+    case 'topics': return view(ctx, survivor, TOPICS_QUESTION, topicOptions(ctx, survivor, Number(argument)));
+    case 'goods': return view(ctx, survivor, GOODS_QUESTION, goodsOptions(ctx));
+    case 'company': return view(ctx, survivor, COMPANY_QUESTION, [...companyOptions(ctx, survivor), BACK]);
+    case 'gifts': return view(ctx, survivor, GIFT_QUESTION, giftOptions(ctx, Number(argument)));
     case 'gift': return giveGift(ctx, survivor, argument);
     case 'trades': return showTrades(ctx, survivor);
     case 'trade': return completeTrade(ctx, survivor, optionId);
@@ -141,110 +142,17 @@ function view(ctx: SimContext, survivor: SurvivorState, text: string, options = 
 }
 
 // ---------------------------------------------------------------------------
-// What can be said
-// ---------------------------------------------------------------------------
-
-function mainOptions(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {
-  return [
-    ...errandOptions(ctx, survivor),
-    ...openTopics(ctx, survivor).map((topic) => ({ id: `ask:${topic.id}`, label: topicLabel(survivor, topic), disabledReason: topic.blocked?.(ctx, survivor) })),
-    { id: 'gifts', label: 'Give something', disabledReason: giftableItems(ctx).length === 0 ? 'You have nothing to give.' : undefined },
-    { id: 'trades', label: 'Trade' },
-    ...companyOptions(ctx, survivor),
-    GOODBYE,
-  ].map(withoutEmptyReason);
-}
-
-function withoutEmptyReason(option: DialogueOption): DialogueOption {
-  return option.disabledReason === undefined ? { id: option.id, label: option.label } : option;
-}
-
-/** Favours under way, and the asking of new ones. */
-function errandOptions(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {
-  const options: DialogueOption[] = [];
-  const say = (label: string): string => fill(label, personSlots(survivor));
-  for (const quest of activeQuests(ctx)) {
-    const wanted = pendingDelivery(quest, survivor.id);
-    if (wanted) {
-      const enough = countItem(ctx.state.player.inventory, wanted.item) >= wanted.count;
-      options.push({
-        id: `deliver:${quest.id}`,
-        label: `Hand over the ${describeStack({ item: wanted.item, quantity: wanted.count })}`,
-        disabledReason: enough ? undefined : 'You are not carrying it.',
-      });
-    }
-    if (quest.giverSurvivorId === survivor.id) options.push({ id: `remind:${quest.id}`, label: `Ask about the task: ${quest.title}` });
-  }
-  if (isIll(ctx, survivor)) {
-    const alreadyListed = options.some((option) => option.id.startsWith('deliver:'));
-    if (!alreadyListed) {
-      options.push({
-        id: 'cure', label: say('Give {him} medicine'),
-        disabledReason: countItem(ctx.state.player.inventory, 'medicine') > 0 ? undefined : 'You have no medicine.',
-      });
-    }
-  } else if (mayOfferQuest(ctx, survivor)) {
-    options.push({ id: 'need', label: say(hasStandingOffer(ctx, survivor) ? 'Ask what {he} wanted to see me about' : 'Ask what {he} needs') });
-  }
-  return options;
-}
-
-/** Walking together, living together, and work. */
-function companyOptions(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {
-  // Until there is a house to come to, nobody will leave where they are hidden.
-  if (!ctx.state.base.established) return [];
-  const options: DialogueOption[] = [];
-  const say = (label: string): string => fill(label, personSlots(survivor));
-  if (!livesAtHouse(survivor)) options.push({ id: 'invite', label: say('Ask {him} to come and live at the house'), disabledReason: invitationRefusal(ctx, survivor) });
-  if (survivor.status === 'follower') {
-    options.push({ id: 'wait', label: say('Ask {him} to wait here') });
-  } else {
-    options.push({
-      id: 'follow', label: say('Ask {him} to come with me'), disabledReason: followRefusal(ctx, survivor),
-    });
-  }
-  if (livesAtHouse(survivor) && survivor.status !== 'resident') options.push({ id: 'home', label: say('Send {him} back to the house') });
-  if (survivor.status === 'resident') options.push({ id: 'jobs', label: say('Give {him} a job'), disabledReason: isIll(ctx, survivor) ? TOO_ILL : undefined });
-  return options;
-}
-
-const TOO_ILL = 'Too ill just now.';
-
-/**
- * Why someone will not walk with the player yet, or undefined when they will. Company comes
- * after the house has a fire, and from people he has helped or who already trust him.
- */
-export function followRefusal(ctx: SimContext, survivor: SurvivorState): string | undefined {
-  if (!ctx.state.base.established) return 'Nobody will leave their hiding place until you have a house.';
-  if (!hasCampfire(ctx)) return 'Build a campfire at the house first.';
-  if (isIll(ctx, survivor)) return TOO_ILL;
-  if (survivor.trust < TRUST_TO_FOLLOW && !hasBeenHelped(ctx, survivor)) return NEEDS_TRUST;
-  return ctx.state.player.followerId !== null ? 'Someone is already walking with you.' : undefined;
-}
-
-function hasBeenHelped(ctx: SimContext, survivor: SurvivorState): boolean {
-  return ctx.state.quests.some((quest) => quest.giverSurvivorId === survivor.id && quest.status === 'completed');
-}
-
-/** Why someone cannot be asked to live at the family home yet, or undefined when they can. */
-export function invitationRefusal(ctx: SimContext, survivor: SurvivorState): string | undefined {
-  if (!ctx.state.base.established) return 'You have no house to offer yet.';
-  if (survivor.trust < TRUST_TO_INVITE) return NEEDS_TRUST;
-  if (household(ctx).length >= bedCapacity(ctx)) return 'There is no bed free. Build bunks.';
-  return undefined;
-}
-
-// ---------------------------------------------------------------------------
 // What comes of saying it
 // ---------------------------------------------------------------------------
 
 function askAbout(ctx: SimContext, survivor: SurvivorState, topicId: string): DialogueView {
+  if (topicId.startsWith(ANY_TOPIC)) return view(ctx, survivor, TOPICS_QUESTION, topicOptions(ctx, survivor));
   const topic = openTopics(ctx, survivor).find((candidate) => candidate.id === topicId);
   if (!topic || topic.blocked?.(ctx, survivor) || !TOPICS.includes(topic)) return view(ctx, survivor, farewell(conversationRng(ctx, survivor, topicId), survivor));
   const rng = conversationRng(ctx, survivor, `ask:${topicId}`);
   const answer = raiseTopic(ctx, survivor, topic, rng);
   // Only a story gets the teller's manner around it. Directions and advice are given straight.
-  return view(ctx, survivor, topic.isStory ? inTheirVoice(rng, survivor, answer) : answer);
+  return view(ctx, survivor, topic.isStory ? inTheirVoice(rng, survivor, answer) : answer, optionsAfterAsking(ctx, survivor));
 }
 
 function askWhatTheyNeed(ctx: SimContext, survivor: SurvivorState): DialogueView {
@@ -278,10 +186,6 @@ function giveMedicine(ctx: SimContext, survivor: SurvivorState): DialogueView {
   cureIllness(ctx, survivor);
   changeTrust(survivor, GIFT_TRUST.loved);
   return view(ctx, survivor, rng.pick(ILL_CURED));
-}
-
-function giftOptions(ctx: SimContext): DialogueOption[] {
-  return [...giftableItems(ctx).map((item) => ({ id: `gift:${item}`, label: ITEMS[item].name })), BACK];
 }
 
 function giveGift(ctx: SimContext, survivor: SurvivorState, itemId: string): DialogueView {
@@ -340,12 +244,6 @@ function stopFollowing(ctx: SimContext, survivor: SurvivorState): DialogueView {
 function sendHome(ctx: SimContext, survivor: SurvivorState): DialogueView {
   if (livesAtHouse(survivor)) joinHousehold(ctx, survivor);
   return view(ctx, survivor, conversationRng(ctx, survivor, 'home').pick(GO_HOME_ACCEPTED));
-}
-
-function jobOptions(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {
-  const options = JOBS.filter((job) => job !== survivor.job).map((job) =>
-    withoutEmptyReason({ id: `job:${job}`, label: JOB_LABELS[job], disabledReason: jobRefusal(ctx, survivor, job) }));
-  return [...options, BACK];
 }
 
 function changeJob(ctx: SimContext, survivor: SurvivorState, jobId: string): DialogueView {

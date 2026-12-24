@@ -1,10 +1,10 @@
 /** What each morning brings: work done, food eaten, spirits up or down, and a page in the journal. */
-import { MEAL_LINES, MORNING_OPENERS, RESIDENT_LEAVES } from '../../../content/text/baseText';
+import { MEAL_LINES, MORNING_OPENERS, RESIDENT_LEAVES, STASH_FULL } from '../../../content/text/baseText';
 import { DOOR_MENDED } from '../../../content/text/shelterText';
 import type { SimContext } from '../../context';
 import { countItem, removeItem } from '../../inventory';
 import type { SurvivorState } from '../../types';
-import { changeHouseholdMorale, changeMorale } from '../effects';
+import { changeHouseholdMorale, changeMorale, isStashOverflowing } from '../effects';
 import { FLAGS, flagNumber } from '../flags';
 import { writeJournal } from '../journal';
 import { fill, personSlots } from '../phrases';
@@ -24,6 +24,7 @@ export function beginDay(ctx: SimContext, day: number): void {
   const mended = seeToTheDoor(ctx);
   if (mended) lines.push(mended);
   if (household(ctx).length > 0) lines.push(shareFood(ctx));
+  if (isStashOverflowing(ctx)) lines.push(STASH_FULL);
   const attackedLastNight = flagNumber(ctx.state, FLAGS.lastAttackDay) >= day - 1;
   if (!attackedLastNight) changeHouseholdMorale(ctx, MORALE.safeNight);
   writeJournal(ctx, 'event', `Morning, day ${day}`, lines.join(' '));

@@ -6,6 +6,7 @@
  */
 import { CHAPTER_IDS, ChapterId } from '../../../content/text/chapterText';
 import { distance } from '../../../core/grid';
+import { liesInItsSite } from '../../../world/siteBounds';
 import type { ContainerSpot, DeviceSpot, IslandData, NoteSpot, Site, SiteKind } from '../../../world/types';
 
 export interface ChapterLayout {
@@ -81,13 +82,14 @@ function placeOf(island: IslandData, id: ChapterId, pieceSite: Site): Site {
   return island.sites.find((site) => site.kind === 'shipwreck') ?? pieceSite;
 }
 
-/** The papers that tell the piece's lock, or, where it has none, the nearest papers with nothing else to say. */
+/** The papers that tell the piece's lock, or, where it has none, the nearest papers with nothing else to say that lie where their site is marked. */
 function choosePapers(island: IslandData, piece: ContainerSpot, place: Site, taken: ReadonlySet<number>): NoteSpot[] {
   const free = island.interactables.filter((i): i is NoteSpot => i.type === 'note' && !taken.has(i.id));
   const own = free.filter((note) => note.revealsCodeFor === piece.id);
   const landing = nearestToLanding(island)?.id;
   const others = free
-    .filter((note) => note.revealsCodeFor === null && note.id !== landing && isReadable(island, note, place))
+    .filter((note) => note.revealsCodeFor === null && note.id !== landing
+      && isReadable(island, note, place) && liesInItsSite(island.sites, note))
     .sort((a, b) => distance(a.tile, place.centre) - distance(b.tile, place.centre));
   return spreadOut([...own, ...others].slice(0, Math.max(FEWEST_NOTES_PER_CHAPTER, own.length)));
 }

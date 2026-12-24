@@ -38,8 +38,11 @@ function startSealQuest(ctx: SimContext): void {
   if (!altar || findQuest(ctx, 'main:seal')) return;
   const slots = worldSlots(ctx);
   const [pages, ring, join, wards, approach, lay] = SEAL_QUEST.objectives.map((line) => fill(line, slots)) as [string, string, string, string, string, string];
+  // The search for the pages has a quest of its own, which may already say where the next one is.
+  const search = findQuest(ctx, 'main:line');
+  const pagesLine = search?.status === 'active' && search.markerSiteId !== null ? search.objectives[0]!.description : pages;
   const steps: (StoryStep | null)[] = [
-    { id: 'pages', siteId: findQuest(ctx, 'main:line')?.markerSiteId ?? null, objective: objective('search_container', pages, { count: PAGES_NEEDED }) },
+    { id: 'pages', siteId: search?.markerSiteId ?? null, objective: objective('search_container', pagesLine, { count: PAGES_NEEDED }) },
     stone ? { id: 'ring', siteId: landmarks.standingStones, objective: objective('use_device', ring, { targetId: stone.id }) } : null,
     { id: 'join', siteId: landmarks.familyHome, objective: objective('use_device', join) },
     { id: 'wards', siteId: null, objective: objective('acquire_item', wards, { item: 'salt_ward', count: WARDS_FOR_THE_GATE }) },

@@ -1,9 +1,10 @@
 /**
  * Hides what the player searches for beyond the chapters themselves: household safes and
- * the notes that open them, letters, fuses and fuel, journal pages, and padlocks.
+ * the notes that open them, letters, fuses and fuel, radio parts, journal pages, and padlocks.
  */
 import type { Rng } from '../core/rng';
 import type { ItemId, LootTableId } from '../content/ids';
+import { liesInItsSite } from '../world/siteBounds';
 import { Building, BuildingKind, ContainerKind, ContainerSpot, NoteSpot, Site, SiteKind } from '../world/types';
 import { arrangeChapters, guarantee, lockWithCode, noteInOpenBuilding } from './chapters';
 import { IslandDraft } from './draft';
@@ -13,6 +14,23 @@ import { placeOutdoorNote } from './outdoorSpots';
 export const JOURNAL_PAGE_COUNT = 3;
 const FUSE_COUNT = 4;
 const FUEL_CAN_COUNT = 4;
+
+interface RadioSupply {
+  item: ItemId;
+  atRadioTower: number;
+  inShop: number;
+  /** One each at this many other sites. */
+  elsewhere: number;
+}
+
+/**
+ * Parts for a radio set that are certain to be found, over and above ordinary loot. A set
+ * takes six of each, and without one there is no calling the ferry back.
+ */
+export const RADIO_SUPPLIES: readonly RadioSupply[] = [
+  { item: 'electronics', atRadioTower: 3, inShop: 2, elsewhere: 4 },
+  { item: 'wire', atRadioTower: 3, inShop: 2, elsewhere: 4 },
+];
 
 const MINIMUM_SAFES = 2;
 const MAXIMUM_SAFES = 3;
@@ -131,15 +149,29 @@ function placeSpareParts(draft: IslandDraft, rng: Rng): void {
   spreadItem(draft, rng, 'fuel_can', FUEL_CAN_COUNT, ['vehicle', 'workshop', 'farm', 'fishing']);
   spreadItem(draft, rng, 'journal_page', JOURNAL_PAGE_COUNT, ['bedroom', 'church', 'office', 'corpse', 'family_home', 'tavern']);
   spreadItem(draft, rng, 'radio_part', 1, ['shipwreck', 'office', 'general_store', 'workshop'], ['radio_tower']);
+  placeRadioSupplies(draft, rng.fork('radio supplies'));
 }
 
-/** Hides several of an item in fitting containers at different sites, outside locked buildings. */
+/** Leaves enough parts for a radio set, most of them where anyone would think to look. */
+function placeRadioSupplies(draft: IslandDraft, rng: Rng): void {
+  const available = searchableContainers(draft);
+  const inShop = available.filter((spot) => spot.buildingId !== null && draft.buildings[spot.buildingId]!.kind === 'shop');
+  const atTower = available.filter((spot) => spot.siteId === draft.landmark('radio_tower').id);
+  for (const supply of RADIO_SUPPLIES) {
+    if (atTower.length > 0) guarantee(rng.pick(atTower), supply.item, supply.atRadioTower);
+    if (inShop.length > 0) guarantee(rng.pick(inShop), supply.item, supply.inShop);
+    spreadItem(draft, rng, supply.item, supply.elsewhere, ['workshop', 'vehicle', 'military', 'junk'], ['radio_tower', 'village']);
+  }
+}
+
+/** Hides several of an item in fitting containers at different sites, where a mark on the map would lead to them. */
 function spreadItem(
   draft: IslandDraft, rng: Rng, item: ItemId, count: number, lootTables: readonly LootTableId[], excludedSites: readonly SiteKind[] = [],
 ): void {
-  const available = rng.shuffled(openContainers(draft)).filter((spot) =>
-    !isBehindDoorKey(draft, spot) && !excludedSites.includes(draft.sites[spot.siteId]!.kind)
-    && draft.sites[spot.siteId]!.kind !== 'ritual_site');
+  const available = rng.shuffled(searchableContainers(draft)).filter((spot) => {
+    const siteKind = draft.sites[spot.siteId]!.kind;
+    return siteKind !== 'ritual_site' && !excludedSites.includes(siteKind);
+  });
   const fitting = available.filter((spot) => lootTables.includes(spot.lootTable));
   const usedSites = new Set<number>();
   let placedCount = 0;
@@ -150,6 +182,11 @@ function spreadItem(
     usedSites.add(spot.siteId);
     placedCount++;
   }
+}
+
+/** Containers a searcher can get into without a key, and would come upon at the site they belong to. */
+function searchableContainers(draft: IslandDraft): ContainerSpot[] {
+  return openContainers(draft).filter((spot) => !isBehindDoorKey(draft, spot) && liesInItsSite(draft.sites, spot));
 }
 
 /** Containers without a lock of their own. */

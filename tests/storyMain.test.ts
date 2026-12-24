@@ -56,6 +56,24 @@ describe('main story', () => {
     expect(game.state.journal.length).toBeGreaterThan(0);
   });
 
+  it('names the place where the next loose page is, and marks that place', () => {
+    const game = startStoryGame('next page');
+    reachGathering(game);
+    gatherFragments(game);
+    const quest = (templateId: string) => game.state.quests.find((candidate) => candidate.templateId === templateId)!;
+    const holders = (): number[] => game.ctx.island.interactables.flatMap((spot) =>
+      (spot.type === 'container' && spot.guaranteed.some(({ item }) => item === 'journal_page') && !game.state.interactables[spot.id]?.opened ? [spot.id] : []));
+    for (let left = holders(); left.length > 0; left = holders()) {
+      const { name, id } = game.ctx.island.sites[quest('main:line').markerSiteId!]!;
+      expect(quest('main:seal').markerSiteId).toBe(id);
+      for (const templateId of ['main:line', 'main:seal']) expect(quest(templateId).objectives[0]!.description).toContain(name.replace(/^The /, 'the '));
+      const next = left.find((spotId) => game.ctx.island.interactables[spotId]!.siteId === id);
+      expect(next, 'the page is where the mark is').toBeDefined();
+      lootContainer(game, next!);
+    }
+    expect(quest('main:line').status).toBe('completed');
+  });
+
   it('can be driven to the sealing of the gate', () => {
     const game = startStoryGame('seal');
     reachGathering(game);

@@ -487,9 +487,9 @@ export function debugFillStash(ctx: SimContext): IntentResult {
   if (!ctx.state.base.established) return refuse('Reach the house first.');
   markDebugUsed(ctx.state);
   const PROVISIONS = [{ item: 'canned_food', quantity: 30 }, { item: 'medicine', quantity: 3 }, { item: 'bandage', quantity: 10 }, { item: 'lamp_oil', quantity: 6 }] as const;
-  addToStash(ctx, PROVISIONS, { evenIfFull: true });
+  addToStash(ctx, PROVISIONS);
   const built = ctx.state.base.structures.map((s) => s.kind);
-  for (const kind of STRUCTURE_KINDS.filter((k) => !built.includes(k))) addToStash(ctx, adjustedCost(ctx.state, STRUCTURES[kind].cost), { evenIfFull: true });
+  for (const kind of STRUCTURE_KINDS.filter((k) => !built.includes(k))) addToStash(ctx, adjustedCost(ctx.state, STRUCTURES[kind].cost));
   for (const resident of household(ctx)) changeMorale(resident, 20);
   refreshAllQuests(ctx);
   return OK;

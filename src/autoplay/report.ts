@@ -282,10 +282,7 @@ function suspectedFaults(batches: readonly Batch[]): string {
 }
 
 /** Kept by hand: take a line out when it has been dealt with. */
-const NOTICED_BY_HAND = [
-  '- The radio set, and so the `escaped` ending, needs 6 electronics. Many islands hold fewer in all their containers, and then the only other source is a mechanic living at the house and sent out to scavenge, which the game never says.',
-  '- `addToStash` drops what does not fit in a full stash, while the morning report still says it was brought home.',
-  '- A diary page left in an opened container and taken out again still counts as finding another page. (The same fault with the stash is mended.)',
+const NOTICED_BY_HAND: readonly string[] = [
 ];
 
 function gamesTable(batches: readonly Batch[]): string {

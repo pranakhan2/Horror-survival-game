@@ -60,6 +60,9 @@ export const MEAL_LINES = {
   none: "There is no food left. We need some today.",
 } as const;
 
+/** Added to the morning report while there is more at the house than the stash is meant to hold. */
+export const STASH_FULL = "The stash is full. What would not fit is piled on the floor beside it. I should take some of it, or build storage.";
+
 export const NURSED_WELL = "{first} is over the fever. Good nursing did it.";
 export const ILLNESS_WORSE = "{first} is still ill, and a little weaker.";
 export const ILLNESS_TAKES = {

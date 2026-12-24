@@ -23,9 +23,16 @@ const LEFT_ALONE = ['bye', 'back', 'invite', 'follow'];
 function hearOut(game: StoryGame, survivorId: number): string[] {
   const first = getDialogue(game.ctx, survivorId);
   const heard = [first.text];
-  for (const { id } of first.options.filter((option) => !LEFT_ALONE.includes(option.id))) {
+  const put = new Set<string>(LEFT_ALONE);
+  const waiting = first.options.map((option) => option.id);
+  // Some answers and headings bring up further questions.
+  for (let id = waiting.shift(); id !== undefined; id = waiting.shift()) {
+    if (put.has(id)) continue;
+    put.add(id);
     const answer: DialogueView | null = chooseDialogueOption(game.ctx, survivorId, id);
-    if (answer) heard.push(answer.text);
+    if (!answer) continue;
+    heard.push(answer.text);
+    waiting.push(...answer.options.map((option) => option.id));
   }
   return heard;
 }

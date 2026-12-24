@@ -5,8 +5,7 @@ import type { SimContext } from '../context';
 import { addItem, countItem, removeItem } from '../inventory';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { hasStructure, isPlayerHome } from './homeBase';
-import { givePlayerItem, takePlayerItem } from './playerItems';
-import { inventoryCapacity } from './talents';
+import { givePlayerItem, roomInPack, takePlayerItem } from './playerItems';
 import { STASH_BASE_SLOTS, STASH_STORAGE_BONUS_SLOTS } from './tuning';
 
 /** Slots in the stash, counting any storage that has been built. */
@@ -23,7 +22,7 @@ export function moveToStash(context: SimContext, item: ItemId, quantity = Infini
   if (wanted <= 0) return refuse('You are not carrying that.');
   const moved = wanted - addItem(base.stash, item, wanted, stackSizeOf, stashCapacity(context));
   if (moved === 0) return refuse('There is no more room in the house.');
-  takePlayerItem(context, item, moved);
+  takePlayerItem(context, item, moved, 'stash');
   return SUCCESS;
 }
 
@@ -36,16 +35,9 @@ export function takeFromStash(context: SimContext, item: ItemId, quantity = Infi
   if (wanted <= 0) return refuse('There is none of that here.');
   const moved = Math.min(wanted, roomInPack(context, item, wanted));
   if (moved === 0) return refuse('Your pack is full.');
-  // Off the shelf before it is in the pack: whoever hears of it can then tell it from something newly found.
   removeItem(stash, item, moved);
-  givePlayerItem(context, item, moved);
+  givePlayerItem(context, item, moved, 'stash');
   return SUCCESS;
-}
-
-/** How many of `quantity` the pack could take. */
-function roomInPack({ state }: SimContext, item: ItemId, quantity: number): number {
-  const packed = state.player.inventory.map((stack) => ({ ...stack }));
-  return quantity - addItem(packed, item, quantity, stackSizeOf, inventoryCapacity(state));
 }
 
 function refuseUnlessAtStash(context: SimContext): ActionResult | null {

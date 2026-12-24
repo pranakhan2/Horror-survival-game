@@ -199,7 +199,21 @@ function whetherWorkCanStart(context: SimContext, cost: ItemStack[]): ActionResu
   if (context.state.combat) return refuse('Not now.');
   const short = cost.filter(({ item, quantity }) => countToHand(context, item) < quantity);
   if (short.length === 0) return SUCCESS;
-  return refuse(`Needs ${short.map(({ item, quantity }) => `${ITEMS[item].name.toLowerCase()} ${countToHand(context, item)}/${quantity}`).join(', ')}.`);
+  return refuse(describeShortage(short.map((need) => ({ ...need, inHand: countToHand(context, need.item) }))));
+}
+
+/** What is wanted and how much of it there is, as a sentence: "You need 5 scrap wood and 6 nails; you have none." */
+function describeShortage(short: readonly (ItemStack & { inHand: number })[]): string {
+  const nameOf = (item: ItemId): string => ITEMS[item].name.toLowerCase();
+  const wanted = listInProse(short.map(({ item, quantity }) => `${quantity} ${nameOf(item)}`));
+  const [first] = short;
+  if (short.every(({ inHand }) => inHand === 0)) return `You need ${wanted}; you have none.`;
+  if (short.length === 1) return `You need ${wanted}; you have only ${first!.inHand}.`;
+  return `You need ${wanted}; you have ${listInProse(short.map(({ item, inHand }) => `${inHand || 'no'} ${nameOf(item)}`))}.`;
+}
+
+function listInProse(parts: readonly string[]): string {
+  return parts.length <= 1 ? parts[0] ?? '' : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)!}`;
 }
 
 function isInside(building: Building, tile: GridPoint): boolean {

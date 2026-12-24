@@ -4,6 +4,7 @@
  */
 import { GridPoint, distance, tileIndex } from '../core/grid';
 import type { ItemId } from '../content/ids';
+import { liesInItsSite } from '../world/siteBounds';
 import { ContainerSpot, DeviceSpot, IslandData, NoteSpot, SiteKind, Terrain } from '../world/types';
 import { doorstep } from './buildings';
 import { distanceToRect, forEachTile } from './draft';
@@ -12,7 +13,7 @@ import { markCorridor, traceMainRoad } from './mainRoad';
 import { SAFE_DISTANCE_FROM_MAIN_ROAD, SAFE_RADIUS_AROUND_HOME, SAFE_RADIUS_AROUND_START } from './population';
 import { findReachableTiles, hasReachableNeighbour } from './repair';
 import { MAXIMUM_PROPS } from './scenery';
-import { JOURNAL_PAGE_COUNT } from './secrets';
+import { JOURNAL_PAGE_COUNT, RADIO_SUPPLIES } from './secrets';
 import { MARSH_SHRINE_COUNT } from './sites';
 import { FEWEST_VILLAGE_HOUSES } from './town';
 import { CHAPTER_COUNT, checkChapters } from './validateChapters';
@@ -42,6 +43,9 @@ const DEVICE_COUNTS: Partial<Record<DeviceSpot['kind'], number>> = {
   ferry_ramp: 1, grave: 1, shrine: MARSH_SHRINE_COUNT,
 };
 
+/** Of each part for a radio set. The set takes six; the rest allows for a mistake. */
+const FEWEST_RADIO_SUPPLIES = 8;
+
 /** Minimum and maximum of each story item across all containers. */
 const GUARANTEED_COUNTS: Partial<Record<ItemId, CountRange>> = {
   ritual_fragment: { minimum: CHAPTER_COUNT, maximum: CHAPTER_COUNT },
@@ -68,6 +72,8 @@ export function findIslandProblems(island: IslandData): string[] {
     ...checkSolidity(island),
     ...checkSpawns(island, reachable),
     ...checkStoryItems(island),
+    ...checkRadioSupplies(island),
+    ...checkStrays(island),
     ...checkChapters(island),
     ...checkSafes(island),
   ];
@@ -225,6 +231,29 @@ function checkStoryItems(island: IslandData): string[] {
     problems.push(...checkRange(item, count, range));
   }
   return [...problems, ...findUnobtainableItems(island)];
+}
+
+/** A radio set must be within everyone's means, and whoever is told to try the radio station and the shop must find parts there. */
+function checkRadioSupplies(island: IslandData): string[] {
+  const countOf = (item: ItemId, accept: (spot: ContainerSpot) => boolean): number => containersOf(island).filter(accept)
+    .flatMap((spot) => spot.guaranteed).filter((entry) => entry.item === item)
+    .reduce((total, entry) => total + entry.quantity, 0);
+  const isInShop = (spot: ContainerSpot): boolean => spot.buildingId !== null && island.buildings[spot.buildingId]?.kind === 'shop';
+  return RADIO_SUPPLIES.flatMap(({ item, atRadioTower, inShop }) => [
+    ...(countOf(item, () => true) < FEWEST_RADIO_SUPPLIES ? [`too little ${item} on the island`] : []),
+    ...(countOf(item, (spot) => spot.siteId === island.landmarks.radioTower) < atRadioTower ? [`too little ${item} at the radio tower`] : []),
+    ...(countOf(item, isInShop) < inShop ? [`too little ${item} in the shop`] : []),
+  ]);
+}
+
+/** Quests mark the site a thing belongs to, so whatever they send the player after must lie inside it. */
+function checkStrays(island: IslandData): string[] {
+  const strayItems = containersOf(island).filter((spot) => spot.guaranteed.length > 0 && !liesInItsSite(island.sites, spot))
+    .flatMap((spot) => spot.guaranteed.map((entry) => `${entry.item} in container ${spot.id} lies outside its site`));
+  const strayClues = containersOf(island).filter((spot) => spot.guaranteed.some((entry) => entry.item === 'ritual_fragment'))
+    .flatMap((spot) => cluesFor(island, spot)).filter((note) => !liesInItsSite(island.sites, note))
+    .map((note) => `clue ${note.id} lies outside its site`);
+  return [...strayItems, ...strayClues];
 }
 
 /**

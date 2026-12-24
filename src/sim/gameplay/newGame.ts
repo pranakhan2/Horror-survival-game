@@ -26,7 +26,7 @@ export function createEmptyGameState(
   background: BackgroundId = DEFAULT_BACKGROUND,
 ): GameState {
   return {
-    version: 2,
+    version: 3,
     seed,
     difficulty,
     rngState: new Rng(seed).fork('gameplay').state,

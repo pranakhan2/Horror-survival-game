@@ -3,13 +3,14 @@
  * chain that can be followed without forcing a lock:
  *
  *   The Chapel  church key (village) > crypt key (church) > verses in church and graveyard > crypt chest
- *   The Light   lighthouse key (fishing camp, ferry office or a body nearby) > lighthouse chest
+ *   The Light   lighthouse key (fishing camp, ferry office or a body beside the tower) > lighthouse chest
  *   The Wreck   log pages (wreck, fishing camp, flotsam) > the captain's safe
  *   The Marsh   two outer shrines on the way > an offering bowl at the inner shrine
  */
 import { distance } from '../core/grid';
 import type { Rng } from '../core/rng';
 import type { ItemId } from '../content/ids';
+import { SITE_SEARCH_MARGIN, liesInItsSite } from '../world/siteBounds';
 import { Building, BuildingKind, ContainerSpot, NoteSpot, Site } from '../world/types';
 import { IslandDraft } from './draft';
 import { Room } from './interiors';
@@ -37,8 +38,8 @@ export function lockWithCode(container: ContainerSpot, clues: readonly NoteSpot[
 }
 
 /** Promises that an item will be in a container. */
-export function guarantee(container: ContainerSpot, item: ItemId): void {
-  container.guaranteed.push({ item, quantity: 1 });
+export function guarantee(container: ContainerSpot, item: ItemId, quantity = 1): void {
+  container.guaranteed.push({ item, quantity });
 }
 
 function arrangeChapel(draft: IslandDraft, rng: Rng): boolean {
@@ -74,12 +75,11 @@ function arrangeLight(draft: IslandDraft, rng: Rng): boolean {
   guarantee(chest, 'ritual_fragment');
 
   const site = draft.landmark('lighthouse');
-  const nearbyCorpseReach = site.radius * 3;
   const keySpots = draft.containers().filter((spot) => {
     const siteKind = draft.sites[spot.siteId]!.kind;
-    const isCorpseNearby = spot.kind === 'corpse' && distance(spot.tile, site.centre) < nearbyCorpseReach;
+    const isCorpseHere = spot.kind === 'corpse' && spot.siteId === site.id && liesInItsSite(draft.sites, spot);
     const isInPlaceOfWork = (siteKind === 'fishing_camp' || siteKind === 'ferry_dock') && spot.buildingId !== null;
-    return isCorpseNearby || isInPlaceOfWork;
+    return isCorpseHere || isInPlaceOfWork;
   });
   if (keySpots.length === 0) return false;
   guarantee(rng.pick(keySpots), 'lighthouse_key');
@@ -95,15 +95,15 @@ function arrangeWreck(draft: IslandDraft, rng: Rng): boolean {
   guarantee(safe, 'ritual_fragment');
 
   const camp = nearestOfKind(draft, 'fishing_camp', wreck);
-  const flotsam = draft.containers().filter((spot) => spot.kind === 'washed_up_debris')
+  const flotsam = draft.containers().filter((spot) => spot.kind === 'washed_up_debris' && liesInItsSite(draft.sites, spot))
     .sort((a, b) => distance(a.tile, wreck.centre) - distance(b.tile, wreck.centre))[0];
-  if (!camp || !flotsam) return false;
+  if (!camp) return false;
   const besideFlotsam = 2.5;
+  const flotsamPage = flotsam && placeOutdoorNote(draft, rng, draft.sites[flotsam.siteId]!, 'official', flotsam.tile, besideFlotsam);
   const pages = [
     placeOutdoorNote(draft, rng, wreck, 'official', wreck.centre, wreck.radius),
     noteInOpenBuilding(draft, rng, camp, 'official') ?? placeOutdoorNote(draft, rng, camp, 'official', camp.centre, camp.radius),
-    placeOutdoorNote(draft, rng, draft.sites[flotsam.siteId]!, 'official', flotsam.tile, besideFlotsam)
-      ?? placeOutdoorNote(draft, rng, wreck, 'official', wreck.centre, wreck.radius + 4),
+    flotsamPage ?? placeOutdoorNote(draft, rng, wreck, 'official', wreck.centre, wreck.radius + SITE_SEARCH_MARGIN),
   ];
   return lockIfAllPlaced(safe, pages, rng);
 }

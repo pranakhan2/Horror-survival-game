@@ -71,6 +71,8 @@ export const flagFor = {
   personalQuest: (questId: number) => `personalQuest:${questId}`,
   questEscort: (questId: number) => `questEscort:${questId}`,
   stowed: (interactableId: number) => `stowed:${interactableId}`,
+  /** number: diary pages already read that the player has left in a container. */
+  pagesLeftIn: (interactableId: number) => `pagesLeftIn:${interactableId}`,
   fragmentKnown: (interactableId: number) => `fragmentKnown:${interactableId}`,
   shrineCleansed: (siteId: number) => `shrineCleansed:${siteId}`,
   bestiary: (kind: string) => `bestiary:${kind}`,

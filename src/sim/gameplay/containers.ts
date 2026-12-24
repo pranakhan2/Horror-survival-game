@@ -11,12 +11,12 @@ import type { ContainerSpot } from '../../world/types';
 import { containerBarredReason } from '../containerBarriers';
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
-import { addItem, countItem, removeItem } from '../inventory';
+import { addItem, countItem } from '../inventory';
 import type { ItemId } from '../../content/ids';
 import type { InteractableState } from '../types';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { forceLock, pickLock } from './doors';
-import { givePlayerItem, playerHas, unequipMissingItems } from './playerItems';
+import { givePlayerItem, playerHas, roomInPack, takePlayerItem } from './playerItems';
 import { hasPerk, lootMultiplier } from './talents';
 
 const PACK_FULL = 'Your pack is full.';
@@ -60,14 +60,14 @@ export function takeFromContainer(context: SimContext, interactableId: number, s
   if (!access.ok) return access;
   const stack = access.contents[stackIndex];
   if (!stack) return refuse('It is no longer there.');
-  return takeStack(context, access.contents, stack) > 0 ? SUCCESS : refuse(PACK_FULL);
+  return takeStack(context, interactableId, access.contents, stack) > 0 ? SUCCESS : refuse(PACK_FULL);
 }
 
 /** Takes everything that fits. Fails only when something had to be left behind. */
 export function takeAllFromContainer(context: SimContext, interactableId: number): ActionResult {
   const access = accessOpenContainer(context, interactableId);
   if (!access.ok) return access;
-  for (const stack of [...access.contents]) takeStack(context, access.contents, stack);
+  for (const stack of [...access.contents]) takeStack(context, interactableId, access.contents, stack);
   return access.contents.length === 0 ? SUCCESS : refuse('Your pack is full. You leave the rest.');
 }
 
@@ -75,12 +75,10 @@ export function takeAllFromContainer(context: SimContext, interactableId: number
 export function putIntoContainer(context: SimContext, interactableId: number, item: ItemId, quantity = Infinity): ActionResult {
   const access = accessOpenContainer(context, interactableId);
   if (!access.ok) return access;
-  const { inventory } = context.state.player;
-  const moved = removeItem(inventory, item, Math.min(quantity, countItem(inventory, item)));
-  if (moved === 0) return refuse('You are not carrying that.');
+  const moved = Math.min(quantity, countItem(context.state.player.inventory, item));
+  if (moved <= 0) return refuse('You are not carrying that.');
   addItem(access.contents, item, moved, stackSizeOf);
-  context.events.emit('itemLost', { item, quantity: moved });
-  unequipMissingItems(context);
+  takePlayerItem(context, item, moved, interactableId);
   return SUCCESS;
 }
 
@@ -150,10 +148,12 @@ function accessOpenContainer(
 }
 
 /** Moves what fits of one stack into the pack. Returns how many were taken. */
-function takeStack(context: SimContext, contents: ItemStack[], stack: ItemStack): number {
-  const leftOver = givePlayerItem(context, stack.item, stack.quantity);
-  const taken = stack.quantity - leftOver;
-  stack.quantity = leftOver;
-  if (leftOver === 0) contents.splice(contents.indexOf(stack), 1);
+function takeStack(context: SimContext, interactableId: number, contents: ItemStack[], stack: ItemStack): number {
+  const taken = roomInPack(context, stack.item, stack.quantity);
+  if (taken === 0) return 0;
+  // Out of the container before it is announced, so that whoever hears of it sees the world as it now is.
+  stack.quantity -= taken;
+  if (stack.quantity === 0) contents.splice(contents.indexOf(stack), 1);
+  givePlayerItem(context, stack.item, taken, interactableId);
   return taken;
 }

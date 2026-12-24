@@ -9,6 +9,9 @@ import type { CombatantRef, GameState } from './types';
 /** Colours a line in the on-screen message log. */
 export type LogTone = 'neutral' | 'good' | 'bad' | 'eerie' | 'story';
 
+/** Somewhere things can be left and come back for: the stash at the house, or a container by its interactable id. */
+export type ItemStore = 'stash' | number;
+
 export interface GameEventMap {
   /** A line for the message log. */
   log: { text: string; tone: LogTone };
@@ -23,8 +26,10 @@ export interface GameEventMap {
   nightFell: { day: number };
 
   // Items and interaction
-  itemAcquired: { item: ItemId; quantity: number };
-  itemLost: { item: ItemId; quantity: number };
+  /** `from` is the store it was fetched from; missing when it came some other way. */
+  itemAcquired: { item: ItemId; quantity: number; from?: ItemStore };
+  /** `to` is the store it was put away in; missing when it was used, sold or given up. */
+  itemLost: { item: ItemId; quantity: number; to?: ItemStore };
   itemUsed: { item: ItemId };
   itemCrafted: { item: ItemId; quantity: number };
   containerOpened: { interactableId: number };       // UI shows the loot panel

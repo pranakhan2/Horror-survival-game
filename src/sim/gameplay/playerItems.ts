@@ -5,6 +5,7 @@
 import type { ItemId } from '../../content/ids';
 import { ITEMS, stackSizeOf } from '../../content/items';
 import type { SimContext } from '../context';
+import type { ItemStore } from '../events';
 import { addItem, countItem, removeItem } from '../inventory';
 import { storeFuel } from './scratchState';
 import { inventoryCapacity } from './talents';
@@ -13,17 +14,23 @@ export function playerHas(context: SimContext, item: ItemId): boolean {
   return countItem(context.state.player.inventory, item) > 0;
 }
 
-/** Puts items in the pack and announces them. Returns how many did not fit. */
-export function givePlayerItem(context: SimContext, item: ItemId, quantity: number): number {
+/** How many of `quantity` the pack could take. */
+export function roomInPack({ state }: SimContext, item: ItemId, quantity: number): number {
+  const packed = state.player.inventory.map((stack) => ({ ...stack }));
+  return quantity - addItem(packed, item, quantity, stackSizeOf, inventoryCapacity(state));
+}
+
+/** Puts items in the pack and announces them, and where they were fetched from. Returns how many did not fit. */
+export function givePlayerItem(context: SimContext, item: ItemId, quantity: number, from?: ItemStore): number {
   const leftOver = addItem(context.state.player.inventory, item, quantity, stackSizeOf, inventoryCapacity(context.state));
-  if (leftOver < quantity) context.events.emit('itemAcquired', { item, quantity: quantity - leftOver });
+  if (leftOver < quantity) context.events.emit('itemAcquired', { item, quantity: quantity - leftOver, ...(from !== undefined && { from }) });
   return leftOver;
 }
 
-/** Takes items out of the pack and announces the loss. Returns how many were removed. */
-export function takePlayerItem(context: SimContext, item: ItemId, quantity: number): number {
+/** Takes items out of the pack and announces the loss, and where they were put away. Returns how many were removed. */
+export function takePlayerItem(context: SimContext, item: ItemId, quantity: number, to?: ItemStore): number {
   const removed = removeItem(context.state.player.inventory, item, quantity);
-  if (removed > 0) context.events.emit('itemLost', { item, quantity: removed });
+  if (removed > 0) context.events.emit('itemLost', { item, quantity: removed, ...(to !== undefined && { to }) });
   unequipMissingItems(context);
   return removed;
 }

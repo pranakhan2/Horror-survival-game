@@ -29,10 +29,17 @@ export function describeStack(stack: ItemStack): string {
   return stack.quantity === 1 ? name : `${name} (${stack.quantity})`;
 }
 
-/** Adds to the shared stash; whatever does not fit is lost, unless it is to be piled up regardless. */
-export function addToStash(ctx: SimContext, stacks: readonly ItemStack[], { evenIfFull = false } = {}): void {
-  const capacity = evenIfFull ? undefined : stashCapacity(ctx);
-  for (const { item, quantity } of stacks) addItem(ctx.state.base.stash, item, quantity, stackSizeOf, capacity);
+/**
+ * Adds to the shared stash. Nothing brought to the house is ever lost: when the shelves are
+ * full it is piled up beside them, where it is listed with the rest and can be taken as usual.
+ */
+export function addToStash(ctx: SimContext, stacks: readonly ItemStack[]): void {
+  for (const { item, quantity } of stacks) addItem(ctx.state.base.stash, item, quantity, stackSizeOf);
+}
+
+/** Whether more has been brought to the house than its shelves were meant to hold. */
+export function isStashOverflowing(ctx: SimContext): boolean {
+  return ctx.state.base.stash.length > stashCapacity(ctx);
 }
 
 /** Gives the player things: into the pack, and to the house stash when the pack is full. */
@@ -40,8 +47,7 @@ export function giveItems(ctx: SimContext, stacks: readonly ItemStack[]): void {
   for (const { item, quantity } of stacks) {
     const leftOver = addItem(ctx.state.player.inventory, item, quantity, stackSizeOf, inventoryCapacity(ctx.state));
     if (leftOver > 0) {
-      // Never lose a reward: the stash takes the overflow even beyond its usual capacity.
-      addItem(ctx.state.base.stash, item, leftOver, stackSizeOf);
+      addToStash(ctx, [{ item, quantity: leftOver }]);
       ctx.events.emit('log', { text: `Your pack is full. ${ITEMS[item].name} has been sent up to the house.`, tone: 'neutral' });
     }
     if (quantity > leftOver) ctx.events.emit('itemAcquired', { item, quantity: quantity - leftOver });

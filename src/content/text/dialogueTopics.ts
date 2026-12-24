@@ -234,7 +234,7 @@ export const SITE_DESCRIPTIONS: Record<SiteKind, readonly string[]> = {
   ritual_site: ["The place where it happened is {where}. It's called {site}. Don't go there until you know how to close the gate."],
   farm: ["There's a farm {where}, called {site}. They kept plenty of food and a gun. Check the cellar."],
   cabin: ["There's a cabin in the woods {where}, called {site}. It's off the road, so it probably hasn't been searched."],
-  radio_tower: ["The radio station is {where}. It's called {site}. It could reach the mainland if someone got it running. It needs power and a spare part."],
+  radio_tower: ["The radio station is {where}. It's called {site}. It could reach the mainland if someone got it running. It needs power and a spare part. A radio set takes electronics and wire. Look for them there, and in the village shop."],
   shipwreck: ["There's a wrecked ship {where}. We call it {site}. There may be useful cargo aboard. The crew are still there too, and they've changed."],
   quarry: ["There's an old quarry {where}, called {site}. You can find tools and scrap metal there."],
   fishing_camp: ["The fishing camp is {where}. It's called {site}. Look there for rope, salt and lamp oil."],
@@ -265,6 +265,11 @@ export const GIFT_ACCEPTED = [
 export const GIFT_UNEASY = [
   "Please put that away. That's chapel gold. I don't want it near me.",
 ] as const;
+
+/** Said while the player looks through a longer list of things to say. */
+export const TOPICS_QUESTION = "What do you want to know?";
+export const GOODS_QUESTION = "What have you got?";
+export const COMPANY_QUESTION = "What do you want me to do?";
 
 export const GIFT_QUESTION = "What did you bring?";
 export const TRADE_OPENERS = [

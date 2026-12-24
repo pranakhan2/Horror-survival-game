@@ -4,6 +4,7 @@
  */
 import { RADIO_SET_CARD } from '../../content/text/baseText';
 import { FERRY_ARRIVES, FERRY_QUEST, KEY_HINT, RADIO_CONTACT, RADIO_QUEST } from '../../content/text/storyText';
+import { STRUCTURES } from '../../content/structures';
 import type { SimContext } from '../context';
 import { DAWN_MINUTE, DUSK_MINUTE, MINUTES_PER_DAY } from '../types';
 import { showCard } from './cards';
@@ -11,8 +12,9 @@ import { siteHolding } from './chapters/steps';
 import { changeSanity, countOwned } from './effects';
 import { FLAGS, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
-import { fill, siteName, worldSlots } from './phrases';
+import { fill, numberWord, siteName, worldSlots } from './phrases';
 import { devicesOfKind, siteById } from './places';
+import { adjustedCost } from './progression';
 import { findQuest, objective, startQuest } from './quests/engine';
 import { StoryStep, storyQuest } from './quests/storyQuest';
 import { FERRY_WAIT_MINUTES, MINUTES_PER_HOUR, SANITY } from './tuning';
@@ -31,7 +33,7 @@ export function startRadioQuest(ctx: SimContext): void {
   const generator = devicesOfKind(ctx, 'generator').find((device) => device.siteId === siteId);
   const radio = devicesOfKind(ctx, 'radio_transmitter')[0];
   if (!radio || findQuest(ctx, 'main:radio') || flagSet(ctx.state, FLAGS.ferryRecalled)) return;
-  const slots = { ...worldSlots(ctx), keyHint: keyHint(ctx, siteId) };
+  const slots = { ...worldSlots(ctx), keyHint: keyHint(ctx, siteId), electronicsNeeded: numberWord(electronicsForRadioSet(ctx)) };
   const [power, repair, set] = RADIO_QUEST.objectives.map((line) => fill(line, slots)) as [string, string, string];
   const steps: (StoryStep | null)[] = [
     generator ? { id: 'power', siteId, objective: objective('use_device', power, { targetId: generator.id }) } : null,
@@ -42,6 +44,10 @@ export function startRadioQuest(ctx: SimContext): void {
     title: RADIO_QUEST.title, description: fill(RADIO_QUEST.description, slots), done: RADIO_QUEST.done,
     steps: steps.filter((step): step is StoryStep => step !== null),
   }));
+}
+
+function electronicsForRadioSet(ctx: SimContext): number {
+  return adjustedCost(ctx.state, STRUCTURES.radio_set.cost).find((need) => need.item === 'electronics')?.quantity ?? 0;
 }
 
 /** Where the key to the station is, as a sentence, or nothing when it is not needed. */

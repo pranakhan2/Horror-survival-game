@@ -118,7 +118,7 @@ export const FRAGMENT_FOUND_LINES = [
 
 export const RADIO_QUEST = {
   title: "Call the ferry back",
-  description: "The mast at {radio} could reach the mainland. It needs a can of fuel and a fuse for the generator, and a radio part for the transmitter. Then I need a radio set at the house to talk through it. If I can call the ferry, there is a way off this island for all of us.{keyHint}",
+  description: "The mast at {radio} could reach the mainland. It needs a can of fuel and a fuse for the generator, and a radio part for the transmitter. Then I need a radio set at the house to talk through it. The set takes {electronicsNeeded} electronics and some wire. There are some of both at {radio} and in the village shop, and more in sheds and cars. If I can call the ferry, there is a way off this island for all of us.{keyHint}",
   objectives: ["Start the generator at {radio} (fuel can and fuse)", "Repair the transmitter at {radio} (radio part)", "Build a radio set at the house"],
   done: "I have spoken to the mainland. They will send the ferry as soon as she can find a way through the fog. They asked how many of us there were.",
 } as const;
@@ -147,6 +147,8 @@ export const LINE_QUEST = {
   title: "Find your uncle's three missing pages",
   description: "Shutting the gate takes words as well as stone. My uncle wrote them down, then tore out the three pages and hid them, so that the chapel could not find all of them together.",
   objective: "Find the three loose diary pages",
+  /** Shown once it is known where the nearest page is. {site} */
+  nextPage: "Find the three loose diary pages. The next one is at {site}",
   done: "I have all three pages, and the words. LET IT BE STILL. It does not look like much.",
 } as const;
 /** Where the next page is thought to be. {site} */

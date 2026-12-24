@@ -64,7 +64,11 @@ describe('making a shelter', () => {
   it('refuses without materials, with a friend outside, or with something already in', () => {
     const poor = sheltering();
     poor.context.state.player.inventory = [];
-    expect(barDoor(poor.context)).toMatchObject({ ok: false, reason: expect.stringContaining('0/4') });
+    expect(barDoor(poor.context)).toMatchObject({ ok: false, reason: 'You need 4 scrap wood and 4 nails; you have none.' });
+    poor.context.state.player.inventory = [{ item: 'scrap_wood', quantity: 1 }];
+    expect(barDoor(poor.context)).toMatchObject({ reason: 'You need 4 scrap wood and 4 nails; you have 1 scrap wood and no nails.' });
+    poor.context.state.player.inventory = [{ item: 'scrap_wood', quantity: 9 }, { item: 'nails', quantity: 3 }];
+    expect(barDoor(poor.context)).toMatchObject({ reason: 'You need 4 nails; you have only 3.' });
     const friend = sheltering();
     addFollower(friend, { tile: { x: 34, y: 45 } });
     expect(barDoor(friend.context)).toMatchObject({ ok: false, reason: expect.stringContaining('Ada Pike') });

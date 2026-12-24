@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { chooseDialogueOption, getDialogue } from '../src/sim/story/index';
 import { storySystem } from '../src/sim/story/index';
+import { MOST_OPTIONS } from '../src/sim/story/dialogue/options';
 import { SurvivorState } from '../src/sim/types';
 import { FLAGS } from '../src/sim/story/flags';
 import { QUEST_TEXT } from '../src/content/text/questText';
@@ -218,4 +219,40 @@ it('leaves no part of any quest text unwritten', () => {
     const lines = Object.values(text).flat() as string[];
     expect(lines.filter((line) => line.trim() === '')).toEqual([]);
   }
+});
+
+describe('how much is offered at once', () => {
+  it('never shows a long list, and leaves nothing out of reach', () => {
+    for (const seed of SEEDS.slice(0, 6)) {
+      const game = startStoryGame(seed);
+      const reached = new Set<string>();
+      const look = (survivor: SurvivorState): void => {
+        const start = getDialogue(game.ctx, survivor.id);
+        const waiting = [start.options];
+        const opened = new Set<string>();
+        for (let options = waiting.shift(); options; options = waiting.shift()) {
+          expect(options.length, options.map((option) => option.id).join(' ')).toBeLessThanOrEqual(MOST_OPTIONS);
+          expect(new Set(options.map((option) => option.id)).size).toBe(options.length);
+          for (const { id } of options) {
+            reached.add(id);
+            const isHeading = /^(ask:any|topics|goods|company|gifts|jobs|trades)/.test(id);
+            if (!isHeading || opened.has(id)) continue;
+            opened.add(id);
+            waiting.push(chooseDialogueOption(game.ctx, survivor.id, id)!.options);
+          }
+        }
+      };
+      for (const survivor of game.state.survivors) look(survivor);
+      settleIn(game);
+      game.state.storyteller.mainStoryStage = 'gathering';
+      give(game, ...(['candle', 'salt', 'herbs', 'cloth', 'wire', 'rope', 'nails'] as const).map((item) => ({ item, quantity: 1 })));
+      for (const survivor of game.state.survivors) look(survivor);
+      const [resident] = game.state.survivors as [SurvivorState];
+      resident.trust = 90;
+      chooseDialogueOption(game.ctx, resident.id, 'invite');
+      look(resident);
+      for (const id of ['self', 'night', 'boards', 'island', 'uncle', 'cult', 'notice', 'fragments', 'mood', 'way']) expect(reached).toContain(`ask:${id}`);
+      for (const id of ['need', 'invite', 'follow', 'jobs', 'job:guard', 'gift:candle', 'gift:rope', 'trades']) expect(reached).toContain(id);
+    }
+  });
 });

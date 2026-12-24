@@ -143,6 +143,18 @@ function moveMarker(ctx: SimContext, quest: QuestState): void {
   if (siteId !== undefined && siteId !== null) quest.markerSiteId = siteId;
 }
 
+/** Sends the player somewhere else for a step that is still to be done: the mark on the map and the words both change. */
+export function redirectStep(ctx: SimContext, quest: QuestState, stepId: string, siteId: number, description: string): void {
+  const track = questTrack(ctx, quest);
+  const index = track.findIndex((step) => step.id === stepId);
+  const step = quest.objectives[index];
+  if (quest.status !== 'active' || !step || step.done) return;
+  step.description = description;
+  ctx.state.flags[flagFor.questTrack(quest.id)] = JSON.stringify(track.map((entry) => (entry.id === stepId ? { ...entry, siteId } : entry)));
+  moveMarker(ctx, quest);
+  ctx.events.emit('questAdvanced', { questId: quest.id });
+}
+
 /** Sets progress that only the story can judge, such as clues learned, and sees what follows from it. */
 export function setStepProgress(ctx: SimContext, quest: QuestState, stepId: string, progress: number): void {
   const index = questTrack(ctx, quest).findIndex((step) => step.id === stepId);

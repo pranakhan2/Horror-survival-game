@@ -4,6 +4,7 @@
  */
 import { GridPoint, chebyshevDistance, distance, rectCentre, rectContains, sameTile, tileIndex } from '../../core/grid';
 import type { Rng } from '../../core/rng';
+import { liesInItsSite } from '../../world/siteBounds';
 import type { Building, ContainerSpot, DeviceSpot, Site } from '../../world/types';
 import type { SimContext } from '../context';
 import { isWalkable, nearestFreeTile, occupantOf } from '../queries';
@@ -85,9 +86,10 @@ export function isBehindLockedDoor(ctx: SimContext, buildingId: number | null): 
   return ctx.island.buildings[buildingId]!.keyItem !== null && !ctx.state.unlockedBuildings.includes(buildingId);
 }
 
-/** A container the player can certainly get into, that is unsearched and that no other story is using. */
+/** A container the player can certainly get into and will find where its site is marked, that is unsearched and that no other story is using. */
 export function isFreeToUse(ctx: SimContext, container: ContainerSpot): boolean {
   return container.lock === null
+    && liesInItsSite(ctx.island.sites, container)
     && !isBehindLockedDoor(ctx, container.buildingId)
     && !ctx.state.interactables[container.id]?.opened
     && ctx.state.flags[flagFor.stowed(container.id)] === undefined

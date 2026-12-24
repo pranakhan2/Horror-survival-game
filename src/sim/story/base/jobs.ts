@@ -18,6 +18,9 @@ import {
   TINKER_CRAFT_CHANCE, TINKER_REPAIR,
 } from '../tuning';
 
+/** Every job a resident can be given, in the order they are offered. */
+export const JOBS: readonly SurvivorJob[] = ['guard', 'scavenge', 'garden', 'tinker', 'nurse', 'idle'];
+
 export const JOB_LABELS: Record<SurvivorJob, string> = {
   idle: 'Rest', guard: 'Keep watch', scavenge: 'Search the empty houses', garden: 'Tend the garden',
   tinker: 'Mend and make', nurse: 'Look after the others',
