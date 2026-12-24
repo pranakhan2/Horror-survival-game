@@ -37,13 +37,19 @@ const GHOST_OPACITY = 0.38;
 const CONTACT_SHADOW_RADIUS = 0.46;
 const MAXIMUM_CONTACT_SHADOWS = 48;
 
+/** A translucent copy of a library material, and the original whose colours it keeps following. */
+interface GhostMaterial {
+  source: THREE.Material;
+  copy: THREE.Material;
+}
+
 interface EntityActor {
   model: AnimatedModel;
   view: EntityView;
   animation: AnimationName;
   animationStartedAt: number;
   height: number;
-  ghostMaterials: THREE.Material[];
+  ghostMaterials: GhostMaterial[];
 }
 
 export class Entities {
@@ -163,7 +169,14 @@ export class Entities {
     actor.model.pose(actor.animation, time - actor.animationStartedAt);
     if (actor.ghostMaterials.length === 0) return;
     const waver = 0.6 + 0.25 * Math.sin(time * 2.3) + 0.15 * Math.sin(time * 7.1);
-    for (const material of actor.ghostMaterials) material.opacity = GHOST_OPACITY * waver;
+    for (const { source, copy } of actor.ghostMaterials) {
+      copy.opacity = source.opacity * GHOST_OPACITY * waver;
+      // The library drifts the Colour's hue through its shared material; a plain copy would stand still.
+      if (source instanceof THREE.MeshStandardMaterial && copy instanceof THREE.MeshStandardMaterial) {
+        copy.color.copy(source.color);
+        copy.emissive.copy(source.emissive);
+      }
+    }
     actor.model.root.position.x += Math.sin(time * 3.1) * 0.03;
     actor.model.root.scale.set(1 + Math.sin(time * 1.9) * 0.03, 1 + Math.sin(time * 1.3) * 0.05, 1);
   }
@@ -201,12 +214,12 @@ export class Entities {
   private discard(actor: EntityActor): void {
     this.group.remove(actor.model.root);
     actor.model.root.traverse((object) => { if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose(); });
-    for (const material of actor.ghostMaterials) material.dispose();
+    for (const { copy } of actor.ghostMaterials) copy.dispose();
   }
 }
 
 /** Swaps every material for a translucent copy owned by this one figure. */
-function giveGhostMaterials(root: THREE.Object3D): THREE.Material[] {
+function giveGhostMaterials(root: THREE.Object3D): GhostMaterial[] {
   const copies = new Map<THREE.Material, THREE.Material>();
   const ghostOf = (source: THREE.Material): THREE.Material => {
     let copy = copies.get(source);
@@ -224,7 +237,7 @@ function giveGhostMaterials(root: THREE.Object3D): THREE.Material[] {
     const ghosts = materialsOf(object).map(ghostOf);
     object.material = Array.isArray(object.material) ? ghosts : ghosts[0]!;
   });
-  return [...copies.values()];
+  return [...copies].map(([source, copy]) => ({ source, copy }));
 }
 
 /** Soft dark discs that keep figures planted on the ground when the moon casts no real shadow. */

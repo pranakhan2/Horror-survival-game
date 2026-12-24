@@ -50,8 +50,9 @@ export const PRESSURE_INCIDENTS: readonly Incident[] = [
   {
     id: 'wanderers', mood: 'pressure',
     weight(ctx) {
-      if (isTooSoon(ctx) || wanderersLoosed(ctx) >= MAX_WANDERERS) return 0;
-      const base = (isNight(ctx.state) ? 8 : 5) * difficultyOf(ctx.state).threatPressure;
+      const { threatPressure } = difficultyOf(ctx.state);
+      if (isTooSoon(ctx) || wanderersLoosed(ctx) >= MAX_WANDERERS * threatPressure) return 0;
+      const base = (isNight(ctx.state) ? 8 : 5) * threatPressure;
       return flagSet(ctx.state, FLAGS.lighthouseLit) ? base / 2 : base;
     },
     run(ctx) {

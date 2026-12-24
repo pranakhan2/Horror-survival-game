@@ -5,6 +5,10 @@
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import type { GameState } from '../types';
+import { SECOND_WIND_LINE } from './narration';
+import { isSecondWindSpent, setSecondWindSpent } from './scratchState';
+import { hasPerk, sanityLossMultiplier } from './talents';
+import { SECOND_WIND } from './tuning';
 
 /** Ends the game once. Later calls are ignored. */
 export function endGame(context: SimContext, ending: NonNullable<GameState['ending']>): void {
@@ -28,7 +32,19 @@ export function hurtPlayer(context: SimContext, damage: number): number {
   const { player } = context.state;
   const scaledDamage = scaledDamageTaken(context.state, damage);
   player.health = Math.max(0, player.health - scaledDamage);
+  catchSecondWind(context);
   return scaledDamage;
+}
+
+/** Once a fight, a player with the perk who is badly hurt but standing finds a little more strength. */
+function catchSecondWind(context: SimContext): void {
+  const { state } = context;
+  const { player } = state;
+  const isFailing = player.health > 0 && player.health < player.maxHealth * SECOND_WIND.belowHealthShare;
+  if (!state.combat || !isFailing || !hasPerk(state, 'second_wind') || isSecondWindSpent(state)) return;
+  setSecondWindSpent(state, true);
+  player.health += SECOND_WIND.recovers;
+  context.events.emit('log', { text: SECOND_WIND_LINE, tone: 'good' });
 }
 
 /** Restores health, scaled for difficulty. */
@@ -39,7 +55,7 @@ export function healPlayer(context: SimContext, amount: number): void {
 
 /** Takes a whole-number shock to the mind, scaled for difficulty. Returns the sanity taken. */
 export function shakePlayer(context: SimContext, sanityDamage: number): number {
-  const scaledDamage = scaleAmount(sanityDamage, difficultyOf(context.state).sanityLoss);
+  const scaledDamage = scaleAmount(sanityDamage, scaledSanityChange(context.state, -1) * -1);
   adjustSanity(context, -scaledDamage);
   return scaledDamage;
 }
@@ -49,10 +65,10 @@ export function changeSanity(context: SimContext, amount: number): void {
   adjustSanity(context, scaledSanityChange(context.state, amount));
 }
 
-/** How far a change of sanity really goes on the current difficulty. */
+/** How far a change of sanity really goes, given the difficulty and the player's nerves. */
 export function scaledSanityChange(state: GameState, amount: number): number {
   const { recovery, sanityLoss } = difficultyOf(state);
-  return amount * (amount > 0 ? recovery : sanityLoss);
+  return amount * (amount > 0 ? recovery : sanityLoss * sanityLossMultiplier(state));
 }
 
 /** Moves sanity by exactly this much, for amounts that have already been scaled. */

@@ -9,6 +9,7 @@ import { buildingAtTile } from '../queries';
 import { passGameTime } from './clock';
 import { makeNoise } from './noise';
 import { playerHas } from './playerItems';
+import { hasPerk } from './talents';
 import { FORCE_LOCK_MINUTES, FORCE_LOCK_NOISE, PICK_LOCK_MINUTES } from './tuning';
 
 /** The still-locked building whose door bars the way to `tile`, or null. */
@@ -39,7 +40,7 @@ function chooseUnlockMethod(context: SimContext, building: Building): { apply: (
   if (building.keyItem && playerHas(context, building.keyItem)) {
     return { apply: () => events.emit('log', { text: 'The key turns. The door has been waiting for it.', tone: 'good' }) };
   }
-  if (playerHas(context, 'lockpick_set')) return { apply: () => pickLock(context) };
+  if (hasPerk(context.state, 'locksmith') || playerHas(context, 'lockpick_set')) return { apply: () => pickLock(context) };
   if (playerHas(context, 'crowbar')) return { apply: () => forceLock(context) };
   return null;
 }
@@ -47,7 +48,7 @@ function chooseUnlockMethod(context: SimContext, building: Building): { apply: (
 /** Slow and quiet. Shared with pickable containers. */
 export function pickLock(context: SimContext): void {
   passGameTime(context, PICK_LOCK_MINUTES);
-  context.events.emit('log', { text: 'A few minutes with the picks, and the lock gives without a sound.', tone: 'good' });
+  context.events.emit('log', { text: 'A few minutes' patience, and the lock gives without a sound.', tone: 'good' });
 }
 
 /** Quick to decide on, loud to do. Shared with pickable containers. */

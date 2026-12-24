@@ -13,7 +13,8 @@ const GOAL_BEYOND_DOOR = 'gameplay.goalBeyondDoor';
 const HEAD_START_UNTIL = 'gameplay.headStartUntilMinute';
 const FUEL_LEFT = 'gameplay.fuelLeft.';
 const LAST_USED = 'gameplay.lastUsed.';
-const RECOILING = 'gameplay.recoiling.';
+const SECOND_WIND_SPENT = 'gameplay.secondWindSpent';
+const LEARNED = 'gameplay.learned.';
 
 function readNumber(state: GameState, key: string): number | null {
   const value = state.flags[key];
@@ -67,12 +68,19 @@ export function rememberUse(state: GameState, item: ItemId): void {
   state.flags[LAST_USED + item] = state.clockMinutes;
 }
 
-/** A recoiling monster spends its next combat turn backing away instead of attacking. */
-export function isRecoiling(state: GameState, monsterId: number): boolean {
-  return state.flags[RECOILING + monsterId] === true;
+/** Whether the player's second wind has already come in this fight. */
+export function isSecondWindSpent(state: GameState): boolean {
+  return state.flags[SECOND_WIND_SPENT] === true;
 }
 
-export function setRecoiling(state: GameState, monsterId: number, recoiling: boolean): void {
-  if (recoiling) state.flags[RECOILING + monsterId] = true;
-  else delete state.flags[RECOILING + monsterId];
+export function setSecondWindSpent(state: GameState, spent: boolean): void {
+  if (spent) state.flags[SECOND_WIND_SPENT] = true;
+  else delete state.flags[SECOND_WIND_SPENT];
+}
+
+/** Notes that something has taught the player what it can. Returns false if it already had. */
+export function learnOnce(state: GameState, lesson: string): boolean {
+  if (state.flags[LEARNED + lesson] === true) return false;
+  state.flags[LEARNED + lesson] = true;
+  return true;
 }

@@ -133,6 +133,35 @@ export const WHISPERS: readonly string[] = [
   'Nothing out there hates you. Nothing out there has noticed. Try to find that restful.',
 ];
 
+export const SECOND_WIND_LINE = 'You find that you are still standing. Something in you has decided so.';
+
+/** Heard through a barred door as it weakens, strongest first. Each covers a quarter of its strength. */
+export const BATTERING_LINES: readonly string[] = [
+  'Something tries the door, politely, and then with its shoulder.',
+  'A thud, and a pause, and a thud. Dust comes down from the lintel.',
+  'A board splits along the grain. Whatever is outside stops to listen.',
+  'The nails are walking out of the frame. Cold air comes through, and the smell of low tide.',
+];
+export const BARRICADE_BROKEN_LINE = 'The barricade goes all at once. The fog comes in first.';
+export const BAR_DOOR_LINE = 'You nail planks across the door, and put your back to it for a moment.';
+export const MEND_DOOR_LINE = 'You drive the nails home again and wedge what has split.';
+export const UNBAR_DOOR_LINE = 'You draw the nails, and stand listening before you lift the last plank away.';
+export const BOARD_WINDOWS_LINE = 'You board the windows from inside. The room becomes very small, and very much yours.';
+export const REMOVE_BOARDS_LINE = 'You take down the boards. The fog is exactly where you left it.';
+
+/** On gaining a level, when the mind is sound. */
+export const LEVEL_LINES: readonly string[] = [
+  'You are beginning to understand this place.',
+  'The lanes make sense to you now. You could walk them with your eyes shut.',
+  'You find you know which way the sea is, always.',
+  'Things you have read here begin to agree with one another. You had hoped they would not.',
+];
+/** On gaining a level, when it is not. */
+export const LOW_SANITY_LEVEL_LINES: readonly string[] = [
+  'You are not learning this. We told you all of it once, when you were small.',
+  'You understand a little more, and it is like being tucked in.',
+];
+
 /** Upper-cases the first letter, for starting a sentence with a monster's reference. */
 export function capitalised(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);

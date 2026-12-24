@@ -3,22 +3,28 @@ import { GridPoint, distance } from '../../core/grid';
 import { MONSTERS } from '../../content/monsters';
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
-import { findWalkingPath, hasLineOfSight, isNight, walkCost } from '../queries';
+import { findWalkingPath, isNight, walkCost } from '../queries';
 import type { MonsterState } from '../types';
 import { isHomeSecure, isHomeTile, isPlayerHome } from './homeBase';
 import { playerLightRadius } from './light';
+import { hasOpenLine, hasWindowLine } from './sightLines';
+import { noticeMultiplier } from './talents';
 import {
   AMBUSH_RANGE_TILES, DARK_SIGHT_MULTIPLIER, DAY_SIGHT_MULTIPLIER, DORMANT_SIGHT_MULTIPLIER, LIT_SIGHT_MULTIPLIER,
-  MONSTER_PATH_EXPANSIONS,
+  MONSTER_PATH_EXPANSIONS, WINDOW_SIGHT_MULTIPLIER,
 } from './tuning';
 
 /** Tiles at which this monster would notice the player right now. A lit lamp at night is seen from afar. */
 export function noticeRange(context: SimContext, monster: MonsterState): number {
   const definition = MONSTERS[monster.kind];
-  const { monsterAwareness } = difficultyOf(context.state);
-  if (monster.mood === 'dormant' && definition.ambusher) return AMBUSH_RANGE_TILES * monsterAwareness;
+  if (monster.mood === 'dormant' && definition.ambusher) return AMBUSH_RANGE_TILES * watchfulness(context);
   const dormantMultiplier = monster.mood === 'dormant' ? DORMANT_SIGHT_MULTIPLIER : 1;
-  return definition.sightRange * visibilityOfPlayer(context) * dormantMultiplier * monsterAwareness;
+  return definition.sightRange * visibilityOfPlayer(context) * dormantMultiplier * watchfulness(context);
+}
+
+/** How alert the island is on this difficulty, against how quietly the player goes. */
+function watchfulness(context: SimContext): number {
+  return difficultyOf(context.state).monsterAwareness * noticeMultiplier(context.state);
 }
 
 function visibilityOfPlayer(context: SimContext): number {
@@ -26,10 +32,22 @@ function visibilityOfPlayer(context: SimContext): number {
   return playerLightRadius(context.state) > 0 ? LIT_SIGHT_MULTIPLIER : DARK_SIGHT_MULTIPLIER;
 }
 
-/** Whether nothing hides the player from this monster. The secured family home hides them entirely. */
+/**
+ * Whether this monster can see the player at all: along a clear line, or through
+ * the windows of a building nobody has boarded. The secured family home hides him entirely.
+ */
 export function hasClearViewOfPlayer(context: SimContext, monster: MonsterState): boolean {
   if (isHomeSecure(context) && isPlayerHome(context)) return false;
-  return hasLineOfSight(context.island, monster.tile, context.state.player.tile);
+  const { tile } = context.state.player;
+  return hasOpenLine(context, monster.tile, tile) || seesThroughWindow(context, monster);
+}
+
+/** Glass and dark rooms make the player harder to pick out, but not impossible. */
+function seesThroughWindow(context: SimContext, monster: MonsterState): boolean {
+  const { tile } = context.state.player;
+  const definition = MONSTERS[monster.kind];
+  const range = definition.sightRange * WINDOW_SIGHT_MULTIPLIER * visibilityOfPlayer(context) * watchfulness(context);
+  return distance(monster.tile, tile) <= range && hasWindowLine(context, monster.tile, tile);
 }
 
 export function noticesPlayer(context: SimContext, monster: MonsterState): boolean {

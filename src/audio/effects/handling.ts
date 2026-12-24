@@ -1,17 +1,17 @@
 /** Hands on things: pockets, latches, keys, paper, tools. Close, dry and small. */
 import type { Patch } from '../patch';
 import { randomBetween } from '../random';
-import { creak, noiseBurst, strike, thump, type Partial } from './instruments';
+import { creak, noiseBurst, strike, thump, type Overtone } from './instruments';
 import { defineSound } from './soundDefinition';
 
 /** A little piece of metal: the ratios of a small stiff bar, which ring without a clear note. */
-const SMALL_METAL: readonly Partial[] = [
+const SMALL_METAL: readonly Overtone[] = [
   { ratio: 1, level: 0.5, decaySeconds: 0.12 },
   { ratio: 2.76, level: 0.3, decaySeconds: 0.08 },
   { ratio: 5.4, level: 0.15, decaySeconds: 0.05 },
 ];
 
-const METAL_ON_WOOD: readonly Partial[] = [
+const METAL_ON_WOOD: readonly Overtone[] = [
   { ratio: 1, level: 0.6, decaySeconds: 0.07 },
   { ratio: 2.4, level: 0.3, decaySeconds: 0.05 },
   { ratio: 4.1, level: 0.15, decaySeconds: 0.03 },

@@ -22,7 +22,7 @@ export interface BakedPart {
 }
 
 export interface BakeOptions {
-  /** Return false to leave a mesh out (for example a chest lid that must move on its own). */
+  /** Return false to leave a mesh out (for example a door that must move on its own). */
   include?: (mesh: THREE.Mesh) => boolean;
   /** Puts lamplight behind the window glass after dark. */
   hasLitWindows?: boolean;

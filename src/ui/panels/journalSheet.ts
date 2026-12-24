@@ -1,0 +1,144 @@
+/** The journal: quests, things read, people met and creatures seen. This is where the story is kept. */
+import type { JournalEntry, QuestObjective, QuestState, SurvivorState } from '../../sim/types';
+import { ITEMS } from '../../content/items';
+import { element, fillWith, paragraphs } from '../dom';
+import { icon } from '../icons';
+import type { UiContext } from '../uiContext';
+import { tabRow } from '../widgets/button';
+import type { Sheet } from '../widgets/panelHost';
+import { PROFESSION_NAMES, STATUS_NAMES, dayAndTime, stackInWords, trustInWords } from '../wording';
+import { type IndexEntry, type IndexGroup, indexAndPage } from './indexAndPage';
+
+export type JournalTab = 'quests' | 'pages' | 'people' | 'bestiary';
+
+const ENTRY_KINDS: Record<Exclude<JournalTab, 'quests'>, readonly JournalEntry['kind'][]> = {
+  pages: ['lore', 'event', 'quest'], people: ['person'], bestiary: ['bestiary'],
+};
+const EMPTY_TEXTS: Record<JournalTab, string> = {
+  quests: 'Nothing is asked of you. It does not feel like peace.',
+  pages: 'No pages yet.',
+  people: 'You have met no one here. You have the impression that some of them have met you.',
+  bestiary: 'Nothing you would care to draw.',
+};
+
+export function journalEntryKey(entry: JournalEntry): string {
+  return `entry:${entry.id}`;
+}
+
+/** Whether anything in the journal has not been looked at. */
+export function hasUnreadEntries(ui: Pick<UiContext, 'game' | 'readingMarks'>): boolean {
+  return ui.game.state.journal.some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)));
+}
+
+export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests', selectedKey?: string): Sheet {
+  const { state } = ui.game;
+  const toolbar = element('div', { class: 'sheet__toolbar' });
+  const body = element('div', { class: 'sheet__body' });
+  let tab = firstTab;
+
+  const entriesFor = (which: Exclude<JournalTab, 'quests'>): JournalEntry[] =>
+    state.journal.filter((entry) => ENTRY_KINDS[which].includes(entry.kind)).reverse();
+  const hasNews = (which: Exclude<JournalTab, 'quests'>): boolean =>
+    entriesFor(which).some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)));
+
+  const drawTabs = (): void => fillWith(toolbar, tabRow<JournalTab>([
+    { id: 'quests', label: 'Quests' }, { id: 'pages', label: 'Notes & Lore', hasNews: hasNews('pages') },
+    { id: 'people', label: 'People', hasNews: hasNews('people') }, { id: 'bestiary', label: 'Bestiary', hasNews: hasNews('bestiary') },
+  ], tab, (id) => { tab = id; drawPage(); }));
+
+  const entryToIndex = (entry: JournalEntry): IndexEntry => ({
+    key: journalEntryKey(entry), title: entry.title, subtitle: dayAndTime(entry.minute),
+    isUnread: ui.readingMarks.isUnread(journalEntryKey(entry)), createPage: () => entryPage(entry),
+  });
+
+  const groupsFor = (which: JournalTab): IndexGroup[] => {
+    if (which === 'quests') return questGroups(ui);
+    const written = entriesFor(which).map(entryToIndex);
+    if (which !== 'people') return [{ entries: written }];
+    const met = state.survivors.filter((survivor) => survivor.status !== 'stranger');
+    return [
+      { heading: 'Known to you', entries: met.map((survivor) => personEntry(ui, survivor)) },
+      { heading: 'Written down', entries: written },
+    ];
+  };
+
+  const drawPage = (): void => {
+    fillWith(body, indexAndPage({
+      groups: groupsFor(tab), emptyText: EMPTY_TEXTS[tab], selectedKey,
+      onRead: (key) => { ui.readingMarks.markRead(key); drawTabs(); },
+    }));
+    drawTabs();
+  };
+
+  drawPage();
+  return { id: 'journal', title: 'Journal', className: 'sheet--wide sheet--paper', toolbar, body };
+}
+
+function entryPage(entry: JournalEntry): HTMLElement {
+  return element('div', { class: 'page' },
+    element('h2', { class: 'page__title', text: entry.title }),
+    element('p', { class: 'page__date', text: dayAndTime(entry.minute) }), paragraphs(entry.text));
+}
+
+// ---------------------------------------------------------------------------
+// Quests
+// ---------------------------------------------------------------------------
+
+function questGroups(ui: UiContext): IndexGroup[] {
+  const newestFirst = [...ui.game.state.quests].reverse();
+  const toEntry = (quest: QuestState): IndexEntry => ({
+    key: `quest:${quest.id}`, title: quest.title, isFaded: quest.status !== 'active',
+    subtitle: quest.status === 'active' ? nextObjective(quest)?.description : quest.status === 'completed' ? 'Done' : 'Lost',
+    createPage: () => questPage(ui, quest),
+  });
+  const active = newestFirst.filter((quest) => quest.status === 'active');
+  return [
+    { heading: 'What must be done', entries: active.filter((quest) => quest.isMainStory).map(toEntry) },
+    { heading: 'What was asked', entries: active.filter((quest) => !quest.isMainStory).map(toEntry) },
+    { heading: 'Behind you', entries: newestFirst.filter((quest) => quest.status !== 'active').map(toEntry) },
+  ];
+}
+
+/** The first thing still to do in a quest, among those the player knows of. */
+export function nextObjective(quest: QuestState): QuestObjective | undefined {
+  return quest.objectives.find((objective) => !objective.done && !objective.hidden);
+}
+
+function questPage(ui: UiContext, quest: QuestState): HTMLElement {
+  const { state, island } = ui.game;
+  const giver = state.survivors.find((survivor) => survivor.id === quest.giverSurvivorId);
+  const site = quest.markerSiteId === null ? undefined : island.sites[quest.markerSiteId];
+  const isSiteKnown = site !== undefined && state.discoveredSites.includes(site.id);
+  const reward = quest.reward.items.map(stackInWords).join(', ');
+  return element('div', { class: 'page' },
+    element('h2', { class: 'page__title', text: quest.title }),
+    giver && element('p', { class: 'page__date', text: `Asked by ${giver.name}` }),
+    paragraphs(quest.description),
+    element('ul', { class: 'objectives' }, ...quest.objectives.filter((objective) => !objective.hidden).map((objective) => element('li', { class: objective.done ? 'objective is-done' : 'objective' },
+      element('span', { class: 'objective__mark' }, objective.done && icon('tick')),
+      element('span', { text: objective.count > 1 ? `${objective.description} (${Math.min(objective.progress, objective.count)} of ${objective.count})` : objective.description })))),
+    quest.status === 'active' && isSiteKnown && element('p', { class: 'page__note', text: `Marked on the map at ${site.name}.` }),
+    quest.status === 'active' && quest.deadlineMinute !== null && element('p', { class: 'page__note', text: `Before ${dayAndTime(quest.deadlineMinute)}.` }),
+    quest.status === 'active' && reward !== '' && element('p', { class: 'page__note', text: `Promised: ${reward}.` }),
+    quest.status === 'failed' && element('p', { class: 'page__note', text: 'Too late, now.' }));
+}
+
+// ---------------------------------------------------------------------------
+// People
+// ---------------------------------------------------------------------------
+
+function personEntry(ui: UiContext, survivor: SurvivorState): IndexEntry {
+  const home = ui.game.island.sites[survivor.homeSiteId];
+  return {
+    key: `person:${survivor.id}`, title: survivor.name, subtitle: PROFESSION_NAMES[survivor.profession], isFaded: survivor.status === 'dead',
+    createPage: () => element('div', { class: 'page' },
+      element('h2', { class: 'page__title', text: survivor.name }),
+      element('p', { class: 'page__date', text: `${PROFESSION_NAMES[survivor.profession]}. ${survivor.traits.join(', ')}.` }),
+      paragraphs(survivor.backstory),
+      element('ul', { class: 'page__facts' },
+        element('li', { text: STATUS_NAMES[survivor.status] }),
+        survivor.status !== 'dead' && element('li', { text: trustInWords(survivor.trust) }),
+        home && ui.game.state.discoveredSites.includes(home.id) && element('li', { text: `Found at ${home.name}` }),
+        survivor.weapon && element('li', { text: `Carries a ${ITEMS[survivor.weapon].name.toLowerCase()}` }))),
+  };
+}

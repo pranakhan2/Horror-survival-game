@@ -4,11 +4,11 @@
  */
 import { connectInSeries, type Patch } from '../patch';
 import { randomBetween, randomChoice } from '../random';
-import { creak, noiseSwell, strike, sustainedTone, thump, type Partial } from './instruments';
+import { creak, noiseSwell, strike, sustainedTone, thump, type Overtone } from './instruments';
 import { defineSound, PRIORITY } from './soundDefinition';
 import { gullCry } from './story';
 
-const BUOY_BELL: readonly Partial[] = [
+const BUOY_BELL: readonly Overtone[] = [
   { ratio: 1, level: 0.5, decaySeconds: 2.4 },
   { ratio: 2.32, level: 0.3, decaySeconds: 1.5 },
   { ratio: 3.93, level: 0.12, decaySeconds: 0.7 },

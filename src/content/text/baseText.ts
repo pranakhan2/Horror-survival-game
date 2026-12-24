@@ -75,7 +75,7 @@ export const RESIDENT_LEAVES = {
 
 export const RESIDENT_JOINS = {
   title: "{name} comes to the house",
-  text: "{name} has come to live at {house}. {He} chose the bed furthest from the sea without being told, and put {his} shoes under it with the toes pointing out, for luck. {backstory}",
+  text: "{name} has come to live at {house}. {He} chose the bed furthest from the sea without being told, and put {his} shoes under it with the toes pointing out, for luck.",
 } as const;
 
 export const SURVIVOR_MET = "Met {name}, {profession}, at {site}. {He} seems {traits}. {backstory}";

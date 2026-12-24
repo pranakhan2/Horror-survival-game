@@ -61,7 +61,7 @@ export const TENSION = {
   combatStarted: 10, noticedByMonster: 3, perPointOfDamage: 0.6, perPointOfSanityLost: 0.5,
   frighteningIncident: 8, nightAttack: 25,
 };
-export const INCIDENT_GAP_MINUTES = { min: 70, max: 120 };
+export const INCIDENT_GAP_MINUTES = { min: 110, max: 200 };
 /** No incident ever follows another sooner than this. */
 export const MINIMUM_INCIDENT_GAP = 60;
 /** The first hours on the island belong to the island. */
@@ -74,12 +74,12 @@ export const LIGHTHOUSE_GAP_FACTOR = 1.2;
 /** Relative weight of deliberately letting nothing happen. */
 export const STILLNESS_WEIGHT = 6;
 /** An incident's weight is multiplied by this for each time it has already happened. */
-export const REPEAT_PENALTY = 0.6;
+export const REPEAT_PENALTY = 0.5;
 export const FOG_SURGE_MINUTES = { min: 120, max: 300 };
 export const WANDERER_DISTANCE = { min: 16, max: 28 };
 /** Wanderers are not loosed this near the house; night attacks do that properly. */
 export const WANDERER_BASE_CLEARANCE = 14;
-/** The director adds no more wanderers while this many homeless monsters are abroad. */
+/** The director adds no more wanderers while this many homeless monsters are abroad (scaled by difficulty). */
 export const MAX_WANDERERS = 8;
 export const SHRINE_PROTECTION_RADIUS = 26;
 export const WHISPER_SANITY = -3;
@@ -96,9 +96,6 @@ export const HOUSE_DEFENCE = 4;
 export const GUARD_DEFENCE = 4;
 export const ARMED_GUARD_BONUS = 2;
 export const LIGHTHOUSE_DEFENCE = 4;
-/** Must agree with the stash rules in src/sim/gameplay/tuning.ts. */
-export const STASH_SLOTS = 30;
-export const STASH_SLOTS_WITH_STORAGE = 60;
 export const REPAIR_COST_CONDITION_PER_WOOD = 25;
 export const TINKER_REPAIR = 30;
 export const SCAVENGE_HURT_CHANCE = 0.1;
@@ -155,7 +152,7 @@ export const LARGER_PARTIES_FROM_DAY = 6;
 export const QUIET_AFTER_COLLAPSE_MINUTES = 4 * MINUTES_PER_HOUR;
 
 // --- Barricades and shelters -----------------------------------------------------
-/** Must agree with the strength gameplay gives a sound door barricade. */
+/** The strength of an ordinary sound door barricade, against which defence is reckoned. */
 export const FULL_DOOR_STRENGTH = 100;
 /** Defence from a door barricade at full strength (a carpenter's stronger one adds in proportion). */
 export const BARRED_DOOR_DEFENCE = 6;

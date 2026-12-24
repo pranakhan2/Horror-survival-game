@@ -5,7 +5,7 @@
 import { GridPoint, distance, inBounds, tileIndex } from '../../core/grid';
 import type { SimContext } from '../context';
 import { buildingAtTile } from '../queries';
-import { EXPLORE_RADIUS } from '../types';
+import { exploreRadius } from './talents';
 
 /** Everything that follows from the player standing on a new tile. Used in exploration and combat alike. */
 export function onPlayerSteppedFrom(context: SimContext, previous: GridPoint): void {
@@ -19,11 +19,12 @@ export function onPlayerSteppedFrom(context: SimContext, previous: GridPoint): v
 /** Marks tiles within sight of `centre` as explored on the map. */
 export function revealAround(context: SimContext, centre: GridPoint): void {
   const { island, state } = context;
-  for (let dy = -EXPLORE_RADIUS; dy <= EXPLORE_RADIUS; dy++) {
-    for (let dx = -EXPLORE_RADIUS; dx <= EXPLORE_RADIUS; dx++) {
+  const radius = exploreRadius(state);
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
       const x = centre.x + dx;
       const y = centre.y + dy;
-      if (dx * dx + dy * dy > EXPLORE_RADIUS * EXPLORE_RADIUS || !inBounds(island.size, x, y)) continue;
+      if (dx * dx + dy * dy > radius * radius || !inBounds(island.size, x, y)) continue;
       state.explored[tileIndex(island.size, x, y)] = 1;
     }
   }

@@ -73,8 +73,9 @@ function stillnessFactor(ctx: SimContext): number {
 
 /** An incident's weight, bent by mood and worn down by repetition. The same thing never happens twice running. */
 function weightNow(ctx: SimContext, incident: Incident): number {
-  const { history } = ctx.state.storyteller;
-  if (history[history.length - 1]?.startsWith(`${incident.id}#`)) return 0;
+  // One-off beats and night attacks share the history, but only incidents carry the number of their telling.
+  const lastTold = ctx.state.storyteller.history.filter((entry) => entry.includes('#')).at(-1);
+  if (lastTold?.startsWith(`${incident.id}#`)) return 0;
   return incident.weight(ctx) * moodFactor(ctx, incident.mood) * REPEAT_PENALTY ** timesTold(ctx, incident.id);
 }
 

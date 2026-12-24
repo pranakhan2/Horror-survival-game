@@ -1,11 +1,11 @@
 /** The marks the story leaves: discoveries, dread, nightfall and morning, collapse. */
 import { connectInSeries, type Patch } from '../patch';
 import { randomBetween } from '../random';
-import { bow, noiseSwell, strike, sustainedTone, thump, type Partial } from './instruments';
+import { bow, noiseSwell, strike, sustainedTone, thump, type Overtone } from './instruments';
 import { defineSound, PRIORITY } from './soundDefinition';
 
 /** A small bronze bell: its partials disagree slightly, as a real bell's do. */
-const BELL: readonly Partial[] = [
+const BELL: readonly Overtone[] = [
   { ratio: 0.5, level: 0.25, decaySeconds: 3.2 },
   { ratio: 1, level: 0.5, decaySeconds: 2.6 },
   { ratio: 1.19, level: 0.18, decaySeconds: 1.8 },
@@ -14,7 +14,7 @@ const BELL: readonly Partial[] = [
 ];
 
 /** A piano's bass string, stiff with age: each overtone a little sharper than it should be. */
-const OLD_PIANO_STRING: readonly Partial[] = [
+const OLD_PIANO_STRING: readonly Overtone[] = [
   { ratio: 1, level: 0.6, decaySeconds: 4 },
   { ratio: 2.004, level: 0.45, decaySeconds: 3 },
   { ratio: 3.016, level: 0.3, decaySeconds: 2.2 },

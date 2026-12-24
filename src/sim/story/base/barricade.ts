@@ -6,6 +6,7 @@
 import type { Building } from '../../../world/types';
 import type { SimContext } from '../../context';
 import { rectContains } from '../../../core/grid';
+import { maxDoorStrength } from '../../gameplay/talents';
 import { isDoorBarred } from '../../queries';
 import { BARRED_DOOR_DEFENCE, BOARDED_WINDOWS_DEFENCE, FULL_DOOR_STRENGTH, HOME_DOOR_REPAIR } from '../tuning';
 
@@ -28,10 +29,8 @@ export function batterDoor(ctx: SimContext, buildingId: number, damage: number):
   if (!isDoorBarred(ctx.state, buildingId)) return false;
   const fortification = ctx.state.fortifications[buildingId]!;
   fortification.doorStrength = Math.max(0, fortification.doorStrength - Math.round(damage));
-  if (fortification.doorStrength > 0) {
-    ctx.events.emit('barricadeBattered', { buildingId, strengthLeft: fortification.doorStrength });
-    return true;
-  }
+  ctx.events.emit('barricadeBattered', { buildingId, strengthLeft: fortification.doorStrength });
+  if (fortification.doorStrength > 0) return true;
   ctx.events.emit('barricadeBroken', { buildingId });
   return false;
 }
@@ -42,7 +41,8 @@ export function batterDoor(ctx: SimContext, buildingId: number, damage: number):
  */
 export function mendHomeDoor(ctx: SimContext): boolean {
   const home = ctx.state.fortifications[ctx.island.familyHomeBuildingId];
-  if (!home || home.doorStrength <= 0 || home.doorStrength >= FULL_DOOR_STRENGTH) return false;
-  home.doorStrength = Math.min(FULL_DOOR_STRENGTH, home.doorStrength + HOME_DOOR_REPAIR);
+  const sound = maxDoorStrength(ctx.state);
+  if (!home || home.doorStrength <= 0 || home.doorStrength >= sound) return false;
+  home.doorStrength = Math.min(sound, home.doorStrength + HOME_DOOR_REPAIR);
   return true;
 }

@@ -9,6 +9,7 @@ import { PALETTE } from '../palette';
 import type { ModelLibrary } from '../api';
 import type { Atmosphere, SurfaceFeatures } from './atmosphere';
 import { bakeModel, bakedGroup } from './bakeModel';
+import { DoorLeaf, findDoorPivot } from './doorLeaf';
 import type { FortificationState } from './fortifications';
 import { Fortification } from './fortifications';
 import type { HeightField } from './heightField';
@@ -24,6 +25,9 @@ const MAXIMUM_WINDOW_LAMPS = 4;
 /** Buildings whose windows always stay dark, and those where someone always keeps a lamp burning. */
 const UNLIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['lighthouse', 'crypt', 'ruin', 'shed', 'barn']);
 const ALWAYS_LIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['family_home', 'tavern', 'church', 'ferry_office']);
+
+/** What the model library calls the lighthouse's tower. */
+const TOWER_PART_NAME = 'tower';
 
 /** Window glass that can be darkened by boarding it up. */
 interface LitWindow {
@@ -41,7 +45,8 @@ export class Buildings {
 
   private readonly fortifications = new Map<number, Fortification>();
   private readonly litWindows = new Map<number, LitWindow[]>();
-  private readonly roofs = new Map<number, THREE.Object3D>();
+  private readonly roofs = new Map<number, THREE.Object3D[]>();
+  private readonly doors = new Map<number, DoorLeaf>();
   /** The building currently opened up, or closing again. */
   private openBuildingId: number | null = null;
   private openness = 0;
@@ -60,17 +65,27 @@ export class Buildings {
         object.position.set(building.footprint.x, floor, building.footprint.y);
         this.group.add(object);
       };
+      const origin = new THREE.Vector3(building.footprint.x, floor, building.footprint.y);
       const hasLitWindows = isInhabited(building);
-      const body = bakedGroup(bakeModel(model.body, materials, { isWall: true }, { hasLitWindows }));
+      const doorPivot = findDoorPivot(model.body);
+      const tower = model.body.children.find((child) => child.name === TOWER_PART_NAME) ?? null;
+      const isFixed = (mesh: THREE.Mesh): boolean => !isWithin(mesh, doorPivot) && !isWithin(mesh, tower);
+      const body = bakedGroup(bakeModel(model.body, materials, { isWall: true }, { hasLitWindows, include: isFixed }));
       this.rememberLitWindows(building.id, body, { isWall: true });
       place(body);
-      if (model.roof) {
-        const roof = bakedGroup(bakeModel(model.roof, materials, { isRoof: true }, { hasLitWindows }));
-        this.rememberLitWindows(building.id, roof, { isRoof: true });
-        this.roofs.set(building.id, roof);
-        place(roof);
+      const door = DoorLeaf.of(model.body, origin, materials);
+      if (door) {
+        this.doors.set(building.id, door);
+        this.group.add(door.leaf);
       }
-      const origin = new THREE.Vector3(building.footprint.x, floor, building.footprint.y);
+      // The lighthouse's tower fills the room below it, so it dissolves along with the roof.
+      const overhead = [model.roof, tower].filter((part) => part !== null).map((part) => {
+        const roof = bakedGroup(bakeModel(part, materials, { isRoof: true }, { hasLitWindows }));
+        this.rememberLitWindows(building.id, roof, { isRoof: true });
+        place(roof);
+        return roof;
+      });
+      this.roofs.set(building.id, overhead);
       this.fortifications.set(building.id, new Fortification(model, origin, building.footprint, this.group, materials));
       const lightPoints = [...model.lightPoints];
       if (building.kind === 'lighthouse') {
@@ -87,6 +102,7 @@ export class Buildings {
   /** Raises or removes a building's planks. No lamplight escapes a boarded window. */
   setFortification(buildingId: number, state: FortificationState): void {
     this.fortifications.get(buildingId)?.setState(state);
+    this.doors.get(buildingId)?.setBarred(state.doorBarred); // an open leaf would stand in the heap
     for (const { mesh, litGlass, darkGlass } of this.litWindows.get(buildingId) ?? []) {
       mesh.material = state.windowsBoarded ? darkGlass : litGlass;
     }
@@ -94,6 +110,8 @@ export class Buildings {
 
   update(insideBuildingId: number | null, deltaSeconds: number): void {
     for (const fortification of this.fortifications.values()) fortification.update(deltaSeconds);
+    if (insideBuildingId !== null) this.doors.get(insideBuildingId)?.unlock();
+    for (const door of this.doors.values()) door.update(deltaSeconds);
     const step = deltaSeconds / ROOF_FADE_SECONDS;
     if (insideBuildingId !== this.openBuildingId && this.openness > 0) {
       this.openness = Math.max(0, this.openness - step);
@@ -104,8 +122,7 @@ export class Buildings {
     }
     this.atmosphere.uniforms.atmosphereCutawayLevel.value.y = this.openness;
     if (this.openBuildingId !== null) {
-      const roof = this.roofs.get(this.openBuildingId);
-      if (roof) roof.visible = this.openness < 1;
+      for (const roof of this.roofs.get(this.openBuildingId) ?? []) roof.visible = this.openness < 1;
     }
   }
 
@@ -130,6 +147,12 @@ export class Buildings {
     this.atmosphere.uniforms.atmosphereCutaway.value.set(x, y, x + w, y + h);
     this.atmosphere.uniforms.atmosphereCutawayLevel.value.x = this.ground.floorElevation(building);
   }
+}
+
+function isWithin(object: THREE.Object3D, ancestor: THREE.Object3D | null): boolean {
+  if (!ancestor) return false;
+  for (let step: THREE.Object3D | null = object; step; step = step.parent) if (step === ancestor) return true;
+  return false;
 }
 
 /** Whether lamps burn behind the windows after dark. About half the houses have nobody left to light one. */

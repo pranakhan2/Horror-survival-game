@@ -10,10 +10,12 @@ import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { useContainer } from './containers';
 import { onPlayerSteppedFrom } from './discovery';
 import { lockedBuildingAt, tryLockedDoor } from './doors';
+import { isBarredInFrom } from './fortifications';
 import { advanceAlongPath } from './movers';
 import { goalBeyondDoor, setGoalBeyondDoor } from './scratchState';
 
 const NO_WAY_THERE = 'You can see no way there.';
+const BARRED_IN = 'The door is barred. Unbar it first.';
 
 /**
  * Walks to a tile, or to the nearest reachable tile when it cannot be stood on.
@@ -23,6 +25,8 @@ export function setPlayerDestination(context: SimContext, tile: GridPoint): Acti
   const refusal = refuseIfBusy(context);
   if (refusal) return refusal;
   if (!inBounds(context.island.size, tile.x, tile.y)) return refuse(NO_WAY_THERE);
+
+  if (isBarredInFrom(context, tile)) return refuse(BARRED_IN);
 
   forgetIntentions(context);
   if (lockedBuildingAt(context, tile)) return walkToLockedDoor(context, tile);
@@ -38,6 +42,7 @@ export function interactWith(context: SimContext, interactableId: number): Actio
   if (refusal) return refusal;
   const interactable = context.island.interactables[interactableId];
   if (!interactable) return refuse('There is nothing there.');
+  if (isBarredInFrom(context, interactable.tile)) return refuse(BARRED_IN);
 
   forgetIntentions(context);
   const { player } = context.state;

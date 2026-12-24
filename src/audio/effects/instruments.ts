@@ -9,7 +9,7 @@ import { connectInSeries, type Patch } from '../patch';
 import { randomBetween } from '../random';
 
 /** One of the simple tones that together make a struck object's voice. */
-export interface Partial {
+export interface Overtone {
   /** Frequency relative to the fundamental. Whole numbers sound musical; others sound like metal or bells. */
   ratio: number;
   level: number;
@@ -18,7 +18,7 @@ export interface Partial {
 
 /** A bell, key, latch or string being struck once: several partials dying away at their own rates. */
 export function strike(patch: Patch, options: {
-  startTime: number; frequencyHertz: number; partials: readonly Partial[]; level: number; attackSeconds?: number;
+  startTime: number; frequencyHertz: number; partials: readonly Overtone[]; level: number; attackSeconds?: number;
 }): void {
   const { startTime, frequencyHertz, partials, level, attackSeconds = 0.002 } = options;
   for (const partial of partials) {

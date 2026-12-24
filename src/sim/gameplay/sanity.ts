@@ -6,6 +6,7 @@ import { GridPoint, distance } from '../../core/grid';
 import { MONSTERS } from '../../content/monsters';
 import type { SimContext } from '../context';
 import { buildingAtTile, isNight, isWalkable, livingMonsters, occupantOf } from '../queries';
+import { isFullyFortified } from './fortifications';
 import { isPlayerHome } from './homeBase';
 import { playerLightRadius } from './light';
 import { spawnMonster } from './monsters';
@@ -14,7 +15,7 @@ import { adjustSanity, scaledSanityChange } from './playerCondition';
 import {
   DARKNESS_DRAIN, DAYLIGHT_REGAIN, DREAD_RANGE_TILES, HALLUCINATION_CHANCE_PER_MINUTE, HALLUCINATION_MAX_DISTANCE,
   HALLUCINATION_MIN_DISTANCE, HOME_REGAIN, LOW_SANITY_THRESHOLD, MAX_DREAD, MAX_HALLUCINATIONS, RITUAL_SITE_DRAIN,
-  WHISPER_CHANCE_PER_MINUTE,
+  SHELTER_REGAIN, WHISPER_CHANCE_PER_MINUTE,
 } from './tuning';
 
 /** Shapes a figment may borrow. The large ones would give the game away. */
@@ -34,8 +35,9 @@ export function sanityChangePerMinute(context: SimContext): number {
 }
 
 function comfortPerMinute(context: SimContext): number {
-  if (isPlayerHome(context)) return HOME_REGAIN;
-  return isNight(context.state) ? 0 : DAYLIGHT_REGAIN;
+  const shelter = isFullyFortified(context) ? SHELTER_REGAIN : 0;
+  if (isPlayerHome(context)) return HOME_REGAIN + shelter;
+  return (isNight(context.state) ? 0 : DAYLIGHT_REGAIN) + shelter;
 }
 
 function strainPerMinute(context: SimContext): number {

@@ -6,8 +6,8 @@ import type { ItemId } from '../../content/ids';
 import { ITEMS, stackSizeOf } from '../../content/items';
 import type { SimContext } from '../context';
 import { addItem, countItem, removeItem } from '../inventory';
-import { PLAYER_INVENTORY_SLOTS } from '../types';
 import { storeFuel } from './scratchState';
+import { inventoryCapacity } from './talents';
 
 export function playerHas(context: SimContext, item: ItemId): boolean {
   return countItem(context.state.player.inventory, item) > 0;
@@ -15,7 +15,7 @@ export function playerHas(context: SimContext, item: ItemId): boolean {
 
 /** Puts items in the pack and announces them. Returns how many did not fit. */
 export function givePlayerItem(context: SimContext, item: ItemId, quantity: number): number {
-  const leftOver = addItem(context.state.player.inventory, item, quantity, stackSizeOf, PLAYER_INVENTORY_SLOTS);
+  const leftOver = addItem(context.state.player.inventory, item, quantity, stackSizeOf, inventoryCapacity(context.state));
   if (leftOver < quantity) context.events.emit('itemAcquired', { item, quantity: quantity - leftOver });
   return leftOver;
 }

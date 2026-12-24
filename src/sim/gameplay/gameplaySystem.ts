@@ -10,6 +10,7 @@ import { discoverNearbySites } from './discovery';
 import { burnLight } from './light';
 import { updateMonsters } from './monsterBehaviour';
 import { populateGameplay } from './newGame';
+import { attachProgression } from './progression';
 import { updatePlayerMovement } from './playerMovement';
 import { updateSanity } from './sanity';
 import { MAX_STEP_SECONDS } from './tuning';
@@ -17,6 +18,7 @@ import { MAX_STEP_SECONDS } from './tuning';
 /** Movement, items, light, sanity, monsters and combat. Register it with the game's list of systems. */
 export const gameplaySystem: SimSystem = {
   populate: populateGameplay,
+  attach: attachProgression,
   update(context, seconds) {
     let secondsLeft = seconds;
     while (secondsLeft > 0 && !context.state.combat && !resolveCollapse(context)) {

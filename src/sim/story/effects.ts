@@ -7,11 +7,12 @@ import type { ItemId } from '../../content/ids';
 import { ITEMS, stackSizeOf } from '../../content/items';
 import type { SimContext } from '../context';
 import { changeSanity as applySanityChange } from '../gameplay/playerCondition';
+import { stashCapacity } from '../gameplay/stash';
+import { inventoryCapacity } from '../gameplay/talents';
 import { addItem, countItem, removeItem, removeItems } from '../inventory';
 import { baseResidents } from '../queries';
-import { PLAYER_INVENTORY_SLOTS, SurvivorState } from '../types';
+import type { SurvivorState } from '../types';
 import { flagFor, flagText } from './flags';
-import { STASH_SLOTS, STASH_SLOTS_WITH_STORAGE } from './tuning';
 
 /** What every intent that can be refused answers. */
 export type IntentResult = { ok: true } | { ok: false; reason: string };
@@ -28,10 +29,6 @@ export function describeStack(stack: ItemStack): string {
   return stack.quantity === 1 ? name : `${name} (${stack.quantity})`;
 }
 
-export function stashCapacity(ctx: SimContext): number {
-  return ctx.state.base.structures.some((s) => s.kind === 'storage') ? STASH_SLOTS_WITH_STORAGE : STASH_SLOTS;
-}
-
 /** Adds to the shared stash; whatever does not fit is lost. */
 export function addToStash(ctx: SimContext, stacks: readonly ItemStack[]): void {
   for (const { item, quantity } of stacks) addItem(ctx.state.base.stash, item, quantity, stackSizeOf, stashCapacity(ctx));
@@ -40,7 +37,7 @@ export function addToStash(ctx: SimContext, stacks: readonly ItemStack[]): void 
 /** Gives the player things: into the pack, and to the house stash when the pack is full. */
 export function giveItems(ctx: SimContext, stacks: readonly ItemStack[]): void {
   for (const { item, quantity } of stacks) {
-    const leftOver = addItem(ctx.state.player.inventory, item, quantity, stackSizeOf, PLAYER_INVENTORY_SLOTS);
+    const leftOver = addItem(ctx.state.player.inventory, item, quantity, stackSizeOf, inventoryCapacity(ctx.state));
     if (leftOver > 0) {
       // Never lose a reward: the stash takes the overflow even beyond its usual capacity.
       addItem(ctx.state.base.stash, item, leftOver, stackSizeOf);

@@ -9,7 +9,6 @@ import type { SimContext } from '../context';
 import { isWalkable, nearestFreeTile } from '../queries';
 import type { MonsterMood, MonsterState } from '../types';
 import { DISPEL_LINES } from './narration';
-import { setRecoiling } from './scratchState';
 import { HALLUCINATION_LIFETIME_SECONDS, NOISE_MEMORY_SECONDS, STARTING_MOOD } from './tuning';
 
 export interface SpawnOptions {
@@ -65,6 +64,5 @@ export function dispelHallucination(context: SimContext, monster: MonsterState):
 /** Removes a hallucination that nobody was looking at any more. */
 export function vanishQuietly(context: SimContext, monster: MonsterState): void {
   context.events.emit('hallucinationDispelled', { monsterId: monster.id });
-  setRecoiling(context.state, monster.id, false);
   context.state.monsters = context.state.monsters.filter((other) => other !== monster);
 }

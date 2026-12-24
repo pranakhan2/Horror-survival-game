@@ -16,7 +16,8 @@ import { countItem } from '../../inventory';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
 import { isDoorBarred, livingMonsters, nearestFreeTile } from '../../queries';
-import { DAWN_MINUTE, MINUTES_PER_DAY, PLAYER_INVENTORY_SLOTS, QuestObjective, QuestState, SurvivorState } from '../../types';
+import { DAWN_MINUTE, MINUTES_PER_DAY, QuestObjective, QuestState, SurvivorState } from '../../types';
+import { inventoryCapacity } from '../../gameplay/talents';
 import { describeStack, giveItems, stowInContainer } from '../effects';
 import { flagFor } from '../flags';
 import { Slots, capitalise, fill, firstName, otherPersonSlots, personSlots, siteName, worldSlots } from '../phrases';
@@ -481,7 +482,7 @@ function bringIntoBeing(ctx: SimContext, quest: QuestState, imagined: SurvivorSt
 }
 
 function hasPackSpace(ctx: SimContext): boolean {
-  return ctx.state.player.inventory.length < PLAYER_INVENTORY_SLOTS;
+  return ctx.state.player.inventory.length < inventoryCapacity(ctx.state);
 }
 
 function hasHappened(ctx: SimContext, templateId: QuestTemplateId, giverId?: number): boolean {

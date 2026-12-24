@@ -16,6 +16,7 @@ import type { InteractableState } from '../types';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { forceLock, pickLock } from './doors';
 import { givePlayerItem, playerHas, unequipMissingItems } from './playerItems';
+import { hasPerk, lootMultiplier } from './talents';
 
 const PACK_FULL = 'Your pack is full.';
 
@@ -87,12 +88,13 @@ function openContainer(context: SimContext, container: ContainerSpot): void {
   context.events.emit('containerOpened', { interactableId: container.id });
 }
 
-/** Rolled from the game seed, the container and the difficulty at the time, so the order of searching never changes what is found. */
+/** Rolled from the game seed, the container, the difficulty and the player's eye for things, so the order of searching never changes what is found. */
 function rollContents(context: SimContext, container: ContainerSpot): ItemStack[] {
   const rng = new Rng(context.state.seed).fork(`container:${container.id}`);
+  const abundance = difficultyOf(context.state).lootAbundance * lootMultiplier(context.state);
   return [
     ...container.guaranteed.map((stack) => ({ ...stack })),
-    ...rollLoot(container.lootTable, container.richness, rng, difficultyOf(context.state).lootAbundance),
+    ...rollLoot(container.lootTable, container.richness, rng, abundance),
   ];
 }
 
@@ -107,7 +109,7 @@ function tryContainerLock(context: SimContext, container: ContainerSpot): boolea
     context.events.emit('log', { text: 'The key fits.', tone: 'good' });
     return true;
   }
-  if (playerHas(context, 'lockpick_set')) {
+  if (hasPerk(context.state, 'locksmith') || playerHas(context, 'lockpick_set')) {
     pickLock(context);
     return true;
   }

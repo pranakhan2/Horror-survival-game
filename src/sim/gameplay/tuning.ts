@@ -4,7 +4,7 @@
  */
 import type { ItemId, MonsterKind } from '../../content/ids';
 import type { ItemStack } from '../../content/defs';
-import type { MonsterMood } from '../types';
+import type { CombatCondition, MonsterMood } from '../types';
 
 // -- New game ---------------------------------------------------------------
 
@@ -150,8 +150,6 @@ export const MIN_HIT_CHANCE = 0.1;
 export const DARKNESS_ACCURACY_PENALTY = 0.1;
 /** Thrown fire this close would catch the thrower. */
 export const MIN_SPLASH_THROW_DISTANCE = 2;
-/** Ghouls hit more often while a packmate is also at the victim. */
-export const PACK_ACCURACY_BONUS = 0.1;
 /** Ranged attackers back away from anything closer than this. */
 export const RANGED_PREFERRED_DISTANCE = 4;
 /** Lesser monsters below this share of health may run. */
@@ -178,3 +176,144 @@ export const FLEE_HEAD_START_SECONDS = 4;
 export const UNARMED_WEAPON = {
   style: 'melee', minDamage: 3, maxDamage: 6, accuracy: 0.75, range: 1, actionCost: 2, noise: 2,
 } as const;
+
+// -- Combat: position ---------------------------------------------------------
+
+/** Attacked from opposite sides: easier to hit, and hit harder. */
+export const FLANKING_ACCURACY_BONUS = 0.15;
+export const FLANKING_DAMAGE_MULTIPLIER = 1.25;
+/** Shooting at someone with a low wall, a cart or a window frame in the way. */
+export const COVER_ACCURACY_PENALTY = 0.2;
+
+// -- Combat: luck ---------------------------------------------------------------
+
+export const CRITICAL_CHANCE = 0.1;
+export const CRITICAL_DAMAGE_MULTIPLIER = 1.5;
+export const GLANCING_CHANCE = 0.1;
+export const GLANCING_DAMAGE_MULTIPLIER = 0.5;
+
+// -- Combat: player actions -------------------------------------------------------
+
+export const AIM_EXTRA_ACTION_COST = 1;
+export const AIM_ACCURACY_BONUS = 0.2;
+export const AIM_CRITICAL_BONUS = 0.2;
+export const GUARD_MIN_ACTION_COST = 2;
+export const GUARD_ACCURACY_BONUS = 0.1;
+/** With a firearm, guarding covers anything stepping into view within this many tiles. */
+export const GUARD_FIREARM_RANGE_TILES = 5;
+export const BRACE_MIN_ACTION_COST = 1;
+export const BRACED_DAMAGE_MULTIPLIER = 0.5;
+export const SHOVE_ACTION_COST = 2;
+/** Chance to push each kind back a tile. The Colour has nothing to push. */
+export const SHOVE_CHANCE: Record<MonsterKind, number> = {
+  fogwalker: 0.85, thrall: 0.75, gaunt_hound: 0.9, mire_lurker: 0.45, whisperer: 0, tide_horror: 0.2, unraveled: 0.2,
+};
+/** Throwing at the ground rather than at something: it always lands, but nothing takes the full force. */
+export const GROUND_THROW_DAMAGE_SHARE = 0.6;
+/** A flare struck and thrown by hand. */
+export const HAND_FLARE = { range: 5, actionCost: 2, noise: 4 } as const;
+
+// -- Combat: conditions -------------------------------------------------------------
+
+export const CONDITION_ROUNDS: Record<CombatCondition, number> = { bleeding: 3, burning: 2, staggered: 2, afraid: 2 };
+export const BLEEDING_DAMAGE = 3;
+export const BURNING_DAMAGE = 6;
+export const STAGGERED_ACTION_POINT_LOSS = 2;
+/** What a weapon may do besides harm. */
+export const WEAPON_CONDITIONS: Partial<Record<ItemId, { condition: CombatCondition; chance: number }>> = {
+  kitchen_knife: { condition: 'bleeding', chance: 0.4 },
+  hatchet: { condition: 'bleeding', chance: 0.3 },
+  tire_iron: { condition: 'staggered', chance: 0.12 },
+  crowbar: { condition: 'staggered', chance: 0.15 },
+  fire_axe: { condition: 'staggered', chance: 0.3 },
+};
+/** What a monster's attack may do besides harm, by attack name. `shoved` pushes the victim back a tile. */
+export const ATTACK_CONDITIONS: Record<string, { condition: CombatCondition | 'shoved'; chance: number }> = {
+  'Engulfing limb': { condition: 'staggered', chance: 0.3 },
+  'Raking claws': { condition: 'shoved', chance: 0.35 },
+  'Ghoul\'s bite': { condition: 'bleeding', chance: 0.12 },
+};
+/** Too large, or too little here, to be knocked off balance. */
+export const KINDS_NEVER_STAGGERED: readonly MonsterKind[] = ['tide_horror', 'unraveled', 'whisperer'];
+/** Nothing in them that runs. */
+export const KINDS_NEVER_BLEEDING: readonly MonsterKind[] = ['mire_lurker', 'whisperer', 'unraveled'];
+
+// -- Combat: fire ---------------------------------------------------------------------
+
+export const MOLOTOV_FIRE_ROUNDS = 3;
+export const FLARE_FIRE_ROUNDS = 2;
+/** These lose their nerve beside a fire. */
+export const KINDS_AFRAID_OF_FIRE: readonly MonsterKind[] = ['fogwalker', 'gaunt_hound'];
+/** These walk through it. The rest go round, or wait. */
+export const KINDS_THAT_CROSS_FIRE: readonly MonsterKind[] = ['whisperer', 'tide_horror', 'unraveled'];
+
+// -- Combat: monster temperament ---------------------------------------------------------
+
+/** A ghoul with no packmate left in the fight runs sooner. */
+export const LONE_GHOUL_FLEE_HEALTH_SHARE = 0.6;
+/** An acolyte this badly hurt may set itself to take a blow instead of wasting the end of its turn. */
+export const ACOLYTE_BRACE_HEALTH_SHARE = 0.5;
+export const ACOLYTE_BRACE_CHANCE = 0.35;
+
+// -- Fortifications ---------------------------------------------------------------------------
+
+export const DOOR_BARRICADE_COST: readonly ItemStack[] = [{ item: 'scrap_wood', quantity: 4 }, { item: 'nails', quantity: 4 }];
+export const WINDOW_BOARDS_COST: readonly ItemStack[] = [{ item: 'scrap_wood', quantity: 5 }, { item: 'nails', quantity: 6 }];
+export const DOOR_BARRICADE_STRENGTH = 100;
+export const BAR_DOOR_MINUTES = 6;
+export const UNBAR_DOOR_MINUTES = 1;
+export const BOARD_WINDOWS_MINUTES = 12;
+export const REMOVE_BOARDS_MINUTES = 3;
+export const HAMMERING_NOISE = 10;
+/** Share of the wood that comes back when a barricade is taken down. */
+export const BARRICADE_WOOD_RECOVERED = 0.5;
+/** Seconds between one monster's blows on a barred door. */
+export const BATTER_INTERVAL_SECONDS = 4;
+/** A monster at work on a door forgets why it came this much more slowly than usual. */
+export const BATTERING_MEMORY_DRAIN = 0.4;
+/** Someone indoors is seen through a window from this share of the usual distance. */
+export const WINDOW_SIGHT_MULTIPLIER = 0.6;
+/** Extra sanity per game minute behind a barred door and boarded windows. */
+export const SHELTER_REGAIN = 0.06;
+
+// -- Experience ------------------------------------------------------------------------------------
+
+export const MAX_LEVEL = 12;
+/** Experience needed to leave level 1, and how much more each further level asks. */
+export const FIRST_LEVEL_EXPERIENCE = 60;
+export const EXPERIENCE_GROWTH_PER_LEVEL = 35;
+export const EXPERIENCE = {
+  siteDiscovered: 40, noteRead: 15, containerOpened: 3, monsterSeen: 12, questCompleted: 60,
+  survivorJoined: 40, deviceActivated: 30, structureBuilt: 25, monsterKilled: 4,
+} as const;
+export const LEVEL_SANITY = 5;
+
+// -- Backgrounds and perks (quoted in src/content/backgrounds.ts and perks.ts) ------------------------
+
+export const SEAMAN_EXTRA_HEALTH = 10;
+export const HARDY_EXTRA_HEALTH = 20;
+export const PACK_MULE_EXTRA_SLOTS = 6;
+export const MEDIC_HEALING_MULTIPLIER = 1.25;
+export const FIELD_MEDICINE_MULTIPLIER = 1.3;
+export const FLEET_FOOTED_FLEE_BONUS = 0.2;
+export const SECOND_WIND = { belowHealthShare: 0.25, recovers: 20 } as const;
+export const LIBRARIAN_SANITY_LOSS_MULTIPLIER = 0.85;
+export const STEADY_NERVES_MULTIPLIER = 0.8;
+export const LIBRARIAN_READING_MULTIPLIER = 1.5;
+export const SCHOLAR_READING_MULTIPLIER = 1.5;
+export const ELDER_LORE_DAMAGE_MULTIPLIER = 1.5;
+export const ELDER_LORE_WARDS_PER_CRAFT = 2;
+export const REPORTER_LOOT_MULTIPLIER = 1.15;
+export const REPORTER_EXTRA_SIGHT_TILES = 2;
+export const KEEN_EYE_LOOT_MULTIPLIER = 1.25;
+export const LIGHT_SLEEPER_REST_MULTIPLIER = 1.5;
+export const BRAWLER_DAMAGE_MULTIPLIER = 1.2;
+export const BRAWLER_SHOVE_BONUS = 0.15;
+export const MARKSMAN_ACCURACY_BONUS = 0.1;
+export const DRIFTER_NOTICE_MULTIPLIER = 0.85;
+export const QUIET_STEP_NOTICE_MULTIPLIER = 0.8;
+export const MECHANIC_WOOD_MULTIPLIER = 0.85;
+export const CARPENTER_WOOD_MULTIPLIER = 0.6;
+export const CARPENTER_STRENGTH_MULTIPLIER = 1.5;
+export const MECHANIC_EXTRA_YIELD_CHANCE = 0.2;
+export const TINKERER_EXTRA_YIELD_CHANCE = 0.35;

@@ -19,7 +19,7 @@ import { writeJournal } from '../journal';
 import { attackDueAt, planTheNight, runDueAttack } from '../nightAttack';
 import { fill, siteName } from '../phrases';
 import { isInsideHome, isPlayerAtBase, randomTileAround, siteById } from '../places';
-import { restMultiplier } from '../progression';
+import { restBonus } from '../progression';
 import { household } from '../survivors';
 import { raiseTension } from '../tension';
 import {
@@ -145,7 +145,7 @@ function planNightsBefore(ctx: SimContext, start: number, until: number): void {
 /** Moves the clock on and mends the sleeper. Dawn and dusk are announced by the gameplay clock on its next update. */
 function passHours(ctx: SimContext, minutes: number, quality: number): void {
   ctx.state.clockMinutes += minutes;
-  recover(ctx, (minutes / MINUTES_PER_HOUR) * quality * restMultiplier(ctx.state));
+  recover(ctx, (minutes / MINUTES_PER_HOUR) * quality * restBonus(ctx.state));
 }
 
 function recover(ctx: SimContext, hours: number): void {

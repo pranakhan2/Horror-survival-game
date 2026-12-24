@@ -3,7 +3,8 @@
  * explored map, a byte array, needs encoding.
  */
 import { DEFAULT_DIFFICULTY, DIFFICULTY_LEVELS, DifficultyLevel } from '../difficulty';
-import type { GameState } from '../types';
+import type { CombatState, GameState } from '../types';
+import { STARTING_PROGRESSION } from './newGame';
 
 const SAVE_VERSION: GameState['version'] = 1;
 /** `String.fromCharCode` takes its bytes as arguments, so long arrays are fed to it in pieces. */
@@ -23,7 +24,20 @@ export function serialiseGameState(state: GameState): string {
 /** Decodes a saved game. Throws a readable error when the text is not one this version can load. */
 export function deserialiseGameState(json: string): GameState {
   const parsed = parseSave(json);
-  return { ...parsed, difficulty: knownDifficulty(parsed.difficulty), explored: base64ToBytes(parsed.explored) };
+  return {
+    ...parsed,
+    difficulty: knownDifficulty(parsed.difficulty),
+    explored: base64ToBytes(parsed.explored),
+    fortifications: parsed.fortifications ?? {},
+    // Spread second, so whatever the save does contain wins over the defaults.
+    player: { ...STARTING_PROGRESSION, perks: [], ...parsed.player },
+    combat: parsed.combat ? { ...noTacticsYet(), ...parsed.combat } : null,
+  };
+}
+
+/** What a fight saved before stances, conditions and fire existed is taken to contain. */
+function noTacticsYet(): Pick<CombatState, 'stances' | 'conditions' | 'burningTiles'> {
+  return { stances: [], conditions: [], burningTiles: [] };
 }
 
 /** Saves from before difficulty existed play on at the default level. */

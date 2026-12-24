@@ -5,9 +5,10 @@
 import { GridPoint, distance, rectCentre } from '../../core/grid';
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
-import { findSurvivor, isWalkable, livingMonsters, nearestFreeTile, occupantOf } from '../queries';
+import { buildingAtTile, findSurvivor, isWalkable, livingMonsters, nearestFreeTile, occupantOf } from '../queries';
 import { passGameTime } from './clock';
 import { onPlayerSteppedFrom } from './discovery';
+import { abandonBarricade } from './fortifications';
 import { HOME_BREACHED_FLAG } from './homeBase';
 import { vanishQuietly } from './monsters';
 import { haltMover } from './movers';
@@ -47,6 +48,7 @@ function wakeSomewhereSafe(context: SimContext, cause: CollapseCause): void {
   const { player } = state;
   const wakesAtHome = state.base.established;
   const fellAt = player.tile;
+  const fellInBuilding = buildingAtTile(context.island, fellAt);
 
   callOffTheHunt(context);
   forgetIntentions(context);
@@ -54,6 +56,8 @@ function wakeSomewhereSafe(context: SimContext, cause: CollapseCause): void {
   player.tile = wakesAtHome ? freeTileInHome(context) : nearestFreeTile(context, context.island.playerStart) ?? { ...context.island.playerStart };
   player.health = Math.round(player.maxHealth * COLLAPSE_WAKING_HEALTH_SHARE);
   player.sanity = Math.max(player.sanity, COLLAPSE_MIN_SANITY);
+  // A barricade with nobody behind it could never be opened again.
+  if (fellInBuilding !== buildingAtTile(context.island, player.tile)) abandonBarricade(context, fellInBuilding);
   bringFollower(context);
   passGameTime(context, COLLAPSE_HOURS * MINUTES_PER_HOUR);
   setHeadStart(state, state.clockMinutes + WAKING_GRACE_SECONDS * GAME_MINUTES_PER_SECOND);

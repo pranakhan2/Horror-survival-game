@@ -5,9 +5,10 @@ import { RECIPES } from '../../content/recipes';
 import type { StructureKind } from '../../content/ids';
 import type { SimContext } from '../context';
 import { addItem, countItem, removeItems } from '../inventory';
-import { PLAYER_INVENTORY_SLOTS } from '../types';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { hasStructure, isNearHome } from './homeBase';
+import { extraYieldChance, hasPerk, inventoryCapacity } from './talents';
+import { ELDER_LORE_WARDS_PER_CRAFT } from './tuning';
 import { playerHas, unequipMissingItems } from './playerItems';
 
 /** One line of the crafting panel. */
@@ -36,15 +37,30 @@ export function craft(context: SimContext, recipeId: string): ActionResult {
 
   const packAfterwards = context.state.player.inventory.map((stack) => ({ ...stack }));
   removeItems(packAfterwards, recipe.inputs);
-  const { item, quantity } = recipe.output;
-  if (addItem(packAfterwards, item, quantity, stackSizeOf, PLAYER_INVENTORY_SLOTS) > 0) return refuse('Your pack is full.');
+  const { item } = recipe.output;
+  const expected = expectedYield(context, recipe);
+  if (addItem(packAfterwards, item, expected, stackSizeOf, inventoryCapacity(context.state)) > 0) return refuse('Your pack is full.');
 
+  const quantity = expected + makeOneExtra(context, packAfterwards, recipe);
   context.state.player.inventory = packAfterwards;
   unequipMissingItems(context);
   for (const input of recipe.inputs) context.events.emit('itemLost', { ...input });
   context.events.emit('itemAcquired', { item, quantity });
   context.events.emit('itemCrafted', { item, quantity });
   return SUCCESS;
+}
+
+/** Someone who knows the sign well lays more than one from the same salt. */
+function expectedYield(context: SimContext, { output }: RecipeDef): number {
+  const knowsTheSign = output.item === 'salt_ward' && hasPerk(context.state, 'elder_lore');
+  return knowsTheSign ? Math.max(output.quantity, ELDER_LORE_WARDS_PER_CRAFT) : output.quantity;
+}
+
+/** Clever hands sometimes get one more out of supplies (never out of one-off tools and weapons). Returns how many. */
+function makeOneExtra(context: SimContext, pack: ItemStack[], { output }: RecipeDef): number {
+  const chance = extraYieldChance(context.state);
+  if (chance === 0 || stackSizeOf(output.item) === 1 || !context.rng.chance(chance)) return 0;
+  return 1 - addItem(pack, output.item, 1, stackSizeOf, inventoryCapacity(context.state));
 }
 
 function whatIsMissing(context: SimContext, recipe: RecipeDef): string[] {

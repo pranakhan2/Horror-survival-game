@@ -9,9 +9,11 @@ import type { SimContext } from '../context';
 import { removeItem } from '../inventory';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { refuseUnlessAffordable, spendPlayerActionPoints } from './combat/combatFlow';
+import { stopBleeding } from './combat/conditions';
 import { changeSanity, healPlayer } from './playerCondition';
 import { playerHas, takePlayerItem, unequipMissingItems } from './playerItems';
 import { lastUsedMinute, rememberUse } from './scratchState';
+import { itemHealingMultiplier } from './talents';
 import { EQUIP_ACTION_COST, REUSABLE_ITEM_COOLDOWN_MINUTES } from './tuning';
 
 /** Eats, drinks, applies or looks at an item. */
@@ -30,7 +32,8 @@ export function useItem(context: SimContext, item: ItemId): ActionResult {
   } else {
     rememberUse(context.state, item);
   }
-  healPlayer(context, effect.heal ?? 0);
+  healPlayer(context, (effect.heal ?? 0) * itemHealingMultiplier(context.state));
+  if (effect.heal) stopBleeding(context);
   changeSanity(context, effect.restoreSanity ?? 0);
   context.events.emit('itemUsed', { item });
   context.events.emit('log', { text: effect.message, tone: 'good' });
