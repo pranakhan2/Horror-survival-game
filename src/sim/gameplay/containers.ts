@@ -8,6 +8,7 @@ import type { ItemStack } from '../../content/defs';
 import { stackSizeOf } from '../../content/items';
 import { rollLoot } from '../../content/lootTables';
 import type { ContainerSpot } from '../../world/types';
+import { containerBarredReason } from '../containerBarriers';
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import { addItem, countItem, removeItem } from '../inventory';
@@ -23,6 +24,11 @@ const PACK_FULL = 'Your pack is full.';
 /** The player reaches for a container: opens it, or deals with its lock first. */
 export function useContainer(context: SimContext, container: ContainerSpot): void {
   const progress = progressOf(context, container.id);
+  const barredReason = containerBarredReason(context, container.id);
+  if (barredReason !== null) {
+    context.events.emit('log', { text: barredReason, tone: 'neutral' });
+    return;
+  }
   if (container.lock && !progress.unlocked && !progress.opened) {
     if (container.lock.type === 'code') {
       context.events.emit('codeLockPrompt', { interactableId: container.id });
@@ -39,6 +45,8 @@ export function submitLockCode(context: SimContext, interactableId: number, digi
   const container = containerWithId(context, interactableId);
   if (!container || container.lock?.type !== 'code') return refuse('There is no combination lock here.');
   if (!isWithinReach(context, container)) return refuse('You are not close enough.');
+  const barredReason = containerBarredReason(context, container.id);
+  if (barredReason !== null) return refuse(barredReason);
   if (digits !== container.lock.digits) return refuse('The dial turns, and nothing gives.');
   progressOf(context, container.id).unlocked = true;
   context.events.emit('log', { text: 'The last number falls into place.', tone: 'good' });

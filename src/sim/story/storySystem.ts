@@ -3,6 +3,7 @@
  * listens for what the player does, and lets time work on everything else.
  */
 import { BESTIARY } from '../../content/text/bestiaryText';
+import { registerContainerBarrier } from '../containerBarriers';
 import type { SimContext, SimSystem } from '../context';
 import { findMonster } from '../queries';
 import { beginDay } from './base/dawn';
@@ -11,6 +12,7 @@ import { revealStowedItems } from './effects';
 import { onGameEnded } from './endings';
 import { FLAGS, flagFor, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
+import { pieceBarredReason } from './chapters/barriers';
 import { onPieceUncovered, tendChapters } from './chapters/index';
 import { checkFerry, onRadioSetBuilt, startRadioQuest } from './ferry';
 import { endFirstFight, expectVisitorAfterDusk, isFirstFightOn, runFirstFight } from './firstFight';
@@ -38,6 +40,7 @@ export const storySystem: SimSystem = {
     beginStory(ctx);
   },
   attach(ctx) {
+    registerContainerBarrier(pieceBarredReason);
     listenToTravels(ctx);
     listenToHandling(ctx);
     listenToViolence(ctx);
