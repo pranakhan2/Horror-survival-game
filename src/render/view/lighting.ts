@@ -16,6 +16,8 @@ const MINIMUM_SHADOW_REACH = 18;
 const MAXIMUM_SHADOW_REACH = 32;
 /** How fast the light settles after a jump in time, per second. */
 const AMBIENCE_RATE = 2.5;
+/** How fast the fog thickens or thins when the island's weather changes, per second. */
+const FOG_SCALE_RATE = 0.6;
 /** How far the ritual fog's colour leans from its palette tone towards the eldritch glow, 0..1. */
 const RITUAL_UNNATURALNESS = 0.14;
 /** Glow the ritual fog keeps even at night, relative to its palette colour. */
@@ -32,6 +34,7 @@ export class Lighting {
   private readonly direction = new THREE.Vector3(0, 1, 0);
   private readonly ritualColour = new THREE.Color(PALETTE.fogRitual).lerp(new THREE.Color(PALETTE.eldritch), RITUAL_UNNATURALNESS);
   private hasSettled = false;
+  private fogScale = 1;
 
   constructor(private readonly shadowMapSize: number) {
     this.group.add(this.key, this.key.target, this.sky);
@@ -46,7 +49,11 @@ export class Lighting {
     }
   }
 
-  update(hourOfDay: number, focus: THREE.Vector3, tilesAcross: number, atmosphere: Atmosphere, deltaSeconds: number): void {
+  /** `fogDensityScale` thickens (above 1) or thins (below 1) all fog; changes roll in over a few seconds. */
+  update(
+    hourOfDay: number, focus: THREE.Vector3, tilesAcross: number, fogDensityScale: number, atmosphere: Atmosphere, deltaSeconds: number,
+  ): void {
+    this.fogScale = this.hasSettled ? THREE.MathUtils.lerp(this.fogScale, fogDensityScale, easeFactor(FOG_SCALE_RATE, deltaSeconds)) : fogDensityScale;
     sampleAmbience(hourOfDay, this.goal);
     this.settleTowardsGoal(this.hasSettled ? easeFactor(AMBIENCE_RATE, deltaSeconds) : 1);
     this.hasSettled = true;
@@ -61,8 +68,9 @@ export class Lighting {
 
     const { uniforms } = atmosphere;
     uniforms.atmosphereFogColour.value.copy(ambience.fogColour);
-    uniforms.atmosphereHazeDensity.value = ambience.hazeDensity * Math.sqrt(24 / Math.max(tilesAcross, 12));
-    uniforms.atmosphereMistDensity.value = ambience.mistDensity;
+    uniforms.atmosphereHazeDensity.value = ambience.hazeDensity * Math.sqrt(24 / Math.max(tilesAcross, 12)) * this.fogScale;
+    uniforms.atmosphereMistDensity.value = ambience.mistDensity * this.fogScale;
+    uniforms.atmosphereFogScale.value = this.fogScale;
     const fogLuminance = Math.max(ambience.fogColour.r, ambience.fogColour.g, ambience.fogColour.b);
     const ritualBrightness = Math.max(RITUAL_SELF_GLOW, fogLuminance * 1.9);
     uniforms.atmosphereRitualColour.value.copy(this.ritualColour).multiplyScalar(ritualBrightness);

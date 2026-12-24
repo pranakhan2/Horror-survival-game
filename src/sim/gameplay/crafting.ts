@@ -6,6 +6,7 @@ import type { StructureKind } from '../../content/ids';
 import type { SimContext } from '../context';
 import { addItem, countItem, removeItems } from '../inventory';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
+import { isDebugOptionOn } from './debugOptions';
 import { hasStructure, isNearHome } from './homeBase';
 import { extraYieldChance, hasPerk, inventoryCapacity } from './talents';
 import { ELDER_LORE_WARDS_PER_CRAFT } from './tuning';
@@ -36,7 +37,8 @@ export function craft(context: SimContext, recipeId: string): ActionResult {
   if (missing.length > 0) return refuse(`${missing.join('. ')}.`);
 
   const packAfterwards = context.state.player.inventory.map((stack) => ({ ...stack }));
-  removeItems(packAfterwards, recipe.inputs);
+  const spent = isDebugOptionOn(context.state, 'freeCrafting') ? [] : recipe.inputs;
+  removeItems(packAfterwards, spent);
   const { item } = recipe.output;
   const expected = expectedYield(context, recipe);
   if (addItem(packAfterwards, item, expected, stackSizeOf, inventoryCapacity(context.state)) > 0) return refuse('Your pack is full.');
@@ -44,7 +46,7 @@ export function craft(context: SimContext, recipeId: string): ActionResult {
   const quantity = expected + makeOneExtra(context, packAfterwards, recipe);
   context.state.player.inventory = packAfterwards;
   unequipMissingItems(context);
-  for (const input of recipe.inputs) context.events.emit('itemLost', { ...input });
+  for (const input of spent) context.events.emit('itemLost', { ...input });
   context.events.emit('itemAcquired', { item, quantity });
   context.events.emit('itemCrafted', { item, quantity });
   return SUCCESS;
@@ -64,6 +66,7 @@ function makeOneExtra(context: SimContext, pack: ItemStack[], { output }: Recipe
 }
 
 function whatIsMissing(context: SimContext, recipe: RecipeDef): string[] {
+  if (isDebugOptionOn(context.state, 'freeCrafting')) return [];
   const missing = recipe.inputs
     .filter((input) => countItem(context.state.player.inventory, input.item) < input.quantity)
     .map((input) => describeShortage(context, input));

@@ -131,6 +131,11 @@ export function createMapSheet(ui: UiContext): Sheet {
   };
 
   const selectNearest = (x: number, y: number): void => {
+    if (ui.debug.isTeleportArmed) {
+      const tile = { x: Math.floor((x - canvas.clientWidth / 2) / camera.scale + camera.x), y: Math.floor((y - canvas.clientHeight / 2) / camera.scale + camera.y) };
+      if (ui.attempt(ui.debug.teleport(tile))) ui.panels.closeSheet();
+      return;
+    }
     const within = known
       .map((site) => ({ site, miss: Math.hypot(toScreen(site.centre).x - x, toScreen(site.centre).y - y) }))
       .filter(({ miss, site }) => miss < Math.max(TAP_REACH, site.radius * camera.scale * 0.7))

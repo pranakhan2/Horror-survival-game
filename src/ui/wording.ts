@@ -79,6 +79,22 @@ export function dayAndTime(minute: number): string {
   return `Day ${Math.floor(minute / MINUTES_PER_DAY) + 1}, ${clockTime(minute % MINUTES_PER_DAY)}`;
 }
 
+/** Hours and minutes of play, "3:07". */
+export function playTime(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+const STAGE_NAMES: Readonly<Record<string, string>> = {
+  arrival: 'On the road to the house', homecoming: 'Settling in at the house', the_study: 'In the study',
+  gathering: 'Gathering the pieces', the_choice: 'At the gate', ended: 'Finished',
+};
+
+/** How far the main story has come. */
+export function stageInWords(stage: string): string {
+  return STAGE_NAMES[stage] ?? stage.replaceAll('_', ' ');
+}
+
 export function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }

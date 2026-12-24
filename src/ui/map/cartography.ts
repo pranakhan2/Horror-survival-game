@@ -18,6 +18,7 @@ const RELIEF_STRENGTH = 0.2;
 const PALE_SEA_DEPTH = 2.5;
 
 const INK = 'rgba(52, 45, 36, 0.85)';
+const ROAD_INK = 'rgb(74, 60, 46)';
 const SEA_NEAR: Colour = [150, 163, 156];
 const SEA_FAR: Colour = [176, 178, 162];
 const CONTOUR_INK: Colour = [104, 88, 66];
@@ -28,7 +29,7 @@ const LAND_WASH: Record<Terrain, Colour> = {
   [Terrain.Beach]: [214, 201, 164], [Terrain.Grass]: [187, 182, 141], [Terrain.Forest]: [148, 154, 118],
   [Terrain.Marsh]: [152, 158, 138], [Terrain.Rock]: [178, 170, 152], [Terrain.Cliff]: [140, 130, 114],
   [Terrain.Road]: [196, 186, 150], [Terrain.Path]: [190, 182, 146], [Terrain.Farmland]: [201, 180, 130],
-  [Terrain.Planks]: [150, 126, 94], [Terrain.Floor]: [190, 178, 146],
+  [Terrain.Planks]: [150, 126, 94], [Terrain.Floor]: [190, 178, 146], [Terrain.Pavement]: [216, 206, 176],
 };
 
 /** The finished chart, square, with the island filling it edge to edge. */
@@ -39,9 +40,9 @@ export function paintChart(island: IslandData): HTMLCanvasElement {
   pen.drawImage(paintGround(island), 0, 0, chart.width, chart.height);
   pen.scale(SHEET_SCALE, SHEET_SCALE);
   drawWoods(pen, island);
-  drawWays(pen, island, Terrain.Path, 0.35, 'rgba(92, 74, 50, 0.7)', [0.7, 0.5]);
-  drawWays(pen, island, Terrain.Road, 1.15, 'rgba(70, 58, 42, 0.8)');
-  drawWays(pen, island, Terrain.Road, 0.65, 'rgb(222, 208, 170)');
+  drawWays(pen, island, Terrain.Path, 0.5, 'rgba(84, 66, 44, 0.75)', [0.5, 0.75]);
+  // Roads are two tiles wide, so the strokes of neighbouring tiles run together into one dark band.
+  drawWays(pen, island, Terrain.Road, 1.3, ROAD_INK);
   drawBuildings(pen, island);
   return chart;
 }

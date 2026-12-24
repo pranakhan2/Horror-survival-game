@@ -11,44 +11,26 @@ interface Kinship {
 export const BACKGROUND_KINSHIP: Record<BackgroundId, Kinship> = {
   merchant_seaman: {
     professions: ['fisher', 'lighthouse_keeper'],
-    lines: [
-      "You've been to sea. No, you needn't say, you looked at the sky before you looked at me. What was she carrying? Well. It's good to talk to someone who knows what the water's supposed to do.",
-      "That's a merchant sailor's knot on your bag. I had a cousin in the merchant ships. You'll have noticed, then, that the tide here keeps no table. Nobody ashore will believe me.",
-    ],
+    lines: ["You've been to sea. I can tell by the way you looked at the sky. I'm glad to meet another sailor.", "That's a sailor's knot on your bag. Good. You'll know that the tide here is wrong."],
   },
   librarian: {
     professions: ['teacher', 'priest'],
-    lines: [
-      "Miskatonic? The library? Then you'll know there's a case there that they keep locked, and you'll know better than to ask me how I do. Sit down. It's a relief not to have to begin at the beginning.",
-      "You hold a book as if it might be wanted back. The library at Arkham, is it? I wrote to them once, about a hymnal. I had a very kind letter, telling me to burn it.",
-    ],
+    lines: ["You're from the library at Arkham? Then you'll understand what I have to tell you.", "You're a librarian. Good. We need someone here who reads carefully."],
   },
   army_medic: {
     professions: ['doctor', 'constable'],
-    lines: [
-      "Korea. I thought so. You looked at my hands before my face. Then I shan't have to explain about triage, or why I've stopped doing it. I'm glad you're here.",
-      "You've carried a stretcher. You go through a door sideways. Good. There's a kind of tired that I only have to nod at, with you, and I'm obliged for it.",
-    ],
+    lines: ["You were an army medic. I can tell, because you checked my hands for wounds first. I'm glad you're here.", "You've carried a stretcher before. We could use someone like you."],
   },
   mechanic: {
     professions: ['mechanic', 'farmer'],
-    lines: [
-      "That's engine oil, under your nails. It never does come out, does it? I'll tell you what I miss: a thing being broken for a reason.",
-      "You listened to that generator before you'd said hello. A mechanic. Well, thank God, somebody who'll want to know what's the matter with it, and not what it means.",
-    ],
+    lines: ["That's engine oil under your nails. A mechanic! We need one badly.", "You work with machines, don't you? Good. There's a lot here that needs mending."],
   },
   reporter: {
     professions: ['publican', 'shopkeeper'],
-    lines: [
-      "Newspaperman. It's the way you wait after I've stopped talking. I've done it myself across a counter for years. Go on, then. Somebody should get it down, and spell the names right.",
-      "You'll be the reporter. I'd have thrown you out, in the spring. Now I'd like it in print, all of it, with a date on. Ask me anything you like.",
-    ],
+    lines: ["You're a newspaperman, aren't you? Good. Someone should write all this down.", "A reporter! Ask me anything. People ought to know what happened here."],
   },
   drifter: {
     professions: ['drifter', 'ex_cultist'],
-    lines: [
-      "You sat down where you could see both doors. So do I. I won't ask where you've been, then, and you'll not ask me, and we'll get on.",
-      "You've slept in barns. It's in how you put your bag down, with the strap round your foot. I'm easier with that. It's folk who've always had a door that frighten me here.",
-    ],
+    lines: ["You sat down where you can see both doors. So do I. We'll get along.", "You've slept rough before. So have I. I trust that more than a clean collar."],
   },
 };

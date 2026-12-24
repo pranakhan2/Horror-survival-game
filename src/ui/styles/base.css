@@ -48,7 +48,7 @@ html, body {
 h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2, h3, h4 { font-family: var(--display); font-weight: 600; line-height: 1.2; }
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { touch-action: manipulation; }
 
 .prose { font: 18px/1.6 var(--display); }

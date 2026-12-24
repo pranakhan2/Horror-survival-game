@@ -36,10 +36,6 @@
 
 .risk-label { display: flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--danger); border-radius: 4px; background: rgb(var(--slate) / 0.94); font: 600 15px/1.2 var(--sans); color: #f5b7a5; }
 
-/* Lies on the ground at the middle of its tile. */
-.risk-mark { translate: 0 50%; color: #f3a48f; filter: drop-shadow(0 1px 2px #000); }
-.risk-mark .icon { display: block; width: 17px; height: 17px; stroke-width: 2; }
-
 /* The log and the camera buttons make way for the bar. */
 .hud.is-fighting .log { bottom: calc(var(--edge-bottom) + 132px); width: min(300px, 32vw); }
 .hud.is-fighting .hud__corner { bottom: calc(var(--edge-bottom) + 132px); }
@@ -55,3 +51,6 @@
   .hud.is-fighting .log { bottom: calc(var(--edge-bottom) + 212px); width: calc(100vw - 150px); max-height: 84px; }
   .hud.is-fighting .hud__corner { bottom: calc(var(--edge-bottom) + 200px); }
 }
+
+.swap-sign { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 11px; border: 1px solid #8fb8cf; border-radius: 4px; background: rgb(var(--slate) / 0.88); color: #c5dfee; font-size: 14.5px; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.swap-sign .icon { width: 20px; height: 20px; }

@@ -47,24 +47,31 @@ function wakeSomewhereSafe(context: SimContext, cause: CollapseCause): void {
   const { state, events } = context;
   const { player } = state;
   const wakesAtHome = state.base.established;
-  const fellAt = player.tile;
-  const fellInBuilding = buildingAtTile(context.island, fellAt);
 
   callOffTheHunt(context);
-  forgetIntentions(context);
-  haltMover(player);
-  player.tile = wakesAtHome ? freeTileInHome(context) : nearestFreeTile(context, context.island.playerStart) ?? { ...context.island.playerStart };
   player.health = Math.round(player.maxHealth * COLLAPSE_WAKING_HEALTH_SHARE);
   player.sanity = Math.max(player.sanity, COLLAPSE_MIN_SANITY);
-  // A barricade with nobody behind it could never be opened again.
-  if (fellInBuilding !== buildingAtTile(context.island, player.tile)) abandonBarricade(context, fellInBuilding);
-  bringFollower(context);
   passGameTime(context, COLLAPSE_HOURS * MINUTES_PER_HOUR);
   setHeadStart(state, state.clockMinutes + WAKING_GRACE_SECONDS * GAME_MINUTES_PER_SECOND);
 
-  onPlayerSteppedFrom(context, fellAt);
+  const { playerStart } = context.island;
+  relocatePlayer(context, wakesAtHome ? freeTileInHome(context) : nearestFreeTile(context, playerStart) ?? playerStart);
   events.emit('log', { text: COLLAPSE_LINES[cause][wakesAtHome ? 'home' : 'dock'], tone: 'eerie' });
   events.emit('playerCollapsed', { cause, wokeAt: { ...player.tile } });
+}
+
+/** Puts the player, and any follower, somewhere else at once, dropping whatever he was about to do. */
+export function relocatePlayer(context: SimContext, tile: GridPoint): void {
+  const { player } = context.state;
+  const previous = player.tile;
+  const leftBuilding = buildingAtTile(context.island, previous);
+  forgetIntentions(context);
+  haltMover(player);
+  player.tile = { ...tile };
+  // A barricade with nobody behind it could never be opened again.
+  if (leftBuilding !== buildingAtTile(context.island, tile)) abandonBarricade(context, leftBuilding);
+  bringFollower(context);
+  onPlayerSteppedFrom(context, previous);
 }
 
 /** By the time the player wakes, whatever was after them has long since gone back where it came from. */

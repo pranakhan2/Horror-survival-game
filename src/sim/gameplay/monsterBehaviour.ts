@@ -10,6 +10,7 @@ import { livingMonsters } from '../queries';
 import { GAME_MINUTES_PER_SECOND, MonsterState } from '../types';
 import type { Building } from '../../world/types';
 import { startCombat } from './combat/combatFlow';
+import { isDebugOptionOn } from './debugOptions';
 import { batterDoor, isAtDoor } from './fortifications';
 import { isHomeSecure, isPlayerHome } from './homeBase';
 import { findMonsterPath, hasClearViewOfPlayer, noticesPlayer } from './monsterSenses';
@@ -81,6 +82,7 @@ function roam(context: SimContext, monster: MonsterState, seconds: number): void
 }
 
 function stalk(context: SimContext, monster: MonsterState, seconds: number): void {
+  if (isDebugOptionOn(context.state, 'unseen')) return giveUp(context, monster);
   const canSeePlayer = hasClearViewOfPlayer(context, monster);
   const range = distance(monster.tile, context.state.player.tile);
   const barredBuilding = canHopeToBreakIn(context) ? barricadeBetween(context, monster.tile, context.state.player.tile) : null;

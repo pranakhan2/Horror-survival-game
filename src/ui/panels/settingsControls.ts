@@ -3,7 +3,7 @@ import { QUALITY_LEVELS, type SettingsStore } from '../../app/settings';
 import type { RenderQuality } from '../../render/view';
 import { DIFFICULTY_LEVELS, DIFFICULTY_SETTINGS, type DifficultyLevel } from '../../sim/difficulty';
 import { element, fillWith } from '../dom';
-import { sectionHeading, segmentedChoice, slider } from '../widgets/button';
+import { sectionHeading, segmentedChoice, slider, toggle } from '../widgets/button';
 
 const QUALITY_NAMES: Record<RenderQuality, string> = { high: 'High', medium: 'Medium', low: 'Low' };
 
@@ -18,7 +18,9 @@ export function deviceSettings(settings: SettingsStore): HTMLElement {
     slider('Everything', settings.current.masterVolume, (masterVolume) => settings.update({ masterVolume })),
     slider('Sea and weather', settings.current.ambienceVolume, (ambienceVolume) => settings.update({ ambienceVolume })),
     slider('Nearer things', settings.current.effectsVolume, (effectsVolume) => settings.update({ effectsVolume })),
-    slider('Music', settings.current.musicVolume, (musicVolume) => settings.update({ musicVolume })));
+    slider('Music', settings.current.musicVolume, (musicVolume) => settings.update({ musicVolume })),
+    sectionHeading('Testing'),
+    toggle('Debug mode', settings.isDebugging, (debugMode) => settings.update({ debugMode })));
   draw();
   return container;
 }

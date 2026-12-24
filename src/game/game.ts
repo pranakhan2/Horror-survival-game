@@ -53,6 +53,9 @@ export class Game {
   readonly events: EventBus<GameEventMap>;
   readonly context: SimContext;
 
+  /** How many times over each frame is simulated: 1 is normal, 0 stands still. For debugging. */
+  timeScale = 1;
+
   private secondsUntilCombatStep = 0;
   /** One-shot animations in progress, by entity key, with the game-clock second at which each ends. */
   private readonly oneShotAnimations = new Map<string, { animation: AnimationName; endsAt: number }>();
@@ -100,10 +103,16 @@ export class Game {
     return serialiseGameState(this.state);
   }
 
-  /** Advances the simulation by one frame of real time. */
+  /** Advances the simulation by one frame of real time, or by several at once when time is sped up. */
   update(frameSeconds: number): void {
-    if (this.isOver) return;
     const seconds = Math.min(frameSeconds, LONGEST_FRAME_SECONDS);
+    const { playSeconds } = this.state;
+    for (let step = 0; step < this.timeScale && !this.isOver; step++) this.advance(seconds);
+    // The time played is the player's own, however fast the island's runs.
+    if (this.timeScale > 1) this.state.playSeconds = playSeconds + seconds;
+  }
+
+  private advance(seconds: number): void {
     this.elapsedSeconds += seconds;
     for (const system of SYSTEMS) system.update?.(this.context, seconds);
     this.paceCombat(seconds);

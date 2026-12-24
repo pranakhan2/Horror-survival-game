@@ -96,3 +96,6 @@
   .clock__objective { display: none; }
   .log { max-height: 84px; }
 }
+
+/* The one thing to do until the house is found. */
+.clock__objective.is-first { font-size: 19px; color: var(--accent); }

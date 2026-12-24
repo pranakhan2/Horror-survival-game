@@ -1,12 +1,16 @@
 /** The title, and the two pages behind it: beginning a new game, and settings. */
 import { suggestSeed, tidySeed } from '../../app/seedNames';
+import { listSlots } from '../../app/saveSlots';
+import type { SaveSummary } from '../../app/savedGame';
 import type { SettingsStore } from '../../app/settings';
 import { BACKGROUND_IDS, type BackgroundId } from '../../content/ids';
 import { DEFAULT_DIFFICULTY, type DifficultyLevel } from '../../sim/difficulty';
-import { BACKGROUNDS } from '../../sim/gameplay';
-import { element, fillWith } from '../dom';
+import { type ActionResult, BACKGROUNDS } from '../../sim/gameplay';
+import { element, fillWith, setText } from '../dom';
+import { saveSlotList } from '../panels/saveSlotList';
 import { deviceSettings, difficultyPicker } from '../panels/settingsControls';
 import { button, sectionHeading } from '../widgets/button';
+import { dayAndTime, playTime } from '../wording';
 import { createTitlePicture } from './titleScene';
 
 const EPIGRAPH = 'What the tide brings in, it was only lending.';
@@ -18,12 +22,15 @@ export interface NewGameChoices {
 }
 
 export interface TitleOptions {
-  hasSavedGame: boolean;
+  /** The game that Continue would open, or null. */
+  savedGame: SaveSummary | null;
   settings: SettingsStore;
   /** Something the player should know, such as a save that could not be read. */
   notice?: string;
   onContinue: () => void;
   onBegin: (choices: NewGameChoices) => void;
+  /** Opens a kept game, given as saved text. */
+  onLoad: (save: string) => ActionResult;
 }
 
 export function createTitleScreen(options: TitleOptions): HTMLElement {
@@ -31,11 +38,20 @@ export function createTitleScreen(options: TitleOptions): HTMLElement {
   const choices: NewGameChoices = { seed: suggestSeed(), difficulty: DEFAULT_DIFFICULTY, background: BACKGROUND_IDS[0] };
   const showFront = (): void => {
     content.className = 'title__content title__content--front';
-    fillWith(content, ...frontPage(options, showNewGame, showSettings));
+    fillWith(content, ...frontPage(options, showNewGame, showKeptGames, showSettings));
   };
   const showNewGame = (): void => {
     content.className = 'title__content title__content--page';
     fillWith(content, newGamePage(options, choices, showFront));
+  };
+  const showKeptGames = (): void => {
+    content.className = 'title__content title__content--page';
+    const refusal = element('p', { class: 'title__notice' });
+    const attempt = (result: ActionResult): boolean => { setText(refusal, result.ok ? '' : result.reason); return result.ok; };
+    fillWith(content, element('div', { class: 'title__page title__page--narrow' },
+      element('h2', { text: 'Kept games' }), refusal,
+      element('div', { class: 'title__scroll scroll' }, saveSlotList({ loadGame: options.onLoad, attempt })),
+      element('div', { class: 'title__footer' }, button({ label: 'Back', icon: 'back', onPress: showFront }))));
   };
   const showSettings = (): void => {
     content.className = 'title__content title__content--page';
@@ -47,20 +63,29 @@ export function createTitleScreen(options: TitleOptions): HTMLElement {
   return element('div', { class: 'title' }, createTitlePicture(), content);
 }
 
-function frontPage({ hasSavedGame, notice, onContinue }: TitleOptions, onNewGame: () => void, onSettings: () => void): HTMLElement[] {
+function frontPage({ savedGame, notice, onContinue }: TitleOptions, onNewGame: () => void, onKeptGames: () => void, onSettings: () => void): HTMLElement[] {
+  const hasKeptGames = listSlots().some((details) => details !== null);
   return [
     element('header', { class: 'title__masthead' },
       element('h1', { class: 'title__name', text: 'The Third Oath' }),
       element('p', { class: 'title__epigraph', text: EPIGRAPH })),
     element('div', { class: 'title__menu' },
       notice !== undefined && element('p', { class: 'title__notice', text: notice }),
-      hasSavedGame && button({ label: 'Continue', kind: 'primary', class: 'title__button', onPress: onContinue }),
-      button({ label: 'New game', kind: hasSavedGame ? 'plain' : 'primary', class: 'title__button', onPress: onNewGame }),
+      savedGame && continueButton(savedGame, onContinue),
+      button({ label: 'New game', kind: savedGame ? 'plain' : 'primary', class: 'title__button', onPress: onNewGame }),
+      hasKeptGames && button({ label: 'Kept games', class: 'title__button', onPress: onKeptGames }),
       button({ label: 'Settings', kind: 'quiet', class: 'title__button', onPress: onSettings })),
   ];
 }
 
-function newGamePage({ hasSavedGame, onBegin }: TitleOptions, choices: NewGameChoices, onBack: () => void): HTMLElement {
+/** Continue, with how long the game has been going. */
+function continueButton({ clockMinutes, playSeconds }: SaveSummary, onContinue: () => void): HTMLElement {
+  const node = button({ label: 'Continue', kind: 'primary', class: 'title__button title__continue', onPress: onContinue });
+  node.append(element('small', { text: `${dayAndTime(clockMinutes)}. ${playTime(playSeconds)} played` }));
+  return node;
+}
+
+function newGamePage({ savedGame, onBegin }: TitleOptions, choices: NewGameChoices, onBack: () => void): HTMLElement {
   const seedField = element('input', {
     class: 'seed__field',
     attributes: { type: 'text', value: choices.seed, 'aria-label': 'Name of the island', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', maxlength: '40' },
@@ -85,7 +110,7 @@ function newGamePage({ hasSavedGame, onBegin }: TitleOptions, choices: NewGameCh
       element('p', { class: 'hint', text: 'You can change this whenever you like.' })),
     element('div', { class: 'title__footer' },
       button({ label: 'Back', icon: 'back', onPress: onBack }),
-      hasSavedGame && element('span', { class: 'hint title__warning', text: 'This replaces the game you have.' }),
+      savedGame && element('span', { class: 'hint title__warning', text: 'This replaces the game you are in the middle of.' }),
       button({ label: 'Begin', kind: 'primary', class: 'title__begin', onPress: begin })));
 }
 

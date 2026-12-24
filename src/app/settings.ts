@@ -21,6 +21,10 @@ export interface Settings {
   /** How the player last left the camera: closeness (1 is the usual framing, null is never set) and quarter turns. */
   cameraZoom: number | null;
   cameraTurns: number;
+  /** Offers the debug panel. */
+  debugMode: boolean;
+  /** Keeps the frame rate and other figures on screen while debug mode is on. */
+  debugReadout: boolean;
 }
 
 type Listener = (settings: Settings, previous: Settings) => void;
@@ -28,12 +32,17 @@ type Listener = (settings: Settings, previous: Settings) => void;
 export class SettingsStore {
   private settings: Settings = loadSettings();
   private readonly listeners = new Set<Listener>();
+  /** `?debug=1` in the address turns debug mode on for one visit, without being remembered. */
+  private isDebugRequested = new URLSearchParams(window.location.search).get('debug') === '1';
 
   get current(): Readonly<Settings> { return this.settings; }
+
+  get isDebugging(): boolean { return this.isDebugRequested || this.settings.debugMode; }
 
   /** Changes some settings, remembers them, and tells everyone who listens. */
   update(changes: Partial<Settings>): void {
     const previous = this.settings;
+    if (changes.debugMode !== undefined) this.isDebugRequested = false;
     this.settings = { ...previous, ...changes };
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.settings));
@@ -52,7 +61,8 @@ export class SettingsStore {
 
 function defaultSettings(): Settings {
   const isPhone = Math.min(window.innerWidth, window.innerHeight) < PHONE_WIDTH;
-  return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7, cameraZoom: null, cameraTurns: 0 };
+  return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7, cameraZoom: null, cameraTurns: 0,
+    debugMode: false, debugReadout: true };
 }
 
 function loadSettings(): Settings {

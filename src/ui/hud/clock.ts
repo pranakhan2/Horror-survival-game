@@ -1,10 +1,15 @@
 /** The day and hour, where the player is, and what he is meant to be doing. */
 import { tileIndex } from '../../core/grid';
+import { isOpeningGrace } from '../../sim/gameplay';
 import { dayNumber, minuteOfDay } from '../../sim/queries';
 import { DAWN_MINUTE, DUSK_MINUTE, MINUTES_PER_DAY } from '../../sim/types';
 import { element, setShown, setText, setVariable } from '../dom';
 import type { UiContext } from '../uiContext';
 import { clockTime } from '../wording';
+import { firstDirections } from './firstDirections';
+
+/** The quest that brings the player to the house. */
+const ARRIVAL_QUEST_ID = 'main:arrival';
 
 export class Clock {
   private readonly time = element('span', { class: 'clock__time' });
@@ -12,6 +17,8 @@ export class Clock {
   private readonly place = element('div', { class: 'clock__place' });
   private readonly objective: HTMLButtonElement;
   readonly element: HTMLElement;
+  /** Worked out once, when first needed. */
+  private directions: string | null = null;
 
   constructor(private readonly ui: UiContext, onObjectivePressed: () => void) {
     this.objective = element('button', { class: 'clock__objective', attributes: { type: 'button' }, onClick: onObjectivePressed });
@@ -34,7 +41,9 @@ export class Clock {
     const quest = state.quests.find((candidate) => candidate.isMainStory && candidate.status === 'active')
       ?? state.quests.find((candidate) => candidate.status === 'active');
     const objective = quest && this.ui.story.currentObjective(quest);
-    setText(this.objective, objective?.description ?? '');
+    const isFindingTheHouse = quest?.templateId === ARRIVAL_QUEST_ID && isOpeningGrace(state);
+    setText(this.objective, isFindingTheHouse ? (this.directions ??= firstDirections(this.ui.game)) : objective?.description ?? '');
+    this.objective.classList.toggle('is-first', isFindingTheHouse);
     setShown(this.objective, objective !== undefined && state.combat === null);
   }
 }

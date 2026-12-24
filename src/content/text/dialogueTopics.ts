@@ -1,94 +1,157 @@
 /**
  * What survivors know, by subject. Spoken lines only; temperament is added around
  * them by the dialogue builder. Slots are the world slots plus those noted.
+ *
+ * The rule for everything in this file: a first-time player must understand it at one
+ * reading. The useful fact comes first, the atmosphere last and briefly.
  */
 import type { SurvivorJob, SurvivorProfession } from '../../sim/types';
 import type { SiteKind } from '../../world/types';
 
-/** "Tell me about yourself." First person, by trade. */
+// ---------------------------------------------------------------------------
+// First meetings
+// ---------------------------------------------------------------------------
+
+/** Name and trade, on first meeting. {name} {uncle} */
+export const INTRODUCTIONS: Record<SurvivorProfession, string> = {
+  fisher: "My name's {name}. I'm a fisherman here, or I was.",
+  doctor: "I'm {name}. I'm the island's doctor.",
+  mechanic: "I'm {name}. I fix engines and generators.",
+  priest: "I'm {name}, the minister. Not at the chapel. I ran the ordinary church.",
+  farmer: "My name's {name}. My family keeps sheep on this island.",
+  shopkeeper: "I'm {name}. I ran the general store.",
+  teacher: "I'm {name}. I taught at the island school.",
+  constable: "I'm {name}, the island constable. I'm the only police there is.",
+  lighthouse_keeper: "I'm {name}. I kept the lighthouse for sixteen years.",
+  publican: "I'm {name}. I ran the tavern.",
+  drifter: "I'm {name}. I'm not from here. I came in September looking for work.",
+  ex_cultist: "I'm {name}. I used to belong to the chapel, the one they call the Third Oath. I left before the end.",
+};
+
+/** Where they have been, for someone found in a hiding place. {site} */
+export const HIDING_PLACES = [
+  "I've been hiding here at {site} since the fog came.",
+  "I ran to {site} the night the fog came, and I've stayed here since.",
+] as const;
+/** The same for someone who has come to the player's door. */
+export const CAME_TO_THE_HOUSE = "I saw smoke from your chimney, so I came here. I'm looking for somewhere safe to stay.";
+
+/** One plain fact about the danger. */
+export const DANGER_FACTS = [
+  "Be careful out there. Some of our neighbours have been changed by the fog, and they attack people now.",
+  "Stay away from the shore after dark. That's where most of them come from.",
+  "If something knocks three times, don't open the door. People knock four times now, so we can tell.",
+  "The things outside look for lights in windows. Cover yours at night.",
+] as const;
+
+/** Before the player has a house: where to go, and why nobody will come along yet. {house} {houseWhere} {uncle} */
+export const GO_TO_THE_HOUSE_FIRST = [
+  "You must be {uncle}'s nephew. Get to your uncle's house first. It's called {house}, and it's {houseWhere}. Follow the road. I won't leave here until I know there's somewhere safe to go.",
+  "You're here for {uncle}'s funeral, aren't you? Go to your uncle's house before it gets dark. It's {house}, {houseWhere}. Keep to the road. I'm staying hidden here for now.",
+] as const;
+
+/** "Ask the way to my uncle's house." {house} {houseWhere} */
+export const WAY_TO_THE_HOUSE = [
+  "Your uncle's house is {house}. It's {houseWhere}. Stay on the road and it will take you there. Your key should still fit the front door.",
+  "Follow the road. {house} is {houseWhere}. It's the safest building on the island. Your uncle put strong doors on it.",
+] as const;
+
+// ---------------------------------------------------------------------------
+// Themselves, and the night
+// ---------------------------------------------------------------------------
+
+/** "Ask about their life here." First person, by trade. */
 export const SELF_ANSWERS: Record<SurvivorProfession, readonly string[]> = {
   fisher: [
-    "My father fished and his father fished, and there were two grounds they never set gear on however bad the winter. The chapel boats went there. They came back low in the water every time, and never once had bait aboard.",
-    "I had a boat, the Marguerite. She's out there on her mooring still. I row past and she's always just been washed down, and it isn't me that does it.",
+    "I fished these waters for twenty years, and so did my father. The chapel people had boats too. They never carried any bait, and they always came home full.",
+    "I had a boat called the Marguerite. She's still at her mooring. Somebody keeps washing her down at night, and it isn't me.",
   ],
   doctor: [
-    "I am a perfectly ordinary general practitioner. I set wrists. I delivered most of the second grade. And every so often a family from the chapel would stop bringing somebody in, and tell me he'd gone to relatives up the coast, and I would write that down.",
-    "I kept a slide. Skin, from the side of a neck, taken for a biopsy in 1971. I sent half to Arkham, and they wrote asking what species. I still have the letter. I ought to have done something with the letter.",
+    "I set broken bones and delivered babies, like any country doctor. But some chapel families would stop bringing a sick relative to me. They'd say he had moved away. I should have asked more questions.",
+    "I once tested a skin sample from a chapel patient. The laboratory in Arkham wrote back and asked what kind of animal it was from. I never told anyone.",
   ],
   mechanic: [
-    "I fix what's in front of me. A thing goes round or it doesn't. The chapel had me out once to look at a pump in their cellar, and I said, that's not pumping out, that's pumping in, and they thanked me and paid double.",
-    "Two years on a tender in the Pacific. We logged a sound one night, all hands heard it, and next day the page was gone from the log. I came home after that. I thought home was dry land.",
+    "If it has an engine, I can mend it. The chapel once hired me to look at a pump in their cellar. It was pumping sea water in, not out. They paid me double to forget it.",
+    "I learned my trade in the Navy. Then I came home, because I wanted a quiet life. You can see how that turned out.",
   ],
   priest: [
-    "I had nine in the congregation when I came. The other place had two hundred. They were very courteous. They sent a ham at Christmas. Their minister said to me, you and I are in the same trade, Reverend, but I have met my employer.",
-    "I was taught that the devil wants your soul, and I find I miss him. It was a kind of compliment. Whatever is under the fog has no use for my soul whatever. I do not think it has noticed that we have them.",
+    "I had nine people in my congregation. The chapel had two hundred. They were always polite to me. I knew something was wrong there, and I was too timid to say it.",
+    "I came here to be useful. Mostly I buried people. In the last few years, some of the coffins from the chapel families felt empty.",
   ],
   farmer: [
-    "Sheep, mostly. A few cows. We had the high ground, all but the ring, and my grandfather ploughed around that and his grandfather did, and there's never been so much as a thistle in it.",
-    "We're not chapel. My mother drew that little branch over the byre every spring with a burnt stick. I asked her what it was, and she said it's what we have instead of a lock.",
+    "We keep sheep, and a few cows. My family has always stayed away from the old stone circle. My grandfather said it was there to protect us. I think he was right.",
+    "We never joined the chapel. My mother painted a mark over the barn door every spring, a stem with five branches. It keeps those things out. I've seen it work.",
   ],
   shopkeeper: [
-    "I had the store and the exchange both. You'd be surprised what you hear on a party line. Some nights there'd be a sixth party on a five-party line, not talking, and I'd say, this is the operator, and it would breathe out.",
-    "Flour, kerosene, thread, licorice. And under the counter a cigar box of that pale gold of theirs that I took for credit. I weighed it once. I had it on the scale and went to fetch the book, and when I came back it weighed more.",
+    "I ran the store and the telephone exchange. I heard everyone's business. Late at night there was sometimes an extra person on the line. It never spoke. It only breathed.",
+    "The chapel families paid me in odd pale gold. I took it, and I didn't ask where it came from. I wish I had asked.",
   ],
   teacher: [
-    "I taught the chapel children with the others. Bright, most of them. They'd draw you the harbour from underneath. I thought it was imagination, and I gave them gold stars.",
-    "I came to write a history. I had it all in card files. The oldest thing I found was a settler's letter from 1690, begging the governor's pardon for abandoning the high pasture. He gives no reason. He only asks that nobody be sent to look for the first party that he sent to look.",
+    "I taught every child on the island. The chapel children were bright and polite. They used to draw pictures of the harbour as it looks from under the water.",
+    "I came here to write a history of the island. The oldest letters all say the same thing. Leave the stone circle alone.",
   ],
   constable: [
-    "I had a badge, a bicycle and a telephone. When the chapel had one of its nights I'd be sent for to the far end of the island over a stolen boat. There was never a stolen boat. I found it every time and wrote it up.",
-    "My predecessor told me there were two laws on this island and I'd only been hired for the one. I thought he was drunk. He was, but that wasn't it.",
+    "I had a badge, a bicycle and a telephone. On certain nights the chapel would send me to the far end of the island. They always said a boat was stolen. They wanted me out of the way.",
+    "I wrote eleven reports to the mainland about the chapel. Nobody ever came. After that I stopped writing.",
   ],
   lighthouse_keeper: [
-    "Sixteen years at the light. You learn the sea's ordinary noises, and that lets you hear the others. There's a thing it does about two in the morning in October, like somebody turning over.",
-    "The Coast Guard put in a machine to do my work and I stayed on to keep it company. It's a good light. There were nights I'd see others out past the reef, answering. I logged them. OTHER, I put. There was a column.",
+    "I kept the light for sixteen years. Some nights I saw other lights, out past the reef, answering mine. There's nothing out there but water. I wrote them all down.",
+    "The Coast Guard put in a machine to do my job. I stayed anyway. A light needs somebody to look after it.",
   ],
   publican: [
-    "I kept bar. People tell a barman things, and chapel folk told me by what they left out. Never touched a drop but salt water. I kept a jug of it behind the gin, by standing arrangement.",
-    "There was a tall fellow came in once, years back, dark, very well spoken, off the ferry with no luggage. Bought a drink for everyone and left before anybody saw him touch his own. We all dreamed the same thing that night, and none of us would say so till closing, a week after.",
+    "I ran the tavern for fifteen years. Chapel people came in, but they never drank anything except salt water. I kept a jug of it for them. I told myself it was a custom.",
+    "People tell a barman everything. I knew the chapel was planning something for October. I thought it was a festival.",
   ],
   drifter: [
-    "Nobody, from nowhere. I liked it that way. Then I got here and everyone was so kind. A bed, a coat, a hot supper, and did I have any family who'd be wondering? I've been hungry in nine states, and I know what kind looks like when it's counting.",
-    "I've slept in the woods west of Arkham, where they'll tell you not to. Grey dust and no birds. I had the same feeling getting off this ferry, and I got off it anyway, because it was raining.",
+    "I travel around and take whatever work there is. The chapel gave me a bed and hot meals. Then they asked if I had any family who would miss me. I should have left that day.",
+    "I was going to stay for one week. Then the fog came, and the ferry stopped. I don't know these people, but I want to get off this island alive.",
   ],
   ex_cultist: [
-    "You'll have heard. I wore the green. My mother pinned the collar for me. The first oath is silence and the second is service, and I'd have you know that for most of us it was suppers, and visiting the sick. It was the third I couldn't say.",
-    "I was brought up in it. You think there'd be a day when you find out, but there isn't. Your grandfather's room is kept locked and damp, and you say goodnight to him through the door, and one spring everyone is so happy, and the room's empty.",
+    "I was born into the chapel. We took three oaths when we grew up. The first was to keep secrets. The second was to help. The third was to marry one of the sea people. I refused that one.",
+    "My grandfather lived in a locked room upstairs. He was turning into something that belongs in the sea. We were told it was an honour. I ran away because it was going to happen to me.",
   ],
 };
 
-/** "What happened here?" by trade; each an eyewitness of the night or its aftermath. */
+/** "Ask what happened to the island." by trade; each an eyewitness of the night or its aftermath. {ritual} {hierophant} */
 export const FOG_ACCOUNTS: Record<SurvivorProfession, readonly string[]> = {
-  fisher: ["The tide went out and forgot to stop. I could see the reef standing up like a jawbone, two miles off, and lights going about on it, unhurried. Then the fog came in where the water should have."],
-  doctor: ["I had eleven patients in four days with the same presentation. Dry eyes, skin peeling at the throat, a craving for salt. By the fifth day they weren't ill any longer, and I had to stop thinking of them as mine. It should take forty years. I'd seen it take forty years."],
-  mechanic: ["Every engine on the island turned over at once. No key, no crank. Ran about a minute, all in time with each other. Then my watch stopped, and the fog was there like it had always been and I'd only just looked."],
-  priest: ["I heard their hymn, and I knew the tune. That's what I can't forgive. I'd been humming it for years over the washing-up. And then something sang the response, from much too far away to be so clear."],
-  farmer: ["The animals knew. The dogs lay down flat about an hour before. Then up on the high ground it was light as noon, only the shadows went the wrong way, toward it, and all my flock got up and walked down to the water in single file."],
-  shopkeeper: ["All the lines lit at once. Every light on the board, houses that haven't had a telephone since the war. I plugged into one and it was somebody reading out names, quite patiently. I heard my own. I heard yours, come to that. I didn't know then who you were."],
-  teacher: ["I was marking compositions. All of a sudden the room had an extra corner. I can't put it better. I counted the corners of my own schoolroom, and there were five, and then I was outdoors, and it was two days later, and there was this fog."],
-  constable: ["They went up the hill two by two, with lanterns, like any Sunday school. I was told to be elsewhere, and I was elsewhere. I heard two hundred people singing and then I heard perhaps thirty. In between there wasn't any scream. I'd have gone, if there'd been a scream."],
-  lighthouse_keeper: ["The beam bent. I've had to think how to say that. I watched it swing round toward {ritual} and it leaned, like reeds in a current, and went in, and did not come out the other side. Then the lamp died, and by the time I'd struck a match there was fog in the room."],
-  publican: ["Quiet night. Two dominoes players and me. About two o'clock both of them stood up, put on their hats and said, Well, that's us, and went out. They'd left their coats. It was forty degrees. I've seen them since, and they still haven't their coats, and I can't say it troubles them."],
-  drifter: ["I'd been asked to supper at the chapel. I got as far as the porch. There was a place laid with my name on a card, very nice handwriting, but it wasn't at the table, it was up at the front. So I went out by the coal hole. I was half a mile off when the sky opened, and I didn't turn round, and it's the only clever thing I ever did."],
-  ex_cultist: ["We'd sung it a hundred times with one word left out, so it would be safe. That night he put the word in. {hierophant} was standing between the stones, and then he was standing further away between them than there was any room to be. And then your uncle's voice, out of the crowd, singing a different line. And it stuck. God help us. Like a door on a carpet."],
+  fisher: ["On the nineteenth of October the chapel people held a ceremony at {ritual}. That same hour the tide went out and didn't stop. I saw lights moving on the bare reef. Then the fog rolled in, and it has never left."],
+  doctor: ["The fog came after the chapel's ceremony, on the nineteenth of October. Within four days I had eleven patients. Their skin was peeling and their eyes wouldn't close. After a week they walked into the sea. Those are the Changed."],
+  mechanic: ["It was the night of the chapel's ceremony. Every engine on the island started by itself. They ran for one minute and stopped together. When I went outside, the fog was already here."],
+  priest: ["The chapel held a ceremony at {ritual} on the nineteenth of October. I heard them singing. Then something else joined in, from very far away. The fog came down straight afterwards."],
+  farmer: ["Two hundred people climbed up to {ritual} that night with lanterns. There was a flash, bright as noon. My whole flock walked down to the sea and drowned. By morning the fog was everywhere."],
+  shopkeeper: ["I was at the telephone exchange that night. Every line lit up at once, even houses that had no telephone. A voice was reading out names. One of them was yours. Then the fog came."],
+  teacher: ["I was marking schoolwork when it happened. There was a flash from the direction of {ritual}. The next thing I knew it was two days later, and I was outdoors. The village was empty and full of fog."],
+  constable: ["The chapel asked me to stay away from {ritual} that night, and I did. I'm ashamed of that. Two hundred people went up. I heard singing, then nothing. About thirty came down again, and they weren't right."],
+  lighthouse_keeper: ["I was watching from the lighthouse. The beam bent towards {ritual}, as if something was pulling it. Then the lamp went out. The fog came in, and I haven't been able to get back there since."],
+  publican: ["I had two customers that night. At two in the morning they both stood up and walked out without their coats. I've seen them since, down on the shore. They have gills now."],
+  drifter: ["The chapel invited me to their ceremony. I saw my name on a card at the front, beside the altar, and I ran. I was half a mile away when the sky lit up. After that there was only fog."],
+  ex_cultist: ["They were trying to open a gate. {hierophant}, our leader, called on something from outside this world. Your uncle was hiding in the crowd. He sang one line wrong on purpose, and the gate jammed half open. The fog comes out of it."],
 };
 
-/** "Did you know my uncle?" for those who did, then for those who did not. */
+// ---------------------------------------------------------------------------
+// The uncle
+// ---------------------------------------------------------------------------
+
+/** "Ask about my uncle", from those who knew him, then from those who did not. */
 export const UNCLE_MEMORIES = [
-  "He'd come in with ink on his cuffs and forget what he came for. Then one winter he started forgetting nothing. I liked him better the first way.",
-  "He walked the ring every evening with a surveyor's chain, and wrote the figures in a little book. I asked him what he was measuring. He said, 'Whether it's the same as yesterday.' I asked was it, and he bought me a drink.",
-  "They asked him to swear when he was twenty-one and he laughed. They asked again at forty, and he asked for time to consider, and moved into that house and filled it with books. I'd say he was still considering when he died.",
-  "He never let anyone photograph him. After fifty, that is. He said he'd rather not have the series.",
-  "He told me once the chapel had it backwards. 'They think it's a key,' he said, 'because everything looks like a key, to people outside a door.'",
-  "He'd get a parcel from the university, and walk home with it held away from his body, like a man with a chamber pot. Then for three nights there'd be a lamp in the study. And then he'd come and sit in company and not say a word, just look at us all, very fondly.",
-  "He spoke of you. 'My sister had the sense to take the boy inland,' he said. He said it often, and each time it sounded less as if he believed that inland was a place.",
+  "Your uncle was a scholar. He studied the chapel for thirty years, and he wrote everything down. If you want answers, search his desk.",
+  "Your uncle measured the stone circle every evening. I asked him why. He said he was checking that it was still working. He thought it was the only thing protecting us.",
+  "The chapel asked your uncle to join them twice. He said no the first time. The second time he pretended to think about it, so that he could spy on them.",
+  "Your uncle never let anyone take his photograph after he turned fifty. He was afraid of changing, like the rest of his family. He covered every mirror in the house.",
+  "Your uncle told me the chapel had it backwards. They owned four pieces of green stone, and they believed it was a key. He said it was a lock.",
+  "Your uncle used to get parcels from the university at Arkham. They were old books about the chapel's religion. He read them all night, and he looked worse every time.",
+  "Your uncle talked about you often. He was glad your mother took you away from here. He was afraid the chapel would find a way to bring you back.",
 ] as const;
 
 export const UNCLE_BY_REPUTATION = [
-  "Only to nod to. He was chapel family that wasn't chapel, and there isn't a pew for that. I'll tell you what I noticed. The chapel folk stepped off the path for him, and it wasn't out of respect.",
-  "He was a name on the mail. Miskatonic University Library, Restricted. You don't forget a thing like that on an envelope.",
-  "I knew he was dying before I knew he was ill, if you follow me. He went round settling his bills. A man of sixty-odd, paying the milk a year ahead.",
+  "I didn't know your uncle well. He came from a chapel family, but he never joined them. They were afraid of him, I think.",
+  "I only knew your uncle by his mail. He got a lot of parcels from the university library at Arkham.",
+  "Your uncle and I only said good morning. I know he paid all his bills in the last week, a year ahead. I think he knew he was going to die.",
 ] as const;
+
+// ---------------------------------------------------------------------------
+// The Third Oath
+// ---------------------------------------------------------------------------
 
 /**
  * What the survivors know of the Third Oath, in the order it comes out. The whole
@@ -97,224 +160,197 @@ export const UNCLE_BY_REPUTATION = [
 export const CULT_LORE: readonly { title: string; minimumTrust: number; spoken: string; journal: string }[] = [
   {
     title: 'The chapel people', minimumTrust: 0,
-    spoken: "They called themselves a congregation. Came off three boats in the winter of '28, in the dark, with a good deal of luggage and no shoes on the old ones. Said they were from Innsmouth way and there'd been trouble over liquor. We were a dry island. We gave them blankets.",
-    journal: "Half the island descends from three boatloads who came in the winter of 1928, out of Innsmouth, ahead of what the newspapers called a bootlegging raid. They built a chapel. They kept to themselves. Everyone I ask says this last part as though it were a virtue, and theirs.",
+    spoken: "The Third Oath is what the chapel people call themselves. They came here by boat in the winter of 1928, from a town called Innsmouth. The government had raided the place. We thought they were only poor families, so we took them in.",
+    journal: "The chapel people call themselves the Third Oath. They came here in 1928 from Innsmouth, a town the government raided. The newspapers said it was about bootlegging. Everyone I ask says they kept to themselves, as if that explained it, or excused it.",
   },
   {
     title: 'The Esoteric Order of Dagon', minimumTrust: 15,
-    spoken: "It had another name in Innsmouth. The Esoteric Order of Dagon. There was a Captain Marsh, before the Civil War, who'd traded out in the islands and learned a trade there that wasn't in the ledger. Fish came to him. Gold came to him. Nobody asked what went the other way. People went the other way.",
-    journal: "Before it was the Third Oath it was the Esoteric Order of Dagon: Captain Obed Marsh's church, Innsmouth, 1846. He had an arrangement with something off Devil Reef. Fish and pale gold came up. I asked what went down in return and was looked at, not unkindly, as one looks at a child who has asked what is for supper on a farm.",
+    spoken: "In Innsmouth their church was called the Esoteric Order of Dagon. A sea captain named Marsh started it. He made a bargain with creatures that live under the sea. They gave the town fish and gold. The town gave them people.",
+    journal: "Before it was the Third Oath it was the Esoteric Order of Dagon, founded by Captain Obed Marsh in Innsmouth in 1846. He traded with the creatures under Devil Reef, which the islanders call the Deep Ones. Fish and gold came up. People went down.",
   },
   {
     title: 'Three oaths', minimumTrust: 25,
-    spoken: "There were three oaths. The first was to keep quiet. The second was to help. And the third, well. You took a husband, or a wife. You didn't meet them beforehand. You went down to the slip in your good clothes and they came up. The children were lovely. The children were just like anyone's, until they were forty.",
-    journal: "The third oath is a marriage. The bride or groom comes up the slip from Y'ha-nthlei, which is a city, and is under the reef. The children are ordinary until middle life. Then the eyes, then the throat, then a locked room, then the sea, for ever. I wrote 'for ever' as a figure of speech and have been told that it is not one.",
+    spoken: "Members swear three oaths. The first is to keep quiet. The second is to help. The third is to marry one of the Deep Ones, the sea people. Their children look normal until they're about forty. Then they change, and they go to live in the sea.",
+    journal: "There are three oaths: silence, service, and marriage to one of the Deep Ones. The children look like anyone else until middle age. Then the eyes change, then the throat, and in the end they go into the sea and do not die. I wrote that down as a figure of speech, and was told it is not one.",
   },
   {
     title: 'The gate', minimumTrust: 35,
-    spoken: "{hierophant} was tired of locked rooms. He wanted no more waiting to change, no more creeping down to the water. He'd got hold of some leaves out of a book the university keeps chained, and he'd found a name in it for what stands behind every door there is. He was going to have the sea and the island be one place. He asked it very politely. It isn't a thing that knows about polite.",
-    journal: "The Hierophant meant to use the ring as a gate, and to call by name on that which the Necronomicon says is the gate, and the key and guardian of the gate. Yog-Sothoth. It took me three tries to write it, and the lamp did nothing whatever, and I was more frightened by that than I would have been by a gust of wind.",
+    spoken: "{hierophant} was their leader, the Hierophant. He was tired of waiting for people to change one by one. He found a spell in an old book, and he used it at {ritual}. He tried to open a gate and join this island to the city under the sea. It opened halfway and stuck.",
+    journal: "{hierophant} meant to open a gate at {ritual}, using pages copied from the Necronomicon, and to call by name on the thing that stands behind every gate: Yog-Sothoth. It stuck half open. The fog comes through the gap. So does the change that has taken so many people here.",
   },
   {
     title: 'The four Keys', minimumTrust: 45,
-    spoken: "They had four pieces of green stone they called the Keys, that came out of Innsmouth sewn into four different coats. Older than people, they said, and proud of it. They were laid out wrong. Your uncle said so for years, to anyone who'd stand still. When the thing went bad the pieces went every way. Some folk ran off with them. I don't think all of them were still folk when they stopped running.",
-    journal: "Four pieces of grey-green soapstone. The Order called them the Keys. My uncle held that they were one tablet, that the mark on it was the Elder Sign, and that nobody cuts that sign on a key. It is a seal. Laid wrongly, as the rite required, it opens. Laid truly it shuts. They were scattered on the night, and the way has stood ajar ever since.",
+    spoken: "The chapel had four pieces of green stone. They called them the Keys, and they used them in the ceremony. Your uncle said they were really a seal, broken in four. Put together the right way, it closes the gate. The pieces were scattered that night when everyone ran.",
+    journal: "The Order had four pieces of grey-green stone and called them the Keys. My uncle believed they are one broken seal, carved with the Elder Sign. Laid the wrong way, as the chapel laid it, it opens the gate. Laid the right way, it shuts it. The four families carried the pieces off when they ran.",
   },
   {
     title: 'Why you', minimumTrust: 60,
-    spoken: "You'll have wondered why everyone looks at you. Your mother's name was on the roll. She was promised, at nineteen, and got on the ferry instead, with you under her coat. The rite wants someone of the blood who comes willingly. They've been very patient about you. I'm sorry. I thought that somebody ought to say it to your face, while it's still your face.",
-    journal: "My mother's name was on their roll. We are one of the families. She was promised to the sea at nineteen, and took the ferry, and me, and never could abide a bath deeper than her ankles. I have gone and looked in the glass over the washstand. I looked for some time. I believe that I blinked.",
+    spoken: "I should tell you why they wanted you here. Your mother came from a chapel family. She was supposed to swear the third oath, but she ran away with you instead. The seal only works for someone with that blood. Your uncle knew it, and so did they.",
+    journal: "My mother was born into the Third Oath. She was to be married to the sea at nineteen, and took the ferry instead, with me. The seal must be laid by someone of that blood. That is why my uncle needed me, and why they did. I have been looking at my eyes in the glass. I believe that I blinked.",
   },
 ];
 
 /** Once the shared story has been told out. */
 export const CULT_NOTHING_MORE = [
-  "You know as much as I do now, and I can see it's done you as much good.",
-  "I've no more of it. There is more. I've just been careful not to have it.",
-  "Ask me something else. I'd like to have been asked something else.",
+  "I've told you everything I know about the chapel. The rest will be in your uncle's papers.",
+  "You know as much as I do now.",
 ] as const;
 
 export const CULT_NEEDS_TRUST = [
-  "There's more to it. There's a deal more. But I don't know you well enough to do that to you.",
-  "I've said what I say to people. The rest I'd want to be surer of you for, or drunker.",
-  "Not yet. You've a way of listening that reminds me of them.",
+  "There's more to tell, but I don't know you well enough yet. Help me with something first, and then we'll talk.",
+  "I'd need to trust you more before I say the rest. People have died for talking about it.",
 ] as const;
 
-/** The ex-congregant explains the hymn. {order} lists the signs. */
+/** A former chapel member explains the hymn, and where to look for the order of the stones. */
 export const HYMN_ORDER_ANSWERS = [
-  "The hymn has five verses, and there's a sign to each. We children pointed at them on the wall as we sang, that's how I have it. {order}. {uncle} had me sing it to him in his kitchen, over and over, and he wrote it down and went quite white. He said it was the order the pieces join in. He said we'd been teaching infants how to mend the thing, every Sunday, and none of us had ever noticed.",
-] as const;
-
-/** One other person who saw the uncle walk the ring gives the order, at higher trust. */
-export const RING_ORDER_ANSWERS = [
-  "I saw {uncle} up at {stones} once, at first light, putting his hand to each stone like a man counting sheep. Always the same way round it. {order}. Then he'd stand very still. I never saw a bird land there, but one did, that morning.",
+  "Our hymn has five verses, and each verse has a sign. Those same five signs are cut into the stones at {stones}. {uncle} worked out that touching them in the right order wakes the circle. I only learned the tune. The signs are written down in the chapel, the lighthouse, the wreck and the marsh. Your uncle had the first one.",
 ] as const;
 
 /** The person who sent the funeral notice owns up. */
 export const NOTICE_CONFESSIONS = [
-  "It was I that sent the card. The black-edged one. {uncle} gave me your address in the spring and said, 'After. Not before. He'll be angry.' He'd put four stamps on it, in case the price went up. I nearly burned it, you know. I stood at the stove. If you'd stayed away it might have been only us.",
-  "I'd better have this out. The notice about the funeral, that was me. There wasn't anyone left to send it who'd known him and could still hold a pen. He said you were the only one who could lay the stones and have it count, on account of the blood. He said it would work or you'd curse me. I don't see that it can't be both.",
-  "You never asked who wrote to you. I've been waiting for it. The ferry took the letter on the Thursday, and the fog came that same night, so it's the last thing to leave this island as itself. {uncle} wanted his work finished. I only wanted there to be somebody. You can be as angry as you like.",
+  "I sent you the funeral notice. {uncle} gave me your address and asked me to post it after he died. He said you were the only one who could close the gate. I'm sorry. I should have told you what you were coming to.",
+  "It was me. I wrote to you. {uncle} made me promise, and I kept the promise. I nearly burned the letter instead. You might have been safe if I had, but the rest of us would have had no chance.",
 ] as const;
 
 /** For people with an Order surname, about the change in themselves. */
 export const BLOOD_ANSWERS = [
-  "You've noticed my hands. It started on the third night of the fog. It doesn't hurt. I keep telling people that and they look so sorry. The trouble is only that I sleep, and in the sleep there are streets, and I know my way.",
-  "My grandmother went down in '51. She'd been a great one for pastry. She came up the slip last week and stood under my window, not a day older, and I knew the way she held her head. She was never cruel, you know. That's what makes the window so hard to keep shut.",
-  "Marsh, Waite, Gilman, Eliot. It's only four names, on paper. I used to think it was like having red hair. If I start saying 'we', I want you to stop me. If I start and you don't notice, then I want you to look to yourself.",
+  "Yes, my family came from Innsmouth. I have their blood, so the fog is changing me faster than most. My hands have started already. It doesn't hurt. If I begin to say 'we' instead of 'I', please stop me.",
+  "My grandmother changed and went into the sea in 1951. Last week she came back and stood under my window. She looked thirty years old. She was always kind to me. That's why it's so hard to keep the window shut.",
+  "Marsh, Waite, Gilman and Eliot. Those are the four Innsmouth families, and I'm one of them. It means I may change one day. So may you. Your mother was one of us.",
 ] as const;
 
-/** "Is there anywhere I should look?": what each kind of place is known for. {site} {where}. */
+// ---------------------------------------------------------------------------
+// Places
+// ---------------------------------------------------------------------------
+
+/** "Ask about places to search": what each kind of place is known for. {site} {where}. */
 export const SITE_DESCRIPTIONS: Record<SiteKind, readonly string[]> = {
-  ferry_dock: ["You came in by {site}, {where}. The boat's Thursdays, or was. There's still a timetable, and I find that I still read it."],
-  village: [
-    "{site} is {where}. Most of us lived there. Most of us still do, after a fashion, so I'd go by the back lanes and I wouldn't answer to my name.",
-    "You'll want {site}, {where}. Shop, bar, school. If you see lamps lit in the front rooms, that isn't hospitality. They only remember that there used to be lamps.",
-  ],
-  family_home: ["Your own house is {where}. {site}. There's that branch mark over every door in it, and two on the cellar."],
-  church: [
-    "{site}, {where}. Their chapel. The bell rings some evenings, and there hasn't been a rope on it since August. Nobody took the hymn numbers down.",
-    "There's {site}, {where}, where they had their services. There's a slip at the back that goes down into the dark, with a handrail, worn quite smooth. The handrail's on the wrong side for coming down.",
-  ],
-  cemetery: [
-    "Up at {site}, {where}, there have always been the others. Under the old slates. My grandfather called them the sextons, and left them scraps. They don't trouble the living, much, but nobody has told them lately which is which.",
-    "{site} lies {where}. Mind the oldest row, where the ground sounds hollow. That's because it is. They've doors down there, and they've grown careless about closing them.",
-  ],
-  lighthouse: [
-    "The light's {where}, at {site}. If it were burning I believe the fog would draw off some. It doesn't like a straight line. It wants fuel in the generator, and a fuse, and somebody fool enough for the stairs.",
-    "{site}, {where}. Dark since that night. Sailors used to say that they could see it from Kingsport. I'd give a lot to be seen from Kingsport.",
-  ],
-  ritual_site: ["{site}. {where}, that's all I'll say. The grass lies flat there, all pointing in. You'll know you're close when you can hear yourself think and it isn't quite in time."],
-  farm: [
-    "There's {site}, {where}. Good people. Not chapel. If the well's still sweet, there'll be food in the cellar, and if it isn't, leave the cellar be.",
-    "Try {site}, {where}. They kept a full larder and a loaded gun. I'd call out before I got too near to either.",
-  ],
-  cabin: [
-    "There's a place in the trees, {site}, {where}. Belonged to a man who didn't care for the chapel, and hung bottles in the branches to hear it coming.",
-    "{site}'s {where}. It isn't on the road, and that's what is good about it. It's also what's bad about it.",
-  ],
-  radio_tower: [
-    "The relay station, {site}, is {where}. If anything on this rock can still talk to the mainland, it's that. I'd be careful what I let answer.",
-    "{site}, {where}. The mast hums. It isn't connected to anything, and it hums, and if you stand under it long enough there's a beat to it like the hymn.",
-  ],
-  shipwreck: [
-    "A coaster went ashore at {site}, {where}, the week after. Nobody aboard. The table was laid. Below the waterline, you could see where the plates had been opened, quite carefully, from outside.",
-    "There's the wreck, {site}, {where}. The hold's worth the wetting. But go at low water, and don't be there when it turns, since you won't be the only one who's waited for it.",
-  ],
-  quarry: ["{site} is {where}. They cut the chapel's footings there, and broke through into something that was already cut. Filled it in on a Sunday. I'd never known them to work a Sunday."],
-  fishing_camp: [
-    "The boats lay up at {site}, {where}. There'll be rope and lamp oil. If the nets are out drying, I'd ask yourself who hung them.",
-    "{site}, {where}. We used to salt cod there. You could do worse than the salt.",
-  ],
-  standing_stones: [
-    "The ring is {where}. {site}. It isn't the chapel's, whatever they told you. It was here before the settlers, before the people that were here before the settlers. Five of the stones have marks. {uncle} said they were all one sentence, and that it said 'No'.",
-    "{site}, {where}. The first families never cut turf there. I've been told five of those stones want to be touched in their right order. I've been told what comes of the wrong one, too.",
-  ],
-  campsite: [
-    "Somebody was sleeping rough at {site}, {where}. University people, from the tents. They had instruments. They kept asking to see the old harbour charts, and then they didn't ask any more.",
-    "There's a camp, {site}, {where}. The fire was still warm when I went by, and that was a week after I'd stopped seeing smoke.",
-  ],
-  marsh_shrine: [
-    "Out in the wet, {where}, there's {site}. They left things there for what lives in the marsh. It'll talk to you, in your own voice, a little late. Salt and a candle would settle it, or that branch sign.",
-    "{site}, {where}. A little altar with a bowl. Don't take from the bowl. I did, once, as a boy, and I dreamed for a month that something was very pleased with me.",
-  ],
+  ferry_dock: ["The ferry landing is {where}. That's {site}, where you came in. The boat won't come back unless someone calls it."],
+  village: ["The village is {where}. It's called {site}. There's a shop, a tavern and a lot of empty houses to search. The Changed walk the main street, so use the back lanes."],
+  family_home: ["Your uncle's house is {where}. It has strong doors. You should use it."],
+  church: ["The chapel is {where}. It's called {site}. The Third Oath held their services there. There's a crypt underneath, and both doors are locked."],
+  cemetery: ["The cemetery is {where}. It's called {site}. Be careful there. Ghouls live in tunnels under the graves. They eat the dead, and lately they've been less fussy."],
+  lighthouse: ["The lighthouse is {where}. It's called {site}. If you could light the lamp, I think it would thin the fog. The generator needs fuel and a fuse."],
+  ritual_site: ["The place where it happened is {where}. It's called {site}. Don't go there until you know how to close the gate."],
+  farm: ["There's a farm {where}, called {site}. They kept plenty of food and a gun. Check the cellar."],
+  cabin: ["There's a cabin in the woods {where}, called {site}. It's off the road, so it probably hasn't been searched."],
+  radio_tower: ["The radio station is {where}. It's called {site}. It could reach the mainland if someone got it running. It needs power and a spare part."],
+  shipwreck: ["There's a wrecked ship {where}. We call it {site}. There may be useful cargo aboard. The crew are still there too, and they've changed."],
+  quarry: ["There's an old quarry {where}, called {site}. You can find tools and scrap metal there."],
+  fishing_camp: ["The fishing camp is {where}. It's called {site}. Look there for rope, salt and lamp oil."],
+  standing_stones: ["The old stone circle is {where}. It's called {site}. It was here before any of us. Five of the stones have signs on them. {uncle} said it protects the island."],
+  campsite: ["Some university people had a camp {where}, at {site}. They vanished in September. Their supplies are still there."],
+  marsh_shrine: ["There's a shrine in the marsh {where}, called {site}. The chapel left offerings there. Something in the reeds copies your voice. Salt and a candle will shut the shrine down."],
 };
 
 export const NO_MORE_SITES = [
-  "I've told you every place I know that has a name. The rest of it's just fog, with ground under it if you're lucky.",
-  "You've seen more of the island than I have, now. It used to be smaller.",
+  "I've told you about every place I know near here. Someone else might know more.",
+  "I don't know anywhere else worth searching. Try asking the others.",
 ] as const;
 
-/** Reactions to a present: something they wanted, and something merely kind. {item} */
+// ---------------------------------------------------------------------------
+// Gifts and trade
+// ---------------------------------------------------------------------------
+
+/** Reactions to a present: something they wanted, and something merely kind. {item} {Item} */
 export const GIFT_LOVED = [
-  "For me? {Item}. Do you know, I'd been thinking about that very thing, and trying not to.",
-  "Oh. That's a proper thing to be given. Give me a minute. I'd forgotten there were things.",
-  "You must have gone out of your way. Nobody goes out of their way here. The way won't let them.",
+  "For me? I've been wanting this for weeks. Thank you.",
+  "Oh, that's wonderful. I won't forget this.",
 ] as const;
 export const GIFT_ACCEPTED = [
-  "That's good of you. I'll find a use for it.",
-  "{Item}. Well. I'll not turn it down, and I'll not forget it either.",
-  "You could have kept that. I'd have kept that.",
+  "Thank you. I can use this.",
+  "That's kind of you. You could have kept it for yourself.",
 ] as const;
 /** For Innsmouth gold and other things nobody honest wants. */
 export const GIFT_UNEASY = [
-  "Put it away. Please. I know what that is and I know what it's payment for.",
+  "Please put that away. That's chapel gold. I don't want it near me.",
 ] as const;
 
+export const GIFT_QUESTION = "What did you bring?";
 export const TRADE_OPENERS = [
-  "Money's no good, unless you're papering a wall. But I'll swap.",
-  "Lay out what you have. I'll tell you honestly what I'd miss.",
-  "I'll trade. Not for any of that pale gold, mind. That can go back in the sea.",
+  "Money is no use now, but I'll swap goods. Here's what I can spare today.",
+  "Let's trade. These are the things I can offer.",
 ] as const;
-export const TRADE_DONE = ["Done. I think that's fair. I've lost my feel for fair.", "There. Like the old days, but quicker.", "We'll both think we were robbed, so it's a good trade."] as const;
-export const TRADE_NOTHING = ["You've nothing I need, and I say that with some envy.", "Come back when your pack's heavier. I've little enough left to be tempted with."] as const;
+export const TRADE_DONE = ["Done. That's a fair trade.", "Good. We both needed that."] as const;
+export const TRADE_NOTHING = [
+  "You don't have anything I need right now. Come back when you've found more.",
+  "I've nothing left to trade today. Try me tomorrow.",
+] as const;
+
+// ---------------------------------------------------------------------------
+// Company and work
+// ---------------------------------------------------------------------------
 
 export const INVITE_ACCEPTED = [
-  "To {house}? With other people? I'd stopped picturing that. Yes. Give me a moment to stop looking as if I'd cry.",
-  "{uncle}'s house. Well, he always said the door was the soundest on the island. I'll bring what I've got. It isn't much.",
-  "I'll come. I'll earn my keep. And if I should start walking in my sleep, toward the water, I want it agreed now that somebody sits on me.",
+  "Yes. I'd like that. I'll pack my things and walk over to {house}. I'll work for my keep.",
+  "Thank you. I didn't want to spend another night here alone. I'll meet you at {house}.",
 ] as const;
 export const FOLLOW_ACCEPTED = [
-  "All right. You go first, and don't stop suddenly. If we're parted, I won't call out to you. If you hear me call out, it isn't me.",
-  "I'll walk with you. Two sets of footsteps. We'll count them now and again.",
-  "Fine. Better out there with somebody than in here with the clock.",
+  "All right, I'll come with you. You lead, and I'll stay close.",
+  "Yes, I'll come. It's safer with two of us.",
 ] as const;
-export const WAIT_ACCEPTED = ["I'll stop here. I've got quite good at it.", "Here, then. Don't be the kind of 'back soon' I've heard before."] as const;
-export const GO_HOME_ACCEPTED = ["I'll see you at the house. I'll put the kettle on, and I'll know it's you by whether you want any.", "Home, then. It's odd how quick that word came back."] as const;
+export const WAIT_ACCEPTED = ["I'll wait here. Come back for me.", "All right. I'll stay put until you get back."] as const;
+export const GO_HOME_ACCEPTED = ["I'll go back to the house. See you there.", "All right. I'll see you at home."] as const;
 
+export const JOB_QUESTION = "What would you like me to do?";
 export const JOB_ACCEPTED: Record<SurvivorJob, readonly string[]> = {
-  idle: ["I could do with sitting down. Not for long. When I sit too long I start to hear it.", "Rest. Yes. I'll try and remember how that goes."],
-  guard: ["I'll take the yard. I don't sleep much, so I may as well be paid for it.", "Give me the porch and something heavy. I'll sing out. Not a hymn."],
-  scavenge: ["I know which cellars are worth it, and which have started breathing. I'll be back by dark.", "I'll go round the empty houses. I'll wipe my feet. It seems the least one can do."],
-  garden: ["I'll see to the beds. It's good to put something in the ground and want it to come up.", "Beans, then. If anything comes up that isn't beans, I won't mention it at supper."],
-  tinker: ["I'll see what's broken. I'd like to be near something that can be mended.", "Leave me the tools and a lamp. If a thing's got a screw in it, I feel I understand it."],
-  nurse: ["I'll sit with them. Mostly it is sitting. And counting their breaths, and not saying when there are pauses.", "Boil water, keep them warm, turn the mirror round. I can do that."],
+  idle: ["Thank you. I could use the rest."],
+  guard: ["I'll keep watch at night. If anything comes, I'll wake everyone."],
+  scavenge: ["I'll search the empty houses and bring back what I find. I'll be home before dark."],
+  garden: ["I'll look after the garden. We'll have food from it in a few days."],
+  tinker: ["I'll repair whatever is broken, and make what I can from the scrap."],
+  nurse: ["I'll look after anyone who is hurt or sick."],
 };
 
 /** Residents, asked how things are at the house: high, middling and low spirits. */
 export const MOOD_ANSWERS = {
-  high: ["Somebody laughed at breakfast. I won't say who. We all looked at the window, and nothing came, and then we all laughed.", "It's a good house. I'd got so used to being afraid that I didn't notice it had stopped being the first thing."],
-  middling: ["We get along. There's a cough going round that nobody will own to.", "I count us at night. I expect that everyone does. We've come out even so far."],
-  low: ["I've had my bag packed since Tuesday. I haven't gone. I only like to see it by the door.", "It's the food, and the noise from the shore, and it's that nobody says the word 'spring'. I don't know how long I'm good for."],
+  high: ["Things are good. Someone laughed at breakfast, and nobody jumped.", "It's a good house. I feel safe here, most of the time."],
+  middling: ["We're managing. More food would help, and a quiet night.", "We're all tired, but we get along."],
+  low: ["Not well. People are hungry and frightened, and I've thought about leaving.", "I'm close to giving up. We need food, and we need a few nights without an attack."],
 } as const;
 
+// ---------------------------------------------------------------------------
+// Sickness of body and mind
+// ---------------------------------------------------------------------------
+
 export const ILL_ANSWERS = [
-  "It's only the throat. It's tight. And the light's so loud. The medicine slows it, there was a doctor's paper about it once. Don't look at me like that. I'm not one of them. I'm not.",
-  "I'm hot, and then I'm so cold it feels like being held. I keep wanting a glass of water with salt in it. Would you see if there's any medicine left on this island? I'd rather not find out what I'm getting better into.",
+  "I'm sick. It's the fever that comes with the fog. Medicine would stop it. Without it, I'll be in bed for days.",
+  "My throat burns, and I keep wanting salt water. Please find me some medicine. I'm frightened of what happens if this goes on.",
 ] as const;
-export const ILL_CURED = ["It stings. Good. The things that sting are all ours. Thank you. Sit with me till it takes, will you? Talk about anything. Talk about Boston."] as const;
+export const ILL_CURED = ["It stings, but I can feel it working. Thank you. You may have saved my life."] as const;
 
 /** When the player's own mind is going, people notice. */
 export const PLAYER_LOOKS_WRONG = [
-  "Before you say anything, blink. Again. All right.",
-  "You were humming just now. You came in humming. I'd as soon you didn't know the tune.",
-  "You said 'we'. I asked how you were, and you said 'we are well'. You don't remember that, do you?",
+  "You don't look well. You haven't blinked since you came in. You need to rest.",
+  "You were humming the chapel's hymn just now. Did you know that? Please get some sleep.",
+  "You said 'we' just now, when you meant yourself. Sit down for a while. Have something warm to drink.",
 ] as const;
 
-/** "Someone sent me a funeral notice." From those who did not, and from the one who did but will not say so yet. */
+// ---------------------------------------------------------------------------
+// The notice and the pieces
+// ---------------------------------------------------------------------------
+
+/** "Ask who sent the funeral notice." From those who did not, and from the one who did but will not say so yet. */
 export const NOTICE_DENIALS = [
-  "A notice? With a black edge? No. That wasn't me. I'd have told you to stay where you were.",
-  "Not I. But somebody took trouble over it. There were three people left who'd have known your address, and I've seen two of them since, down on the shore.",
-  "I wondered who'd got you here. I thought it might have been them. They write a lovely letter.",
+  "I didn't send it. It must have been a friend of your uncle's. Ask the others.",
+  "It wasn't me. I would have told you to stay at home.",
 ] as const;
 export const NOTICE_EVASIONS = [
-  "Did they. Well. I expect whoever it was had a reason. I expect that they've been sorry since. Was there something else?",
-  "The black-edged kind? They don't make that stock any more. I mean, I shouldn't think they do.",
+  "I can't talk about that yet. Ask me again when we know each other better.",
+  "Why do you want to know? I'm sure whoever sent it meant well. Let's talk about something else.",
 ] as const;
 
-/** "The four green stones. Do you know where any of them went?" {fragmentSite} {where} */
+/** "Ask about the pieces of the seal." {fragmentSite} {where} */
 export const FRAGMENT_LEAD_ANSWERS = [
-  "One went by my window that night, wrapped in somebody's sleeve, and it lit up the inside of the cloth. He was making for {fragmentSite}, {where}. He was running, and it was as if the ground was going the other way.",
-  "I'd not tell just anybody. {fragmentSite}, {where}. One of the families had a hidey-hole there from the bootlegging, the real bootlegging. If a Key's anywhere, it's in that.",
-  "I found one of them dead on the road, and his hands were cupped, like this, round nothing. There was a trail in the dew where a thing had been dragged off toward {fragmentSite}, {where}. I let it go. I'm telling you so that I'm not the only one who knows.",
-  "There's a hum. You can hear it when you put your head to the ground out by {fragmentSite}, {where}. I'd thought it was the generator. There's no generator there.",
+  "I saw a man running with one that night. It was glowing through his coat. He was heading for {fragmentSite}. That's {where}.",
+  "One of the chapel families had a hiding place at {fragmentSite}, {where}. I'd look there.",
 ] as const;
 export const NO_FRAGMENT_LEADS = [
-  "Green stone? No. And I've looked, too. I'd have liked to have it to throw in the sea, until I thought about who'd be there to catch it.",
+  "I'm sorry, I don't know where they went. Your uncle's papers might say.",
 ] as const;
 
-/** Short answers to being asked along when the answer is no. */
-export const CLOSED_DOOR = "There is no one there. There is a coat on a chair, and for a moment that was enough.";
+/** When the person spoken to is not there. */
+export const CLOSED_DOOR = "There is no one here.";
 
-/** Spoken by a resident on their way back from being lost. */
-export const COMING_HOME = "Take me back, would you? I know the way. That's what frightens me, I know the way everywhere.";
+/** Spoken by a resident when found. */
+export const COMING_HOME = "Take me back to the house, please.";

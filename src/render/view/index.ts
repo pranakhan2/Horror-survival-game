@@ -15,6 +15,7 @@ import { Effects } from './effects';
 import { Entities } from './entities';
 import { FogBanks } from './fogBanks';
 import { GroundCover } from './groundCover';
+import { GroundFire } from './groundFire';
 import { HeightField } from './heightField';
 import { Highlights } from './highlights';
 import { Interactables } from './interactables';
@@ -26,6 +27,8 @@ import { Picker } from './picking';
 import { PostProcessing } from './postProcessing';
 import type { RenderQuality } from './quality';
 import { QUALITY_SETTINGS } from './quality';
+import { RoadMap } from './roadMap';
+import { Roads } from './roads';
 import { Scenery } from './scenery';
 import { SetPieces } from './setPieces';
 import { SurfaceMaterials } from './surfaceMaterials';
@@ -55,7 +58,7 @@ const LONGEST_FRAME = 0.1;
 /** Scenery further than this from the view's centre is lost in fog, relative to the visible width. */
 const SCENERY_REACH_FACTOR = 0.95;
 const MINIMUM_SCENERY_REACH = 27;
-const SPRITE_CAPACITY = 700;
+const SPRITE_CAPACITY = 1400;
 /** Height of the player's chest above the ground: scenery hiding this point thins out. */
 const SUBJECT_HEIGHT = 0.7;
 /** Brightness swing of the ritual fog, and its speed in radians per second. */
@@ -81,10 +84,12 @@ export function createWorldView(
   const ritualSite = island.sites[island.landmarks.ritualSite]?.centre ?? { x: -1000, y: -1000 };
   const atmosphere = new Atmosphere(ground, ritualSite, quality.mistSamples);
   const materials = new SurfaceMaterials(atmosphere);
-  const painter = new GroundPainter(island);
+  const roadMap = new RoadMap(island);
+  const painter = new GroundPainter(island, roadMap);
 
   const terrain = createTerrain(island, ground, painter, materials);
-  const groundCover = new GroundCover(island, ground, painter, materials, quality.groundCoverDensity);
+  const roads = new Roads(island, ground, roadMap, atmosphere);
+  const groundCover = new GroundCover(island, ground, painter, roadMap, materials, quality.groundCoverDensity);
   const water = new Water(atmosphere);
   const scenery = new Scenery(island, models, ground, materials);
   const buildings = new Buildings(island, models, ground, materials, atmosphere);
@@ -95,13 +100,14 @@ export function createWorldView(
   const entities = new Entities(models, ground, materials, atmosphere);
   const highlights = new Highlights(ground);
   const effects = new Effects(ground);
+  const groundFire = new GroundFire(ground);
   const sprites = new BillboardBatch(SPRITE_CAPACITY, atmosphere);
   const lights = new LightPool(quality.pointLights);
   const lighting = new Lighting(quality.shadowMapSize);
   const fogBanks = quality.fogBanks ? new FogBanks(ground, atmosphere) : null;
 
   scene.add(
-    terrain, groundCover.group, water.mesh, scenery.group, buildings.group, interactables.group, setPieces.group,
+    terrain, roads.group, groundCover.group, water.mesh, scenery.group, buildings.group, interactables.group, setPieces.group,
     entities.group, highlights.mesh, lamps.pools, beam.mesh, sprites.mesh, lights.group, lighting.group,
   );
   if (fogBanks) scene.add(fogBanks.mesh);
@@ -140,7 +146,7 @@ export function createWorldView(
       insideBuildingId = conditions.insideBuildingId;
 
       rig.update(conditions.inCombat, step);
-      lighting.update(conditions.hourOfDay, rig.focus, rig.tilesAcross, atmosphere, step);
+      lighting.update(conditions.hourOfDay, rig.focus, rig.tilesAcross, conditions.fogDensityScale, atmosphere, step);
       const { lampStrength } = lighting.ambience;
       materials.setLampStrength(lampStrength);
 
@@ -158,6 +164,7 @@ export function createWorldView(
       interactables.update(time, step, rig.focus, insideBuildingId, sprites);
       entities.update(entityViews, conditions, time, step, rig.focus, reach, sprites, lights);
       effects.update(step, sprites, lights);
+      groundFire.update(time, step, rig.focus, sprites, lights);
       sprites.commit();
       lights.commit();
       beam.update(time, lampStrength);
@@ -200,6 +207,8 @@ export function createWorldView(
       buildings.setFortification(buildingId, state);
       lamps.setWindowsDark(buildingId, state.windowsBoarded);
     },
+    setBuildingUnlocked: (buildingId) => buildings.setUnlocked(buildingId),
+    setBurningTiles: (tiles) => groundFire.setTiles(tiles),
     setFerryVisible: (visible) => setPieces.setFerryVisible(visible),
     setFerryPose: (x, y, rotation) => setPieces.setFerryPose(x, y, rotation),
     playEffect: (kind, tile) => effects.play(kind, tile),
@@ -207,7 +216,7 @@ export function createWorldView(
     dispose() {
       terrain.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose(); });
       for (const part of [
-        groundCover, water, scenery, buildings, lamps, beam, interactables, setPieces, entities, highlights,
+        roads, roadMap, groundCover, water, scenery, buildings, lamps, beam, interactables, setPieces, entities, highlights,
         sprites, lighting, materials, atmosphere, ground, postProcessing,
       ]) part.dispose();
       fogBanks?.dispose();

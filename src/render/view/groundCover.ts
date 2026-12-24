@@ -12,6 +12,7 @@ import type { BakedPart } from './bakeModel';
 import type { InstancePlacement, VisibleCells } from './cellCulling';
 import { CellInstances, cellOf } from './cellCulling';
 import type { HeightField } from './heightField';
+import type { RoadMap } from './roadMap';
 import type { SurfaceMaterials } from './surfaceMaterials';
 import type { GroundPainter } from './terrainMesh';
 
@@ -29,11 +30,11 @@ const COVER_BY_TERRAIN: Partial<Record<Terrain, CoverRecipe>> = {
   [Terrain.Marsh]: { tufts: 2.4, stones: 0, height: 1.5 },
   [Terrain.Beach]: { tufts: 0.12, stones: 0.7, height: 1.1 },
   [Terrain.Rock]: { tufts: 0.3, stones: 0.7, height: 0.7 },
-  [Terrain.Path]: { tufts: 0.35, stones: 0.4, height: 0.6 },
-  [Terrain.Road]: { tufts: 0.08, stones: 0.35, height: 0.5 },
   [Terrain.Farmland]: { tufts: 0.7, stones: 0.1, height: 0.8 },
 };
 
+/** Nothing grows closer than this to the edge of a road or path, in tiles. */
+const ROAD_CLEARANCE = 0.3;
 const BLADES_PER_TUFT = 6;
 /** Tufts are brighter than the soil they grow from. */
 const TUFT_BRIGHTNESS = 1.35;
@@ -45,7 +46,9 @@ export class GroundCover {
   private readonly batches: CellInstances[] = [];
   private shownRevision = -1;
 
-  constructor(island: IslandData, ground: HeightField, painter: GroundPainter, materials: SurfaceMaterials, density: number) {
+  constructor(
+    island: IslandData, ground: HeightField, painter: GroundPainter, roads: RoadMap, materials: SurfaceMaterials, density: number,
+  ) {
     const rng = new Rng(island.seed).fork('ground cover');
     const tufts: InstancePlacement[] = [];
     const stones: InstancePlacement[] = [];
@@ -62,7 +65,11 @@ export class GroundCover {
 
         const scatter = (list: InstancePlacement[], average: number, place: (x: number, y: number) => InstancePlacement): void => {
           const count = Math.floor(average * density + rng.next());
-          for (let i = 0; i < count; i++) list.push(place(x + rng.next(), y + rng.next()));
+          for (let i = 0; i < count; i++) {
+            const placeX = x + rng.next();
+            const placeY = y + rng.next();
+            if (roads.distanceIntoWay(placeX, placeY) < -ROAD_CLEARANCE) list.push(place(placeX, placeY));
+          }
         };
         scatter(tufts, recipe.tufts, (placeX, placeY) => ({
           matrix: standingMatrix(placeX, ground.groundAt(placeX, placeY), placeY, rng, rng.range(0.7, 1.35), recipe.height * rng.range(0.6, 1.3)),

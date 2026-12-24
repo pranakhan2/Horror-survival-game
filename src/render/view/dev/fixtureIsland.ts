@@ -6,11 +6,13 @@
 import { NEIGHBOUR_STEPS, inBounds, rectContains, tileIndex } from '../../../core/grid';
 import type { GridPoint, Rect } from '../../../core/grid';
 import { Rng, hashString } from '../../../core/rng';
-import { MAP_SIZE, Terrain } from '../../../world/types';
+import { Terrain } from '../../../world/types';
 import type { Building, BuildingKind, Interactable, IslandData, Prop, PropKind, Site, SiteKind } from '../../../world/types';
 import { clamp, fractalNoise, lerp, smoothstep } from '../maths';
 
-const CENTRE = MAP_SIZE / 2;
+/** Smaller than a real island, which the renderer must not mind. */
+const FIXTURE_SIZE = 160;
+const CENTRE = FIXTURE_SIZE / 2;
 const ISLAND_RADIUS = 62;
 
 interface SiteSketch { kind: SiteKind; name: string; x: number; y: number; radius: number }
@@ -45,6 +47,9 @@ const ROADS: readonly (readonly GridPoint[])[] = [
   [{ x: 80, y: 107 }, { x: 98, y: 102 }, { x: 116, y: 102 }],
   [{ x: 80, y: 95 }, { x: 60, y: 96 }, { x: 40, y: 110 }],
 ];
+/** A straight stretch through the village with pavements on both sides. */
+const MAIN_STREET: Rect = { x: 60, y: 106, w: 40, h: 2 };
+const LAMPPOST_SPACING = 5;
 const PATHS: readonly (readonly GridPoint[])[] = [
   [{ x: 60, y: 96 }, { x: 56, y: 76 }, { x: 53, y: 62 }],
   [{ x: 84, y: 70 }, { x: 100, y: 70 }, { x: 110, y: 71 }],
@@ -53,7 +58,7 @@ const PATHS: readonly (readonly GridPoint[])[] = [
 export function createFixtureIsland(seed = 'fixture'): IslandData {
   const noiseSeed = hashString(seed);
   const rng = new Rng(seed);
-  const size = MAP_SIZE;
+  const size = FIXTURE_SIZE;
   const tileCount = size * size;
   const elevation = new Float32Array(tileCount);
   const terrain = new Uint8Array(tileCount);
@@ -67,6 +72,7 @@ export function createFixtureIsland(seed = 'fixture'): IslandData {
   classifyTerrain();
   carveRoutes(ROADS, 1, Terrain.Road);
   carveRoutes(PATHS, 0, Terrain.Path);
+  paveMainStreet();
   const buildings = BUILDINGS.map(raiseBuilding);
   buildPier();
   markWater();
@@ -149,6 +155,18 @@ export function createFixtureIsland(seed = 'fixture'): IslandData {
             }
           }
         }
+      }
+    }
+  }
+
+  function paveMainStreet(): void {
+    const { x: west, y: north, w, h } = MAIN_STREET;
+    for (let y = north - 1; y <= north + h; y++) {
+      for (let x = west; x < west + w; x++) {
+        const isStreet = y >= north && y < north + h;
+        if (!isStreet && terrain[at(x, y)] === Terrain.Road) continue;
+        terrain[at(x, y)] = isStreet ? Terrain.Road : Terrain.Pavement;
+        blocked[at(x, y)] = 0;
       }
     }
   }
@@ -260,7 +278,13 @@ export function createFixtureIsland(seed = 'fixture'): IslandData {
         }
       }
     }
-    for (const y of [98, 106, 116, 126]) add('lamppost', 83.4, y, { emitsLight: true, rotation: -Math.PI / 2, scale: 1 });
+    for (let x = MAIN_STREET.x + 2; x < MAIN_STREET.x + MAIN_STREET.w; x += LAMPPOST_SPACING) {
+      const isNorthSide = (x - MAIN_STREET.x) % (LAMPPOST_SPACING * 2) < LAMPPOST_SPACING;
+      add('lamppost', x + 0.5, isNorthSide ? MAIN_STREET.y - 0.3 : MAIN_STREET.y + MAIN_STREET.h + 0.3, {
+        emitsLight: true, scale: 1, rotation: isNorthSide ? 0 : Math.PI,
+      });
+    }
+    for (const y of [98, 116, 126]) add('lamppost', 83.4, y, { emitsLight: true, rotation: -Math.PI / 2, scale: 1 });
     add('lamppost', 78.4, 134.5, { emitsLight: true, scale: 1, rotation: Math.PI / 2 });
     for (let i = 0; i < 18; i++) add(i % 3 ? 'gravestone' : 'cross_grave', 112.5 + (i % 6) * 1.6, 92.5 + Math.floor(i / 6) * 2.4, { rotation: 0, scale: 1 });
     for (let i = 0; i < 8; i++) {
@@ -278,7 +302,7 @@ export function createFixtureIsland(seed = 'fixture'): IslandData {
     add('table', 86.5, 102.5, { scale: 1, rotation: 0 });
     add('antenna_mast', 112.5, 62.5, { scale: 1 });
     add('wrecked_car', 82.6, 120.5, { rotation: 0.4, scale: 1 });
-    for (let x = 91; x < 105; x++) add('fence', x + 0.5, 107.5, { rotation: 0, scale: 1 });
+    for (let x = 91; x < 105; x++) add('fence', x + 0.5, 117.5, { rotation: 0, scale: 1 });
     return list.filter((prop) => inBounds(size, Math.floor(prop.x), Math.floor(prop.y)));
   }
 }

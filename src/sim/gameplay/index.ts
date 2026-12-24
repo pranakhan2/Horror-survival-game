@@ -63,3 +63,13 @@ export { PERKS } from '../../content/perks';
 export { availablePerks, choosePerk, experienceProgress } from './progression';
 export type { PerkOption, ExperienceProgress } from './progression';
 export { hasPerk, inventoryCapacity, restBonus, woodCostMultiplier } from './talents';
+
+// Testing a long game
+export {
+  debugGiveItem, debugGiveStarterKit, debugUnlockAll, debugSetHealth, debugSetSanity, debugGrantExperience, debugSetLevel,
+  debugGrantPerkPoint, debugTeleport, debugRevealMap, debugSetClock, debugAdvanceTime, debugSpawnMonster, debugKillNearbyMonsters,
+  debugEndCombat, debugSetOption, debugOptions,
+} from './debugTools';
+export type { DebugKitTier } from './debugTools';
+export { DEBUG_OPTIONS, DEBUG_USED_FLAG, isDebugOptionOn } from './debugOptions';
+export type { DebugOption } from './debugOptions';

@@ -54,6 +54,7 @@ uniform float atmosphereTime;
 uniform vec3 atmosphereFogColour;
 uniform float atmosphereHazeDensity;
 uniform float atmosphereMistDensity;
+uniform float atmosphereFogScale;      // 1 = ordinary weather; already included in both densities
 uniform vec3 atmosphereFocus;          // the point the camera looks at
 uniform vec2 atmosphereViewAway;       // horizontal direction into the screen
 uniform vec4 atmosphereRitual;         // xz position, radius, extra density
@@ -293,6 +294,7 @@ export class Atmosphere {
       atmosphereFogColour: { value: new THREE.Color(PALETTE.fogDay) },
       atmosphereHazeDensity: { value: 0.04 },
       atmosphereMistDensity: { value: 0.3 },
+      atmosphereFogScale: { value: 1 },
       atmosphereFocus: { value: new THREE.Vector3() },
       atmosphereViewAway: { value: new THREE.Vector2(0, -1) },
       atmosphereRitual: {

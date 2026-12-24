@@ -20,6 +20,8 @@
 .title__epigraph { margin-top: 14px; font: italic clamp(18px, 2.2vw, 23px)/1.4 var(--display); color: #c6c2ae; }
 .title__menu { display: flex; flex-direction: column; gap: 10px; width: 270px; }
 .title__button { min-height: 54px; font: 600 19px/1.2 var(--display); }
+.title__continue { flex-direction: column; gap: 3px; }
+.title__continue small { font: 14px/1.2 var(--sans); }
 .title__button.button--plain { background: rgb(var(--slate) / 0.72); }
 .title__button.button--quiet { color: var(--text); }
 .title__notice { padding: 10px 12px; background: rgb(var(--slate) / 0.85); font: 16px/1.4 var(--display); text-align: center; }

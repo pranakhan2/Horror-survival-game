@@ -15,6 +15,8 @@ import { isEmissive, materialsOf } from './surfaceMaterials';
 /** Lights fade out between these distances from the camera target, in tiles, so hand-overs are invisible. */
 const LIGHT_FADE_START = 13;
 const LIGHT_FADE_END = 20;
+/** A light begins to dim once it is this far out relative to the nearest lamp that got none, 0..1. */
+const HAND_OVER_START = 0.65;
 /** Real lights burn this far above their lamp, so the lamp's own fittings are not scorched white, in world units. */
 const LIGHT_RAISE = 0.45;
 /** Halos are drawn out to this distance from the camera target, in tiles. */
@@ -122,13 +124,19 @@ export class LightPool {
     this.requests.push({ position, colour, intensity: intensity * fade, reach, distance });
   }
 
-  /** Hands the lights to the nearest requests and forgets them all, ready for the next frame. */
+  /**
+   * Hands the lights to the nearest requests and forgets them all, ready for the next
+   * frame. On a street full of lamps the last few chosen are dimmed according to how
+   * close the first one left out is, so lights change hands at zero brightness.
+   */
   commit(): void {
     this.requests.sort((a, b) => a.distance - b.distance);
+    const cutOff = this.requests[this.lights.length]?.distance ?? Infinity;
     this.lights.forEach((light, index) => {
       const request = this.requests[index];
-      light.intensity = request?.intensity ?? 0;
+      light.intensity = 0;
       if (!request) return;
+      light.intensity = request.intensity * (request.distance === 0 ? 1 : 1 - smoothstep(HAND_OVER_START, 1, request.distance / cutOff));
       light.position.copy(request.position);
       light.color.copy(request.colour);
       light.distance = request.reach;

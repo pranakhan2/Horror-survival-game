@@ -15,11 +15,12 @@ function makeItNight(game: TestGame): void {
 }
 
 describe('the clock', () => {
-  it('passes a game minute each second', () => {
+  it('passes half a game minute each second, and counts the seconds played', () => {
     const game = createTestGame();
     const before = game.context.state.clockMinutes;
     runFor(game, 10);
-    expect(game.context.state.clockMinutes - before).toBeCloseTo(10);
+    expect(game.context.state.clockMinutes - before).toBeCloseTo(5);
+    expect(game.context.state.playSeconds).toBeCloseTo(10);
   });
 
   it('announces dusk once', () => {
@@ -65,12 +66,12 @@ describe('carried lights', () => {
     const { player } = game.context.state;
     toggleLight(game.context);
     player.lightFuelMinutes = 0.5;
-    runFor(game, 1);
+    runFor(game, 2);
     expect(player.lightOn).toBe(true);
     expect(countItem(player.inventory, 'batteries')).toBe(1);
     player.inventory = player.inventory.filter((stack) => stack.item !== 'batteries');
     player.lightFuelMinutes = 0.5;
-    runFor(game, 1);
+    runFor(game, 2);
     expect(player.lightOn).toBe(false);
     expect(logText(game)).toContain('gutters');
     expect(toggleLight(game.context).ok).toBe(false);
@@ -95,9 +96,21 @@ describe('carried lights', () => {
     toggleLight(game.context);
     expect(countItem(player.inventory, 'torch')).toBe(1);
     player.lightFuelMinutes = 0.5;
-    runFor(game, 1);
+    runFor(game, 2);
     expect(countItem(player.inventory, 'torch')).toBe(0);
     expect(player).toMatchObject({ equippedLight: null, lightOn: false });
+  });
+});
+
+describe('real time', () => {
+  it('a set of batteries lasts about half an hour of play', () => {
+    const game = createTestGame();
+    makeItNight(game);
+    toggleLight(game.context);
+    runFor(game, 25 * 60, 1);
+    expect(countItem(game.context.state.player.inventory, 'batteries')).toBe(2); // still on the set that came loaded
+    runFor(game, 15 * 60, 1);
+    expect(countItem(game.context.state.player.inventory, 'batteries')).toBe(1);
   });
 });
 
@@ -115,7 +128,7 @@ describe('sanity', () => {
       const game = createTestGame();
       makeItNight(game);
       if (hasLight) toggleLight(game.context);
-      runFor(game, 9 * 60, 1);
+      runFor(game, 9 * 60 * 2, 1);
       expect(game.context.state.player.sanity).toBeGreaterThan(minimum);
     }
   });
@@ -185,7 +198,11 @@ describe('saving', () => {
     const { context } = createTestGame();
     expect(() => deserialiseGameState('{oh')).toThrow(/damaged/);
     expect(() => deserialiseGameState('null')).toThrow();
-    expect(() => deserialiseGameState('{"version":1}')).toThrow(/incomplete/);
-    expect(() => deserialiseGameState(serialiseGameState(context.state).replace('"version":1', '"version":9'))).toThrow(/version/);
+    expect(() => deserialiseGameState('{"version":1}')).toThrow(/another version/);
+    expect(() => deserialiseGameState('{"version":2}')).toThrow(/incomplete/);
+    const saved = serialiseGameState(context.state);
+    expect(() => deserialiseGameState(saved)).toThrow(/smaller island/); // the fixture is not a full-sized map
+    expect(() => deserialiseGameState(saved.replace('"explored":"', '"explored":"*'), FIXTURE_SIZE)).toThrow(/damaged/);
+    expect(deserialiseGameState(saved.replace(/"playSeconds":[^,]*,/, ''), FIXTURE_SIZE).playSeconds).toBe(0);
   });
 });

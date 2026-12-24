@@ -11,6 +11,8 @@ import { nearestFreeTile } from '../sim/queries';
 import { CombatHud } from '../ui/combat/combatHud';
 import { showAttackFeedback } from '../ui/combat/attackFeedback';
 import { element, prefersReducedMotion } from '../ui/dom';
+import { DebugReadout } from '../ui/debug/debugReadout';
+import { createDebugSheet } from '../ui/debug/debugSheet';
 import { Hud } from '../ui/hud/hud';
 import { Nameplate } from '../ui/hud/nameplate';
 import type { PanelName } from '../ui/hud/navigation';
@@ -34,6 +36,7 @@ import { PanelHost, type Sheet } from '../ui/widgets/panelHost';
 import { Toasts } from '../ui/widgets/toasts';
 import { WorldLabels } from '../ui/widgets/worldLabels';
 import { Autosave } from './autosave';
+import { DebugMode } from './debugMode';
 import { Explorer } from './explorer';
 import { FerryDeparture, isFerryAtDock } from './ferry';
 import { GestureRecogniser } from './input/gestures';
@@ -63,6 +66,8 @@ export interface GameSessionOptions {
   interfaceRoot: HTMLElement;
   settings: SettingsStore;
   onLeave: () => void;
+  /** Opens another game, given as saved text, in place of this one. */
+  onLoad: (save: string) => ActionResult;
 }
 
 export class GameSession {
@@ -71,6 +76,7 @@ export class GameSession {
   private readonly root = element('div', { class: 'session' });
   private readonly ui: UiContext;
   private readonly hud: Hud;
+  private readonly debugReadout: DebugReadout;
   private readonly combatHud: CombatHud;
   private readonly explorer: Explorer;
   private readonly nameplate: Nameplate;
@@ -98,13 +104,15 @@ export class GameSession {
     this.isFerryShown = isFerryAtDock(game.state);
 
     this.combatHud = new CombatHud(this.ui, this.stage, this.worldLabels);
+    this.debugReadout = new DebugReadout(this.ui);
     this.hud = new Hud(this.ui, {
       openPanel: (panel) => this.openPanel(panel),
       openShelter: () => this.ui.panels.toggleSheet('shelter', () => createShelterSheet(this.ui)),
       decide: () => this.ui.panels.showCardNext(storyChoiceCard(this.ui)),
+      openDebug: () => this.openDebug(),
       turnCamera: (quarterTurns) => this.turnCamera(quarterTurns),
     });
-    this.root.prepend(this.worldLabels.element, this.hud.element, this.combatHud.element, this.ui.banner.element);
+    this.root.prepend(this.worldLabels.element, this.hud.element, this.combatHud.element, this.ui.banner.element, this.debugReadout.element);
     this.root.append(this.toasts.element, this.ui.curtain.element);
     interfaceRoot.replaceChildren(this.root);
 
@@ -137,6 +145,7 @@ export class GameSession {
     window.clearTimeout(this.cameraTimer);
     this.rememberCamera();
     this.cleanUps.forEach((cleanUp) => cleanUp());
+    this.ui.debug.dispose();
     this.keyboard.dispose();
     this.gestures.dispose();
     this.autosave.dispose();
@@ -151,7 +160,9 @@ export class GameSession {
 
   private readonly frame = (now: number): void => {
     this.frameRequest = requestAnimationFrame(this.frame);
-    const seconds = Math.min((now - this.lastFrameAt) / 1000, LONGEST_FRAME_SECONDS);
+    const startedAt = performance.now();
+    const milliseconds = now - this.lastFrameAt;
+    const seconds = Math.min(milliseconds / 1000, LONGEST_FRAME_SECONDS);
     this.lastFrameAt = now;
     const { game, ui } = this;
 
@@ -161,7 +172,7 @@ export class GameSession {
     if (this.arrival) this.updateArrival(this.arrival, seconds);
     else if (!this.isPaused) this.play(seconds);
     this.explorer.update();
-    this.combatHud.update(seconds);
+    this.combatHud.update();
     this.moveFerry(seconds);
 
     const { view } = this.stage;
@@ -170,6 +181,8 @@ export class GameSession {
     view.render(game.entityViews(), game.sceneConditions(), seconds);
     this.hud.update(seconds);
     this.worldLabels.update(view);
+    this.debugReadout.update(seconds, view.frameStatistics);
+    ui.debug.frames.record(milliseconds, performance.now() - startedAt);
   };
 
   private get isPaused(): boolean {
@@ -218,12 +231,12 @@ export class GameSession {
   }
 
   private finish(): void {
-    const { ending, journal } = this.game.state;
+    const { ending, journal, playSeconds } = this.game.state;
     if (!ending) return;
     deleteStoredGame();
     window.setTimeout(() => {
       this.ui.panels.closeEverything();
-      this.root.append(createEpilogue(ending, journal[journal.length - 1], () => this.options.onLeave()));
+      this.root.append(createEpilogue(ending, journal[journal.length - 1], playSeconds, () => this.options.onLeave()));
     }, EPILOGUE_DELAY_MILLISECONDS);
   }
 
@@ -236,7 +249,8 @@ export class GameSession {
         this.nameplate.hide();
         if (this.arrival || this.game.isOver) return;
         const picked = stage.view.pick(x, y);
-        if (this.game.state.combat) this.combatHud.tap(picked);
+        if (this.ui.debug.isTeleportArmed) { if (picked) this.ui.attempt(this.ui.debug.teleport(picked.tile)); }
+        else if (this.game.state.combat) this.combatHud.tap(picked);
         else this.explorer.tap(picked);
       },
       onDrag: (deltaX, deltaY) => stage.view.panBy(deltaX, deltaY),
@@ -278,6 +292,7 @@ export class GameSession {
     else if (command === 'turnLeft') this.turnCamera(-1);
     else if (command === 'turnRight') this.turnCamera(1);
     else if (command === 'endTurn') { if (this.game.state.combat && !this.isPaused) this.ui.attempt(endTurn(this.game.context)); }
+    else if (command === 'debug') this.openDebug();
     else if (command !== 'base' || this.game.state.base.established) this.openPanel(command);
   }
 
@@ -286,12 +301,26 @@ export class GameSession {
     this.ui.panels.toggleSheet(panel, () => PANEL_SHEETS[panel](this.ui));
   }
 
+  private openDebug(): void {
+    if (!this.ui.debug.isEnabled || this.ui.panels.isShowingCard || this.ui.curtain.isActive) return;
+    this.ui.panels.toggleSheet('debug', () => createDebugSheet(this.ui));
+  }
+
+  /** The camera glides after a walking player, but must jump after one who has been moved. */
+  private bringCameraToPlayer(): void {
+    const { x, y } = Game.positionOf(this.game.state.player);
+    this.stage.view.setCameraTarget(x, y, true);
+  }
+
   // -- What the interface may do ---------------------------------------------------
 
   private createUiContext(): UiContext {
     const { game, settings } = this.options;
     return {
       game, settings, story: createStoryPort(game),
+      debug: new DebugMode(game, settings, () => this.bringCameraToPlayer()),
+      notify: (text) => this.toasts.show(text),
+      loadGame: this.options.onLoad,
       panels: new PanelHost(this.root), curtain: new Curtain(), banner: new Banner(),
       readingMarks: new ReadingMarks(game.state.seed),
       attempt: (result: ActionResult) => {

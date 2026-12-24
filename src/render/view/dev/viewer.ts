@@ -2,7 +2,7 @@
  * Development page for looking at the world view on its own (viewer.html).
  *
  * URL parameters: hour, sanity, x, y, zoom, yaw (quarter turns), combat=1,
- * inside=<building id>, fortified=1, structures=1, active=1 (everything switched on or opened), lamp=<radius>, quality=high|medium|low, seed, real=1 (use the
+ * inside=<building id>, fog=<density scale>, burning=1, fortified=1, structures=1, active=1 (everything switched on or opened), lamp=<radius>, quality=high|medium|low, seed, real=1 (use the
  * real island generator and model library), paused=1 (advance only via `__viewer.step`).
  * Drag pans, wheel or pinch zooms, Q and E turn, click logs what was hit.
  */
@@ -86,6 +86,7 @@ function showCombatHighlights(view: MeasurableWorldView, island: IslandData, til
   view.setHighlights({
     reachable,
     attackable: [{ x: tileX + 3, y: tileY - 1 }],
+    provoking: [{ x: tileX + 2, y: tileY - 1 }, { x: tileX + 2, y: tileY }, { x: tileX + 2, y: tileY - 2 }],
     path: [{ x: tileX, y: tileY }, { x: tileX, y: tileY + 1 }, { x: tileX + 1, y: tileY + 2 }, { x: tileX + 2, y: tileY + 2 }],
     hover: { x: tileX - 2, y: tileY - 1 },
   });
@@ -150,6 +151,7 @@ const conditions: SceneConditions = {
   playerLightRadius: numberParameter('lamp', 0),
   insideBuildingId: parameters.has('inside') ? numberParameter('inside', 0) : null,
   inCombat: parameters.get('combat') === '1',
+  fogDensityScale: numberParameter('fog', 1),
 };
 
 const view = createWorldView(canvas, island, models, { quality: (parameters.get('quality') ?? 'high') as RenderQuality });
@@ -163,6 +165,10 @@ if (parameters.get('active') === '1') {
 if (conditions.inCombat) showCombatHighlights(view, island, Math.floor(standingAt.x), Math.floor(standingAt.y));
 if (parameters.get('fortified') === '1') {
   for (const building of island.buildings) view.setBuildingFortification(building.id, { doorBarred: true, windowsBoarded: true });
+}
+if (parameters.get('burning') === '1') {
+  const [x, y] = [Math.floor(standingAt.x), Math.floor(standingAt.y)];
+  view.setBurningTiles([{ x: x + 2, y: y + 2 }, { x: x + 3, y: y + 2 }, { x: x + 2, y: y + 3 }, { x: x - 3, y: y - 1 }]);
 }
 attachControls(canvas, view);
 window.addEventListener('resize', () => view.resize(canvas.clientWidth, canvas.clientHeight));

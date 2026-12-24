@@ -10,6 +10,7 @@ import { findMonster, findSurvivor, livingMonsters, nearestFreeTile, occupantOf 
 import { CombatantRef, MonsterState, PLAYER_ACTION_POINTS, SurvivorState } from '../../types';
 import { ActionResult, SUCCESS, refuse } from '../actionResult';
 import { resolveCollapse } from '../collapse';
+import { isDebugOptionOn } from '../debugOptions';
 import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
 import { hasOpenLine, hasWindowLine } from '../sightLines';
@@ -91,7 +92,7 @@ export function refuseUnlessAffordable(context: SimContext, actionCost: number):
   if (ending) return refuse('It is over.');
   if (!combat) return null;
   if (!isPlayerTurn(context)) return refuse('It is not your turn.');
-  if (combat.actionPointsLeft < actionCost) {
+  if (combat.actionPointsLeft < actionCost && !isDebugOptionOn(context.state, 'freeActions')) {
     return refuse(`That takes ${actionCost} action points. You have ${combat.actionPointsLeft}.`);
   }
   return null;
@@ -100,7 +101,7 @@ export function refuseUnlessAffordable(context: SimContext, actionCost: number):
 /** Spends the player's action points, passing the turn when none are left. Does nothing outside a fight. */
 export function spendPlayerActionPoints(context: SimContext, actionCost: number): void {
   const { combat } = context.state;
-  if (!combat || !isPlayerTurn(context)) return;
+  if (!combat || !isPlayerTurn(context) || isDebugOptionOn(context.state, 'freeActions')) return;
   combat.actionPointsLeft -= actionCost;
   if (combat.actionPointsLeft <= 0) advanceTurn(context);
 }
@@ -151,7 +152,7 @@ export function finishCombat(context: SimContext, outcome: 'victory' | 'fled' | 
 /** Monsters close by that are hunting the player or can plainly see them, nearest first. Sleepers are left to sleep. */
 function bystanders(context: SimContext, triggering: readonly MonsterState[]): MonsterState[] {
   const { state } = context;
-  if (isOpeningGrace(state)) return [];
+  if (isOpeningGrace(state) || isDebugOptionOn(state, 'unseen')) return [];
   const range = (monster: MonsterState): number => distance(monster.tile, state.player.tile);
   return livingMonsters(state)
     .filter((monster) => !triggering.includes(monster) && range(monster) <= joinRange(context))
@@ -278,7 +279,7 @@ function shrinkFromFire(context: SimContext, monster: MonsterState): void {
 /** Monsters hunting the player from outside the fight close in between rounds, and join on arrival. */
 function bringReinforcements(context: SimContext): void {
   const { state, events } = context;
-  if (isOpeningGrace(state) || isSettlingIn(state)) return;
+  if (isOpeningGrace(state) || isSettlingIn(state) || isDebugOptionOn(state, 'unseen')) return;
   for (const monster of livingMonsters(state)) {
     if (monster.mood !== 'stalking' || monster.isHallucination) continue;
     if (isInFight(state, { type: 'monster', id: monster.id })) continue;

@@ -69,7 +69,7 @@ export class FogBanks {
           vec2 drift = vec2(0.013, 0.006) * atmosphereTime;
           float cloud = texture2D(atmosphereNoise, vPlace.xz * 0.031 - drift + vPlace.y * 0.13).r;
           float curl = texture2D(atmosphereNoise, vPlace.xz * 0.092 - drift * 2.1).g;
-          float alpha = smoothstep(0.38, 0.95, cloud * 0.75 + curl * 0.4) * body * ${BANK_OPACITY.toFixed(2)};
+          float alpha = smoothstep(0.38, 0.95, cloud * 0.75 + curl * 0.4) * body * min(${BANK_OPACITY.toFixed(2)} * atmosphereFogScale, 0.8);
           // Keep the middle of the view, where the player is, mostly clear.
           alpha *= smoothstep(2.0, 11.0, distance(vPlace.xz, atmosphereFocus.xz));
           alpha *= 1.0 - atmosphereLampClearing(vPlace);

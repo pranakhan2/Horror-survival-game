@@ -12,9 +12,10 @@ import { FIXTURE_SIZE,
 
 const INSIDE = { x: 34, y: 34 };
 
-/** The player inside the (not yet established) house, with wood and nails to spare. */
+/** The player inside the house on a night when nothing else keeps monsters out, with wood and nails to spare. */
 function sheltering(seed = 'test'): TestGame {
   const game = createTestGame(seed, undefined, 'islander', 'drifter');
+  game.context.state.flags.home_breached = true;
   game.context.state.unlockedBuildings = [HOUSE];
   game.context.state.player.inventory.push({ item: 'scrap_wood', quantity: 10 }, { item: 'nails', quantity: 20 });
   placePlayer(game, INSIDE.x, INSIDE.y);

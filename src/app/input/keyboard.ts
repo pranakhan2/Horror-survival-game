@@ -1,15 +1,20 @@
 /** Keyboard control for those who have one: panels, steering and the camera. */
 import type { Steering } from '../explorer';
 
-export type KeyCommand = 'pack' | 'map' | 'journal' | 'base' | 'character' | 'endTurn' | 'close' | 'turnLeft' | 'turnRight';
+export type KeyCommand = 'pack' | 'map' | 'journal' | 'base' | 'character' | 'endTurn' | 'close' | 'turnLeft' | 'turnRight' | 'debug';
 
 const COMMAND_KEYS: Readonly<Record<string, KeyCommand>> = {
   KeyI: 'pack', KeyM: 'map', KeyJ: 'journal', KeyB: 'base', KeyC: 'character', Space: 'endTurn', Escape: 'close', KeyQ: 'turnLeft', KeyE: 'turnRight',
+  Backquote: 'debug', F2: 'debug',
 };
 const STEERING_KEYS: Readonly<Record<string, Steering>> = {
   KeyW: { x: 0, y: -1 }, KeyA: { x: -1, y: 0 }, KeyS: { x: 0, y: 1 }, KeyD: { x: 1, y: 0 },
   ArrowUp: { x: 0, y: -1 }, ArrowLeft: { x: -1, y: 0 }, ArrowDown: { x: 0, y: 1 }, ArrowRight: { x: 1, y: 0 },
 };
+
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+}
 
 export class Keyboard {
   private readonly held = new Set<string>();
@@ -18,7 +23,7 @@ export class Keyboard {
   constructor(onCommand: (command: KeyCommand) => void) {
     const { signal } = this.listening;
     window.addEventListener('keydown', (event) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
       const command = COMMAND_KEYS[event.code];
       if (event.code in STEERING_KEYS) this.held.add(event.code);
       // A focused button keeps the space bar for itself.

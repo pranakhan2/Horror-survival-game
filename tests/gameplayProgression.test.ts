@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { BACKGROUND_IDS, PERK_IDS, BackgroundId, PerkId } from '../src/content/ids';
 import { ITEMS } from '../src/content/items';
 import { countItem } from '../src/sim/inventory';
+import { EXPERIENCE, LEVEL_EXPERIENCE } from '../src/sim/gameplay/tuning';
 import {
-  BACKGROUNDS, PERKS, attackableTargets, availablePerks, barDoor, changeSanity, choosePerk, combatAttack, combatMove, craft,
+  BACKGROUNDS, PERKS, attackableTargets, availablePerks, barDoor, changeSanity, choosePerk, combatAttack, craft,
   deserialiseGameState, experienceProgress, fleeChance, fortificationOptions, interactWith, inventoryCapacity,
   movementOptions, restBonus, serialiseGameState, spawnMonster, startCombat, useItem, woodCostMultiplier, hurtPlayer, shoveChance,
 } from '../src/sim/gameplay';
@@ -90,18 +91,28 @@ describe('experience', () => {
   it('raises levels on a gentle curve, up to twelve', () => {
     const game = as('drifter');
     const { state, events } = game.context;
-    expect(experienceProgress(state)).toEqual({ level: 1, experience: 0, neededForNextLevel: 60 });
+    expect(experienceProgress(state)).toEqual({ level: 1, experience: 0, neededForNextLevel: 120 });
     changeSanity(game.context, -30);
     const { sanity } = state.player;
-    // Two or three places, a few notes, some cupboards and one of the changed: about what the village holds.
-    for (let quest = 0; quest < 3; quest++) events.emit('questCompleted', { questId: quest });
+    for (let quest = 0; quest < 6; quest++) events.emit('questCompleted', { questId: quest });
     expect(state.player.level).toBe(3);
     expect(state.player.unspentPerkPoints).toBe(2);
     expect(state.player.sanity).toBeGreaterThan(sanity);
-    for (let quest = 3; quest < 80; quest++) events.emit('questCompleted', { questId: quest });
+    for (let quest = 6; quest < 80; quest++) events.emit('questCompleted', { questId: quest });
     expect(state.player.level).toBe(12);
     expect(experienceProgress(state).neededForNextLevel).toBeNull();
     expect(eventsNamed(game, 'levelGained').map(({ level }) => level)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it('fits the length of the game: see docs/PACING.md', () => {
+    const { siteDiscovered, noteRead, containerOpened, monsterSeen, questCompleted, survivorJoined, deviceActivated, structureBuilt, monsterKilled } = EXPERIENCE;
+    const levelAt = (experience: number): number => LEVEL_EXPERIENCE.filter((needed) => needed <= experience).length;
+    const homecoming = 4 * siteDiscovered + 5 * noteRead + 20 * containerOpened + monsterSeen + questCompleted + survivorJoined + structureBuilt;
+    expect(levelAt(homecoming)).toBe(3);
+    const endOfActTwo = 21 * siteDiscovered + 31 * noteRead + 145 * containerOpened + 6 * monsterSeen + 18 * questCompleted
+      + 6 * survivorJoined + 11 * deviceActivated + 11 * structureBuilt + 45 * monsterKilled;
+    expect(levelAt(endOfActTwo)).toBeGreaterThanOrEqual(11);
+    expect(endOfActTwo).toBeLessThan(LEVEL_EXPERIENCE[11] * 1.15);
   });
 });
 
@@ -261,23 +272,5 @@ describe('perks', () => {
       return attackableTargets(game.context)[0]!.canAim;
     });
     expect([without, having]).toEqual([false, true]);
-  });
-});
-
-describe('older saves', () => {
-  it('load with sensible defaults', () => {
-    const game = as('librarian');
-    fightBeside(game);
-    combatMove(game.context, { x: 20, y: 21 });
-    const old = JSON.parse(serialiseGameState(game.context.state)) as { fortifications?: unknown; player: Record<string, unknown>; combat: Record<string, unknown> };
-    delete old.fortifications;
-    for (const field of ['background', 'level', 'experience', 'unspentPerkPoints', 'perks']) delete old.player[field];
-    for (const field of ['stances', 'conditions', 'burningTiles']) delete old.combat[field];
-    const state = deserialiseGameState(JSON.stringify(old));
-    expect(state).toMatchObject({
-      fortifications: {},
-      player: { background: 'merchant_seaman', level: 1, experience: 0, unspentPerkPoints: 0, perks: [] },
-      combat: { stances: [], conditions: [], burningTiles: [] },
-    });
   });
 });

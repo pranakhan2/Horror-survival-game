@@ -108,6 +108,11 @@ export class Buildings {
     }
   }
 
+  /** Opens a door whose lock has been dealt with. */
+  setUnlocked(buildingId: number): void {
+    this.doors.get(buildingId)?.unlock();
+  }
+
   update(insideBuildingId: number | null, deltaSeconds: number): void {
     for (const fortification of this.fortifications.values()) fortification.update(deltaSeconds);
     if (insideBuildingId !== null) this.doors.get(insideBuildingId)?.unlock();

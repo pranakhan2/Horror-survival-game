@@ -5,6 +5,7 @@
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import type { GameState } from '../types';
+import { isDebugOptionOn } from './debugOptions';
 import { SECOND_WIND_LINE } from './narration';
 import { isSecondWindSpent, setSecondWindSpent } from './scratchState';
 import { hasPerk, sanityLossMultiplier } from './talents';
@@ -30,6 +31,7 @@ export function scaledDamageTaken(state: GameState, damage: number): number {
 /** Lowers health by a blow scaled for difficulty. Returns the health taken. */
 export function hurtPlayer(context: SimContext, damage: number): number {
   const { player } = context.state;
+  if (isDebugOptionOn(context.state, 'invulnerable')) return 0;
   const scaledDamage = scaledDamageTaken(context.state, damage);
   player.health = Math.max(0, player.health - scaledDamage);
   catchSecondWind(context);
@@ -55,6 +57,7 @@ export function healPlayer(context: SimContext, amount: number): void {
 
 /** Takes a whole-number shock to the mind, scaled for difficulty. Returns the sanity taken. */
 export function shakePlayer(context: SimContext, sanityDamage: number): number {
+  if (isDebugOptionOn(context.state, 'steadyMind')) return 0;
   const scaledDamage = scaleAmount(sanityDamage, scaledSanityChange(context.state, -1) * -1);
   adjustSanity(context, -scaledDamage);
   return scaledDamage;
@@ -73,6 +76,7 @@ export function scaledSanityChange(state: GameState, amount: number): number {
 
 /** Moves sanity by exactly this much, for amounts that have already been scaled. */
 export function adjustSanity(context: SimContext, amount: number): void {
+  if (amount < 0 && isDebugOptionOn(context.state, 'steadyMind')) return;
   const { player } = context.state;
   player.sanity = Math.min(player.maxSanity, Math.max(0, player.sanity + amount));
 }

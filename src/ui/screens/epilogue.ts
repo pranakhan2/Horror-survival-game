@@ -2,6 +2,7 @@
 import type { GameState, JournalEntry } from '../../sim/types';
 import { element, paragraphs } from '../dom';
 import { button } from '../widgets/button';
+import { playTime } from '../wording';
 
 type Ending = NonNullable<GameState['ending']>;
 
@@ -12,12 +13,13 @@ const ENDING_NAMES: Record<Ending, string> = {
 };
 
 /** `page` is the closing journal entry, written by the story. */
-export function createEpilogue(ending: Ending, page: JournalEntry | undefined, onReturn: () => void): HTMLElement {
+export function createEpilogue(ending: Ending, page: JournalEntry | undefined, playSeconds: number, onReturn: () => void): HTMLElement {
   return element('div', { class: `epilogue epilogue--${ending}` },
     element('div', { class: 'epilogue__content' },
       element('p', { class: 'epilogue__name', text: ENDING_NAMES[ending] }),
       element('h1', { class: 'epilogue__title', text: page?.title ?? 'The end' }),
       element('div', { class: 'ornament' }),
       paragraphs(page?.text ?? ''),
+      element('p', { class: 'hint epilogue__time', text: `Time played: ${playTime(playSeconds)}` }),
       button({ label: 'Return to title', kind: 'primary', onPress: onReturn })));
 }

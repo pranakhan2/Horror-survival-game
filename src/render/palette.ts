@@ -156,3 +156,19 @@ export const GROUND_TINTS = {
   shingle: 0x7d7b72,
   furrow: 0x453b2f,
 } as const;
+
+/** Tones for road surfaces and their edges, beyond the base colours in `TERRAIN_COLOURS`. */
+export const ROAD_TINTS = {
+  asphaltPatch: 0x35373b,
+  gravel: 0x857b69,
+  wheelRut: 0x574d40,
+  verge: 0xa39a80,       // pale trodden grit along the edge of every road
+  kerb: 0xb6b2a6,
+  gutter: 0x2e3032,
+  centreLine: 0xc9be94,  // faded paint
+} as const;
+
+/** Tactical overlay colours beyond those in `PALETTE`. */
+export const HIGHLIGHT_TINTS = {
+  provoking: 0xe0a13c,   // stepping away from here invites a free attack
+} as const;

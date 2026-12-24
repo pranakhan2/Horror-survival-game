@@ -127,3 +127,13 @@
 .picker__text { font: 16px/1.45 var(--display); color: var(--text-soft); }
 .picker__card .benefit { margin-top: auto; }
 .sheet .picker--three { grid-template-columns: 1fr; }
+
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 46px; padding: 4px 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.toggle__switch { position: relative; flex: none; width: 50px; height: 28px; border: 1px solid var(--text-soft); border-radius: 14px; }
+.toggle__switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-soft); transition: transform 0.15s; }
+.toggle[aria-checked='true'] .toggle__switch { border-color: var(--accent); }
+.toggle[aria-checked='true'] .toggle__switch::after { transform: translateX(22px); background: var(--accent); }
+.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.field { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 4px; background: rgb(0 0 0 / 0.25); color: var(--text); font: 16px/1.4 var(--sans); -webkit-user-select: text; user-select: text; }
+.field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }

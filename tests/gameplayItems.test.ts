@@ -11,7 +11,7 @@ import { countItem } from '../src/sim/inventory';
 import {
   availableRecipes, craft, dropItem, equipWeapon, moveToStash, stashCapacity, takeFromStash, useItem,
 } from '../src/sim/gameplay';
-import { TestGame, createTestGame, eventsNamed, placePlayer } from './helpers/gameplayFixture';
+import { TestGame, beforeFindingHome, createTestGame, eventsNamed, placePlayer } from './helpers/gameplayFixture';
 
 function carry(game: TestGame, item: ItemId, quantity = 1): void {
   game.context.state.player.inventory.push({ item, quantity });
@@ -116,6 +116,7 @@ describe('the stash', () => {
 
   it('is only within reach inside the established home', () => {
     const game = createTestGame();
+    beforeFindingHome(game);
     expect(moveToStash(game.context, 'bandage').ok).toBe(false);
     placePlayer(game, 33, 33);
     expect(moveToStash(game.context, 'bandage').ok).toBe(false);

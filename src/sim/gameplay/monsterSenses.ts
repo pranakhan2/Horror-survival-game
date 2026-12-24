@@ -5,6 +5,7 @@ import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import { findWalkingPath, isNight, walkCost } from '../queries';
 import type { MonsterState } from '../types';
+import { isDebugOptionOn } from './debugOptions';
 import { isHomeSecure, isHomeTile, isPlayerHome } from './homeBase';
 import { playerLightRadius } from './light';
 import { isSettlingIn } from './pacing';
@@ -39,6 +40,7 @@ function visibilityOfPlayer(context: SimContext): number {
  * the windows of a building nobody has boarded. The secured family home hides him entirely.
  */
 export function hasClearViewOfPlayer(context: SimContext, monster: MonsterState): boolean {
+  if (isDebugOptionOn(context.state, 'unseen')) return false;
   if (isHomeSecure(context) && isPlayerHome(context)) return false;
   const { tile } = context.state.player;
   return hasOpenLine(context, monster.tile, tile) || seesThroughWindow(context, monster);

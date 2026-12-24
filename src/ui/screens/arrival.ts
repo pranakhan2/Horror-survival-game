@@ -25,7 +25,7 @@ function arrivalPages({ name, seed }: IslandData): Page[] {
     },
     {
       heading: 'The ferry',
-      text: 'There is one way to reach the island: the car ferry from Kingsport. It sails once a week.\n\nI drove aboard this afternoon. Mine was the only car.',
+      text: 'There is one way to reach the island: the car ferry from Kingsport. It sails once a week, if the weather lets it.\n\nI drove aboard this afternoon. Mine was the only car.',
     },
     {
       heading: 'The fog',
@@ -33,7 +33,7 @@ function arrivalPages({ name, seed }: IslandData): Page[] {
     },
     {
       heading: 'The dock',
-      text: "The ferry will not be back for a week. My car has died, and no one has come to meet me.\n\nMy uncle's house is at the far end of the road. I need to reach it before dark.",
+      text: "The ferry is leaving. No one could tell me when it will come back. My car has died, and nobody is here to meet me.\n\nMy uncle's house is at the far end of the road. I need to reach it before dark.",
     },
   ];
 }

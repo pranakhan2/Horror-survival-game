@@ -2,7 +2,8 @@
  * The island's ground as a faceted low-poly mesh, plus the wooden decks of piers.
  *
  * Colours blend between neighbouring terrain types with a little seeded wander, so
- * roads and shorelines have natural edges, and every facet gets its own faint tint.
+ * shorelines and woods have natural edges, and every facet gets its own faint tint.
+ * Roads and paths are not painted here: `Roads` lays them on top as their own surface.
  * The mesh is cut into chunks so the camera only draws what it sees.
  */
 import * as THREE from 'three';
@@ -15,10 +16,12 @@ import { GROUND_TINTS, PALETTE, TERRAIN_COLOURS } from '../palette';
 import type { HeightField } from './heightField';
 import { LATTICE_CELLS_PER_TILE } from './heightField';
 import { clamp, latticeHash, lerp, smoothstep, valueNoise } from './maths';
+import type { RoadMap } from './roadMap';
+import { isWay } from './roadMap';
 import type { SurfaceMaterials } from './surfaceMaterials';
 
 /** Edge length of one terrain mesh, in tiles. */
-const CHUNK_TILES = 20;
+const CHUNK_TILES = 32;
 /** How far lattice points wander sideways to break up the grid, in tiles. */
 const VERTEX_WANDER = 0.13;
 /** How far a colour sample may stray from its point, in tiles; larger gives raggeder borders. */
@@ -45,7 +48,7 @@ export class GroundPainter {
     Object.entries(GROUND_TINTS).map(([name, hex]) => [name, colourOf(hex)]),
   ) as Record<keyof typeof GROUND_TINTS, THREE.Color>;
 
-  constructor(private readonly island: IslandData) {
+  constructor(private readonly island: IslandData, private readonly roads: RoadMap) {
     this.seed = hashString(island.seed);
     for (const [terrain, hex] of Object.entries(TERRAIN_COLOURS)) this.base.set(Number(terrain) as Terrain, colourOf(hex));
   }
@@ -82,7 +85,7 @@ export class GroundPainter {
     }
   }
 
-  /** The blended colour of the natural ground around a point; floors and piers never bleed outwards. */
+  /** The blended colour of the natural ground around a point; floors, piers and roads never bleed outwards. */
   blendedColour(x: number, y: number, target: THREE.Color): THREE.Color {
     const sample = new THREE.Color();
     let count = 0;
@@ -92,7 +95,7 @@ export class GroundPainter {
       const sampleX = x + (corner % 2 === 0 ? -1 : 1) * COLOUR_WANDER * wander;
       const sampleY = y + (corner < 2 ? -1 : 1) * COLOUR_WANDER * wander;
       const terrain = this.terrainAt(sampleX, sampleY);
-      if (terrain === Terrain.Floor || terrain === Terrain.Planks) continue;
+      if (terrain === Terrain.Floor || terrain === Terrain.Planks || isWay(terrain)) continue;
       target.add(this.terrainColour(terrain, sampleX, sampleY, sample));
       count++;
     }
@@ -108,18 +111,22 @@ export class GroundPainter {
       : target.lerp(this.tints.rockDark, (0.5 - strata) * 1.4);
   }
 
+  private isNearWay(x: number, y: number): boolean {
+    return this.roads.isNearWay[tileIndex(this.island.size, Math.floor(x), Math.floor(y))] === 1;
+  }
+
   facetTint(column: number, row: number, triangle: number): number {
     return 1 + (latticeHash(column * 2 + triangle, row, this.seed + 23) - 0.5) * 2 * FACET_TINT;
   }
 
-  /** Sideways offset of a lattice point, in tiles. Points beside floors, piers and map edges stay put. */
+  /** Sideways offset of a lattice point, in tiles. Points beside floors, piers, roads and map edges stay put. */
   vertexWander(column: number, row: number, latticeSize: number): { x: number; y: number } {
     const x = column / LATTICE_CELLS_PER_TILE;
     const y = row / LATTICE_CELLS_PER_TILE;
     if (column === 0 || row === 0 || column === latticeSize - 1 || row === latticeSize - 1) return { x: 0, y: 0 };
     for (const [offsetX, offsetY] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]] as const) {
       const terrain = this.terrainAt(x + offsetX, y + offsetY);
-      if (terrain === Terrain.Floor || terrain === Terrain.Planks) return { x: 0, y: 0 };
+      if (terrain === Terrain.Floor || terrain === Terrain.Planks || this.isNearWay(x + offsetX, y + offsetY)) return { x: 0, y: 0 };
     }
     return {
       x: (latticeHash(column, row, this.seed + 31) - 0.5) * 2 * VERTEX_WANDER,
@@ -200,7 +207,8 @@ function createChunkGeometry(
         const isBuilt = kind === Terrain.Floor;
         const rockiness = isBuilt ? 0 : smoothstep(0.86, 0.66, normal.y);
         const tint = painter.facetTint(firstColumn + column, firstRow + row, triangle) * lerp(1, 0.86, rockiness);
-        painter.terrainColour(kind === Terrain.Planks ? Terrain.Beach : kind, centreX, centreY, facetColour);
+        if (isWay(kind)) painter.blendedColour(centreX, centreY, facetColour);
+        else painter.terrainColour(kind === Terrain.Planks ? Terrain.Beach : kind, centreX, centreY, facetColour);
         painter.cliffColour(centreX, centreY, centreHeight, cliff);
         for (const point of [a, b, c]) {
           points[point]!.toArray(positions, vertex * 3);

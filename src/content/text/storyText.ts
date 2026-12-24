@@ -1,7 +1,10 @@
 /**
- * The main story in the player's journal and on its cards: arrival, the study, the
- * uncle's pages, the devices, and the last choice. Slots are the world slots plus
- * {fragmentSite}, {glyph} and {keyHint} where noted.
+ * The main story outside the four chapters: arrival, the house, the study, the uncle's
+ * pages, the devices, the side journeys, and the last act. The chapters themselves are
+ * in chapterText.ts. Slots are the world slots plus those noted beside each entry.
+ *
+ * Titles and objectives say exactly what to do. Journal entries may be more literary,
+ * but must be understood at one reading.
  */
 
 export interface StoryCard {
@@ -9,252 +12,316 @@ export interface StoryCard {
   text: string;
 }
 
+// ---------------------------------------------------------------------------
+// Act I: Homecoming
+// ---------------------------------------------------------------------------
+
 export const OPENING: StoryCard = {
-  title: "The Thursday boat",
-  text: "Yours was the only car on the ferry. The mate waved you off the ramp without meeting your eye, and by the time you had thought to ask about the return sailing there was only the sound of the engines, going away rather faster than they had come. It is late October, 1978. You are here to bury your uncle {uncle}, whom you cannot remember. The fog smells of low tide, and it is the wrong time for low tide.",
+  title: "The last ferry",
+  text: "It is late October, 1978. Your uncle {uncle} has died, and you have come to {island} for his funeral. The ferry has already turned back. Nobody has come to meet you, and there is fog everywhere. You have the key to your uncle's house. Follow the road to {house}.",
 };
 
 export const OPENING_JOURNAL = {
-  title: "Arrival",
-  text: "Came over from Kingsport on the Thursday boat to {island}. The notice was black-edged and unsigned: my uncle {uncle}, funeral, please come. The key came a day later, in an envelope of its own, with no letter. My mother brought me away from here when I was four, and in thirty years she told me one thing about it, which was not to go back. The Ford has died at the end of the dock. There is no one to meet me. I can hear a bell, and it is not coming from the direction of any land.",
+  title: "Why I came",
+  text: "My uncle {uncle} is dead. I had a funeral notice in the mail, with a black edge and no signature, asking me to come to {island}. The key to his house came a day later. I do not remember him. My mother took me away from here when I was four, and told me never to go back.\n\nThe ferry used to come once a week. This one left as soon as I had driven off it, and the car has died at the end of the dock. There is nobody about, and more fog than I have ever seen. My uncle's house is called {house}. I shall follow the road there, and get indoors before dark.",
 } as const;
 
+/** {houseWhere} */
 export const ARRIVAL_QUEST = {
-  title: "Reach the family home",
-  description: "My uncle's house is {house}, {houseWhere}. The road is supposed to go straight there. I shall keep to it, and to the middle of it.",
+  title: "Follow the road to your uncle's house",
+  description: "My uncle's house is {house}. It is {houseWhere}, and I have marked it on my map. The road goes all the way. I should be indoors before it gets dark.",
   objective: "Follow the road to {house}",
-  done: "Reached {house}. I knew which stair would creak before I had set foot on it.",
+  done: "I have reached {house}. The key fits. I knew which stair would creak before I had set foot on it.",
 } as const;
-
-/** Appended to a quest whose building is locked and whose key is known to be somewhere. */
-export const KEY_HINT = " It is kept locked. The key hangs, or used to, at {keySite}.";
 
 export const HOMECOMING: StoryCard = {
   title: "{house}",
-  text: "The house is cold in the way of a house that has been waiting. There is a cup on the drainboard and a coat on the newel post, and every glass in the place has been turned to face the wall. Over each door is scratched the same small mark, an upright and five branches, like a twig in winter. The stair, for some reason, is painted green. You have dreamed about a green stair since you were a child.",
+  text: "The house is cold, but the doors are strong and the roof is sound. This can be your base. Every mirror has been turned to the wall. Over each door someone has scratched the same mark, a stem with five branches. The stairs are painted green. You have dreamed about a green staircase since you were a child.",
 };
 export const HOMECOMING_JOURNAL = {
-  title: "The house",
-  text: "Slept, or at any rate lay down, in my uncle's house. Someone had aired the bed. The mirrors are all turned round, and I have left them so, telling myself it is respect. There is a study at the back with a desk in it, and a lamp which had been trimmed by someone who meant to come back to it. This will have to serve for a base. The doors are good. He seems to have thought a great deal about doors.",
+  title: "My uncle's house",
+  text: "I am in my uncle's house, and I mean to stay here until I understand what has happened. He turned every mirror to face the wall. He seems to have thought a great deal about doors. There is a study at the back, with a desk full of papers. First I want a fire, and something across the front door.",
+} as const;
+
+export const SETTLE_QUEST = {
+  title: "Make the house safe",
+  description: "Before anything else I want a fire in the yard and a barricade on the front door. Scrap wood and nails will do for both, and there should be some in the house and the yard.",
+  objectives: ["Build a campfire in the yard", "Barricade the front door of the house"],
+  done: "There is a fire in the yard and a bar across the door. For the first time since the ferry, I sat down.",
 } as const;
 
 export const STUDY_QUEST = {
-  title: "The uncle's study",
-  description: "{uncle} was a Miskatonic man, and never threw away a sheet of paper in his life. If there is a reason for any of this it is in that desk.",
+  title: "Search your uncle's study",
+  description: "My uncle {uncle} studied this island for thirty years, and never threw away a sheet of paper. If anyone knew where the fog came from, he did. The answer will be in his desk.",
   objective: "Search the desk in your uncle's study",
-  done: "I have read what he left. I had thought that the not knowing was the bad part.",
+  done: "I have read what he left me. I had thought that not knowing was the bad part.",
 } as const;
 
 export const THE_STUDY: StoryCard = {
   title: "What the desk held",
-  text: "Thirty years of it, in a hand that begins like copperplate and ends like a seismograph. The chapel people were the Third Oath, out of Innsmouth. They meant to open the ring as a gate, and he sang one line of their hymn differently and it cost him his life. It did not shut. It jammed. What comes through the gap is the fog. On the top sheet, dated the day he died, he has written: 'The four pieces are not a key. They are a SEAL. Lay them truly. I am sorry it must be you, but it must be one of the blood.'",
+  text: "Your uncle left you a letter. On the nineteenth of October the chapel people, the Third Oath, tried to open a gate at {ritual}. He spoiled their ceremony, and it killed him. The gate is stuck half open, and the fog comes out of it. It can be shut with a stone seal, but the seal is in four pieces. Find all four. 'I am sorry it must be you,' he wrote. 'It only works for one of our family.'",
 };
 
+/** Entries written after the desk is read. */
 export const STUDY_JOURNALS: readonly StoryCard[] = [
   {
     title: "What my uncle was doing",
-    text: "He was not one of them, and he was trying to stop them. In 1928 a few families of the Esoteric Order of Dagon got out of Innsmouth ahead of the Government and settled here, as a chapel. Their Hierophant, {hierophant}, had four pieces of green stone, some leaves copied from the Necronomicon, and a plan to make this island and the city of Y'ha-nthlei the same place. On October 19th they tried. {uncle} stood in the congregation in a borrowed robe and altered a single word, and the thing that should have opened wide or else not at all stuck partway. He was dead by morning. I find that I am proud of him, and that it is a very uncomfortable thing to be proud of someone for.",
+    text: "My uncle was not one of the chapel people. He was trying to stop them. In 1928 some families of the Esoteric Order of Dagon escaped from Innsmouth, settled here, and called themselves the Third Oath. Their leader, {hierophant}, wanted to join this island to Y'ha-nthlei, the city under the sea. On October 19th he tried to open a gate at {ritual}. My uncle hid among the congregation and sang one line differently, and the gate jammed half open. He was dead by morning. I find that I am proud of him.",
   },
   {
     title: "The seal",
-    text: "The mark over the doors is the Elder Sign. It was cut on a soapstone tablet by hands that had, he says, 'more fingers than we should think necessary, or none'. The Order broke the tablet in four to smuggle it out, and took it ever after for a key. Laid true upon the altar at {ritual}, with the right line spoken, it will close the way. The pieces were carried off in the panic. I am to find them.",
+    text: "The mark over the doors is the Elder Sign. It was cut on a stone tablet, older than people, and the Order broke the tablet in four to smuggle it here. They took the pieces for a key. They are a seal. Joined, and laid on the altar at {ritual} with the right words, they will shut the gate.\n\nThe four families ran with one piece each. My uncle thought he knew where they would go: the lighthouse, the chapel, the wreck on the shore, and the marsh. {pieceSites}",
   },
   {
     title: "Of the blood",
-    text: "He has left me a family tree. Obed Marsh is not on it, but is mentioned in a footnote, as one mentions a neighbour. My mother's name has a small circle after it, and so have a good many others, going back, and the key says: 'Circle: went down.' Hers is crossed out in red pencil, with such force that it tore the paper. After mine there is nothing yet but a pencil dot, where he had rested the point, and thought, and lifted it again.",
+    text: "He has left me a family tree. My mother's name has a small circle after it, and so have a good many others, going back. The note at the bottom says: 'Circle: belongs to the sea.' Hers is crossed out in red pencil, so hard that it tore the paper. After my name there is only a pencil dot, where he had rested the point, and thought, and lifted it again.",
   },
 ];
 
-export const GATHER_QUEST = {
-  title: "Gather the four fragments",
-  description: "Four pieces of grey-green soapstone, each cut with part of a branching sign. They went with whoever fled from {ritual} that night. My uncle's papers name one likely place. For the rest I shall have to read whatever I find and ask whoever is left.",
-  objective: "Recover the four pieces of the seal",
-  done: "I have all four on the kitchen table, a hand's breadth apart. They have turned, since supper, so their broken edges face each other.",
+/** Where the pieces are believed to be, as one sentence. {sites} */
+export const PIECE_SITES_SENTENCE = "On my map that means {sites}.";
+
+export const FIRST_FAVOUR_QUEST = {
+  title: "Meet a neighbour",
+  description: "I cannot do this alone. {name} is still alive, at {site}. If I help {him}, {he} may help me. The house has room for others now.",
+  objective: "Talk to {name} at {site}",
+  done: "I have talked to {name}. I should ask what {he} needs. People who trust me may come to live at the house, or walk with me.",
 } as const;
 
-export const FRAGMENT_LEAD_QUEST = {
-  title: "A piece of the seal at {fragmentSite}",
-  description: "There is good reason to think that a fragment went to {fragmentSite}, {where}. Whoever took it there would have hidden it somewhere that shuts.",
-  objective: "Search {fragmentSite} for the fragment",
-  done: "It was at {fragmentSite}. It is heavier than its size, and slightly warm, like a stone that somebody has been holding.",
-} as const;
+// ---------------------------------------------------------------------------
+// Threads through Act II
+// ---------------------------------------------------------------------------
+
+/** {keySite}: used by any quest whose way is barred by a locked door. */
+export const FIND_KEY = "Find the key. It should be at {keySite}";
 
 export const FRAGMENT_FOUND_LINES = [
-  "Grey-green, greasy, cold for a moment and then not. A line is cut in it that does not end at the broken edge. You feel that you could follow it.",
-  "Another piece. In your pack it finds the first, and there is a small click, like a tongue.",
-  "Three. The house is easier to think about than it was. The sea is harder not to.",
-  "The fourth piece. For the space of a breath the fog all round you stops moving, as a crowd stops when somebody has said a name.",
+  "A piece of the seal: green stone, greasy to the touch, with a line cut into it. One of four.",
+  "The second piece of the seal. In your pack it clicks against the first. Two of four.",
+  "The third piece of the seal. Your head feels clearer with it near you. Three of four.",
+  "The fourth piece of the seal. For a moment all the fog around you stops moving. You have them all.",
 ] as const;
 
-export const LIGHTHOUSE_QUEST = {
-  title: "Light the lamp at {lighthouse}",
-  description: "The fog is not weather, my uncle writes, and does not care for a straight line. A lighthouse is very nearly nothing but a straight line. The lamp at {lighthouse} has a generator, which wants a can of fuel and a fuse.{keyHint}",
-  objectives: ["Get the generator running at {lighthouse}", "Light the lamp"],
-  done: "The light is burning at {lighthouse}. I stood under it and watched the fog go back from the beam, not like smoke, but like people making way.",
-} as const;
 export const RADIO_QUEST = {
-  title: "Call the mainland",
-  description: "There is a relay mast at {radio}. Given power, and a working part for the transmitter, somebody in Kingsport might be got to answer, and be a person.",
-  objectives: ["Get the generator running at {radio}", "Repair the transmitter and call for the ferry"],
-  done: "I have spoken to the mainland. They are sending the ferry. They asked how many were left to come off, and I said I would have to let them know.",
+  title: "Call the ferry back",
+  description: "The mast at {radio} could reach the mainland. It needs a can of fuel and a fuse for the generator, and a radio part for the transmitter. Then I need a radio set at the house to talk through it. If I can call the ferry, there is a way off this island for all of us.{keyHint}",
+  objectives: ["Start the generator at {radio} (fuel can and fuse)", "Repair the transmitter at {radio} (radio part)", "Build a radio set at the house"],
+  done: "I have spoken to the mainland. They will send the ferry as soon as she can find a way through the fog. They asked how many of us there were.",
 } as const;
+/** Appended to a quest whose building is locked and whose key is known to be somewhere. */
+export const KEY_HINT = " The door is locked. The key should be at {keySite}.";
+
 export const STONES_QUEST = {
-  title: "The sentence in the stones",
-  description: "Five of the stones at {stones} carry signs, and there is an order to them. It is the order of the pieces, and of the verses in the hymn. My uncle thought the ring was older than the gate and set there to say no to it. Touched rightly, it might say so again on my behalf.",
-  objective: "Touch the marked stones in the right order",
-  done: "I touched the stones in their order, and the ring, I can only say, noticed. I do not think it likes me. I think it has agreed to count me as one of its own.",
+  title: "Wake the stone circle",
+  description: "Five of the stones at {stones} have signs on them. My uncle believed the circle was built to protect this island, and that it wakes when the signs are touched in the right order. He wrote down the first. The other four are written down in the chapel, the lighthouse, the wreck and the marsh.",
+  objectives: ["Learn the order of the five signs", "Touch the five stones at {stones} in the right order"],
+  done: "I touched the stones in their order, and the circle noticed me. The thing in the gate cannot shut me out now.",
 } as const;
+/** One line of the order. {ordinal} {glyph} {side} */
+export const RUNE_CLUE = {
+  title: "The stone circle: the {ordinal} sign",
+  text: "The {ordinal} stone to touch at {stones} is {glyph}{side}.",
+  log: "You know which stone is {ordinal}. Clues found: {found} of {total}.",
+} as const;
+/** The whole order, once every clue is in. {order} */
+export const RUNE_ORDER_COMPLETE = {
+  title: "The stone circle: the full order",
+  text: "I have all five signs now. At {stones}, touch them in this order. {order}.",
+} as const;
+
+export const LINE_QUEST = {
+  title: "Find your uncle's three missing pages",
+  description: "Shutting the gate takes words as well as stone. My uncle wrote them down, then tore out the three pages and hid them, so that the chapel could not find all of them together.",
+  objective: "Find the three loose diary pages",
+  done: "I have all three pages, and the words. LET IT BE STILL. It does not look like much.",
+} as const;
+/** Where the next page is thought to be. {site} */
+export const PAGE_LEAD = {
+  title: "A diary page at {site}",
+  text: "There is a pencilled note in the margin of my uncle's accounts: 'One page left at {site}.' I have marked it on my map.",
+} as const;
+
 export const GRAVE_QUEST = {
-  title: "The funeral",
-  description: "I came for a funeral and have not been to it. {uncle} is buried at {cemetery}. It seems the least I can do, and the last thing on this island that is anybody's ordinary business.",
-  objective: "Visit your uncle's grave",
-  done: "Attended my uncle's funeral. I was the only mourner, and eight days late, and it was the best hour that I have had here.",
+  title: "Visit your uncle's grave",
+  description: "I came for a funeral and have not been to it. {uncle} is buried at {cemetery}. It is the least I can do.",
+  objective: "Visit the grave at {cemetery}",
+  done: "I have been to my uncle's grave. I was the only mourner, and late, and it was the best hour that I have had here.",
 } as const;
-export const CHOICE_QUEST = {
-  title: "The altar",
-  description: "All four pieces. They must be laid true, on the altar at {ritual}, and my uncle's line spoken over them. {hierophant} is still there, in the way of it, in more senses than one. He must be put down, or else I must have the ring's leave to walk past him.",
-  objective: "Carry the four pieces to the altar at {ritual}",
-  done: "I have been to the altar.",
-} as const;
+
 export const FERRY_QUEST = {
-  title: "The ferry is coming",
-  description: "Two days, the voice said, and wished me luck, and asked if I was the nephew. I had not told him that there was a nephew.",
-  objectives: ["Stay alive until the ferry comes", "Go down to the ramp at {dock}"],
+  title: "Meet the ferry",
+  description: "The ferry is on its way to {dock}. She has to feel her way through the fog, so I cannot say exactly when she will be here. I can wait for her, or finish what I came to do.",
+  objectives: ["Wait for the ferry to arrive", "Go to the ferry ramp at {dock}"],
   done: "I have stood on the ramp with the boat in.",
 } as const;
 
-export const THE_CHOICE: StoryCard = {
-  title: "Four pieces",
-  text: "You lay them out on the boards to be certain. There is no being certain. They want to join, and there are two ways that they want to do it. One makes a kind of doorway. The other makes a small bare branch, the mark over every door in your uncle's house. Laid true at {ritual}, with his line, that is the end of it. You could also still leave. And there is a third thing. You keep noticing it, as one notices the sea.",
-};
-
-/** The uncle's loose diary pages, found as `journal_page` items, in the order they are found. */
-export const UNCLE_PAGES: readonly { title: string; text: string; reveals: 'fragment' | 'altar' }[] = [
+/** The uncle's loose diary pages, found as `journal_page` items, in the order they are found. Together they give the line. */
+export const UNCLE_PAGES: readonly StoryCard[] = [
   {
-    title: "A page of the diary: the four families",
-    reveals: 'fragment',
-    text: "'I've worked out who carries what. Marsh, Waite, Gilman, Eliot: a Key to each family. I've stood them all drinks for thirty years and I know where each of them would run. If the worst happens, and one can't do a thing like this without its happening, one piece at least will go to {fragmentSite}. They have a horror of the open, these people, when they're frightened. It's the single most human thing about them. They'll put it in something with a lid.'",
+    title: "Your uncle's pages: the first word",
+    text: "'The chapel's hymn has nine lines, and the ninth is wrong. A clerk copied it badly, long ago. I have hidden the true line on three pages, a part on each. The first word is LET.\n\nI sang it aloud in the kitchen, with the tap running. The cat left the house.'",
   },
   {
-    title: "A page of the diary: rehearsal",
-    reveals: 'fragment',
-    text: "'Sang my line aloud in the kitchen, with the tap running. The cat left. I've written to ask for the boy to be sent the notice AFTER, and only if I fail, and I have gone and looked at that sentence several times, because it seems that I do expect to. If I do, let him try {fragmentSite}, for another of the pieces. I should so like to have met him with a clean collar on. I'd have shown him the tide pools. I would have shown him just the tide pools.'",
+    title: "Your uncle's pages: the middle",
+    text: "'After LET come two short words: IT BE. That is where the clerk went wrong. He wrote that the gate should STAND.\n\nI have asked for the boy to be sent the notice only if I fail. I should so like to have met him. I would have shown him the tide pools. I would have shown him just the tide pools.'",
   },
   {
-    title: "A page of the diary: how it is done",
-    reveals: 'altar',
-    text: "'For whoever has this. Lay them on the altar with the stem toward you. The branches go away from you, two and three. The Order lays them the other way about, stem to the ring, and that's the whole of their mistake, they had it upside down. Then say, not sing: LET IT BE STILL. You must want it to be. That's the only hard part. By then you will have heard what is on the other side, and it will have been so kind. Your hands may not look like your hands. Use them anyway.'",
+    title: "Your uncle's pages: the last word",
+    text: "'The last word is STILL. Let it be still. Join the four pieces at my desk. Lay the seal on the altar with the stem towards you and the branches pointing away. The chapel lays it the other way round, and that is their whole mistake.\n\nThen say the line. You must want it to be true. That is the only hard part.'",
   },
 ];
 export const EXTRA_PAGE = {
-  title: "A page of the diary: nothing in particular",
-  text: "'Fine today. Walked out as far as the point. Seals. I counted eleven of them, and all of them were seals.'",
+  title: "Your uncle's pages: nothing in particular",
+  text: "'Fine today. Walked out as far as the point. I counted eleven seals, and all of them were seals.'",
 } as const;
 
-/** Written on waking, after the player has blacked out and been brought to safety. */
+// ---------------------------------------------------------------------------
+// Act III: The Gate
+// ---------------------------------------------------------------------------
+
+export const ALL_PIECES: StoryCard = {
+  title: "All four pieces",
+  text: "You have all four pieces of the seal. Your uncle's letter says that three things are needed to join them: the four pieces, the true line from his three diary pages, and the protection of the stone circle. When you have all three, go to his desk. If you would rather leave, the ferry can still be called.",
+};
+export const SEAL_QUEST = {
+  title: "Shut the gate",
+  description: "I have the four pieces. To join them I also need the line from my uncle's three pages, and the protection of the stone circle at {stones}. Then the seal goes to {ritual}. {hierophant} is still there, caught in the gate. A ward will hold him back while I work.",
+  objectives: [
+    "Find your uncle's three diary pages",
+    "Wake the stone circle at {stones}",
+    "Join the four pieces at the desk in your uncle's study",
+    "Have two Elder Sign wards ready",
+    "Go to {ritual}",
+    "Carry the seal to the altar",
+  ],
+  done: "I have been to the altar.",
+} as const;
+export const SEAL_ASSEMBLED: StoryCard = {
+  title: "The seal",
+  text: "You set the four pieces on the desk and say the line. They pull together with a small click, and there is no crack left to see. The mark on the tablet is the one over every door in this house. It is ready. Take it to the altar at {ritual}. The things that guard the place know that it is whole, so take wards, and somebody you trust.",
+};
+export const THE_APPROACH: StoryCard = {
+  title: "The way to the gate",
+  text: "The grass here lies flat, all pointing the same way. There are Acolytes between you and the altar, and they have stopped singing. They know what you are carrying. If it goes badly, fall back to the house.",
+};
+
+/** Written on waking, after the player has blacked out and been brought to safety. {wokeAt} */
 export const COLLAPSE_ENTRIES = {
   health: {
-    title: "Carried",
-    text: "I went down, and the last I saw was the fog coming in over me at the height of a counterpane. Woke at {wokeAt}, on my back, with my boots set side by side and my things about me, nothing missing. Somebody had closed the cuts with small, neat, unfamiliar knots. My coat is wet to the armpits, as if I had been carried by someone up to their chest in water. No one here will say that it was they. I have decided to be grateful and not curious.",
+    title: "Somebody carried me",
+    text: "I was badly hurt and passed out. I woke at {wokeAt}, with my wounds bandaged and my boots set side by side. My coat is wet to the armpits, as if I had been carried by someone up to their chest in water. Nobody will say that it was they. I have decided to be grateful and not curious.",
   },
   sanity: {
-    title: "Hours I have not got",
-    text: "There was a street, and it was lit, and we were late. Then I was at {wokeAt}, sitting up very straight, with my hands folded, and hours gone. My throat is sore, as from singing. In my pocket were nine white pebbles in order of size. I have put them back on the beach, all but one. It is very quiet today. I believe that something is letting me get my breath.",
+    title: "Lost hours",
+    text: "I remember a street under the sea, with all its lamps lit. Then I was at {wokeAt}, and hours had gone by. My throat is sore, as if from singing. There were nine white pebbles in my pocket. I need to rest, and to stay by a fire for a while.",
   },
 } as const;
 
+// ---------------------------------------------------------------------------
+// Devices
+// ---------------------------------------------------------------------------
+
 export const DEVICE_LINES = {
-  generatorNeedsBoth: "The generator is sound but dry, and there is an empty clip where the fuse should be. It wants a can of fuel and a fuse.",
-  generatorNeedsFuel: "The new fuse sits snug. The tank is still dry. It wants a can of fuel.",
-  generatorNeedsFuse: "The tank is full. The fuse clip is still empty, and somebody has put a hymn-book ribbon through it.",
-  generatorFuel: "You empty the can into the tank. It takes a long time, for a small can.",
-  generatorFuse: "You press the fuse home. It is the first thing on this island that has fitted.",
-  generatorStarts: "The generator coughs, considers, and catches. The noise is enormous and stupid and human, and you could kiss it.",
-  generatorRunning: "It is running evenly. You find you have been standing with a hand on the casing.",
-  noPower: "Dead. Whatever feeds this wants its generator running first.",
-  lampLitAlready: "The lamp is turning. You do not look straight at it, but are glad to have it behind you.",
-  radioNeedsPart: "Power, a hiss, a needle that lifts and drops back. One component is burned out as neatly as a tooth. It wants a radio part.",
-  radioAgain: "The channel is open. Somebody is breathing on it, or it is the sea. You decide it is the sea.",
-  stoneAsleep: "The ring is awake, and quiet. The stone is warm on the side toward you.",
-  stoneTouched: "You lay your palm on {glyph}. Something that was not a sound stops.",
-  graveAgain: "Still flat. Still his. You straighten a stem that did not need it.",
-  shrineQuiet: "The bowl is upside down where you left it. The marsh says nothing, in nobody's voice.",
-  ferryGone: "The ferry is gone. The timetable says Thursdays. Someone has been through it with a pencil and crossed out every Thursday until spring, and then crossed out spring.",
-  ferryComing: "Nothing at the ramp yet but the water, going up and down like somebody waiting on their toes. The ferry is on its way.",
-  deskAgain: "You have read it all. You turn the pages anyway, for the company of the handwriting.",
-  altarDormant: "A slab of the island's own rock, polished by nothing that has a name. You do not know enough yet to do anything here, and you know too much to stay.",
+  generatorNeedsBoth: "The generator works, but it is empty and the fuse is missing. It needs a can of fuel and a fuse.",
+  generatorNeedsFuel: "The fuse is in. The generator still needs a can of fuel.",
+  generatorNeedsFuse: "The tank is full. The generator still needs a fuse.",
+  generatorFuel: "You empty the can into the tank.",
+  generatorFuse: "You push the fuse into place. It fits.",
+  generatorStarts: "The generator coughs, then catches. There is power here now.",
+  generatorRunning: "The generator is running well.",
+  noPower: "There is no power. Start the generator first.",
+  lampLitAlready: "The lamp is turning. It is good to have it behind you.",
+  radioNeedsPart: "There is power, but one component is burned out. It needs a radio part.",
+  radioNeedsSet: "The transmitter is working, but there is nothing here to speak into. You need a radio set at the house to talk through it.",
+  radioAgain: "The channel is open. You can hear somebody breathing, or it is the sea.",
+  stoneAsleep: "This stone has already answered. It is warm under your hand.",
+  stoneTouched: "You put your hand on {glyph}. The stone hums. That was right.",
+  graveAgain: "The grave is undisturbed.",
+  shrineQuiet: "The shrine is shut down. The marsh is quiet here.",
+  ferryGone: "The ferry has gone, and nobody will send it back unless they are called. The radio mast could reach the mainland.",
+  ferryComing: "The ferry is on its way, but it is not here yet.",
+  deskAgain: "You have read all your uncle's papers. The four pieces of the seal can be joined here.",
+  altarDormant: "A slab of bare rock. You do not know enough to do anything here yet.",
+  shrineWrongOrder: "The bowl fills up again by itself. The shrines have to be shut down in the right order. {next} comes next.",
 } as const;
 
 export const LAMP_LIT: StoryCard = {
   title: "The light",
-  text: "The lamp takes, and the great lens begins to turn, and a bar of plain white light goes out over the island and does not bend. The fog draws back from it. Out beyond the reef, one after another, unhurried, there are lights that answer. You watch them for a time. Then you go and find the keeper's log and write it down, under OTHER.",
+  text: "The lamp comes on and begins to turn. All over the island the fog draws back. You will see further from now on, and fewer creatures will come near the house at night. Out beyond the reef, one after another, other lights answer it.",
+};
+export const TRANSMITTER_WORKS: StoryCard = {
+  title: "The mast is working",
+  text: "The needle jumps. The transmitter works, but the microphone has been cut away. A radio set at your uncle's house could talk through this mast. Build one there, and you can call the mainland.",
 };
 export const RADIO_CONTACT: StoryCard = {
   title: "A voice from Kingsport",
-  text: "'...ay again, who's that? There's nobody on that station. That station's been down since...' You tell him. He goes away, and comes back. He says that the company will send the boat: two days, if she can find you. He says the island hasn't been where it ought to be. He is quite ordinary. He has a cold. It is only after the carrier drops that you remember he wished you well by name.",
+  text: "A man answers. He says that nobody should be on this channel. You tell him where you are. He goes away, and comes back, and says the ferry will come as soon as she can find a way through. The island is not where it ought to be on the chart. After he has gone, you remember that he wished you luck by name. You had not told him your name.",
 };
 export const FERRY_ARRIVES: StoryCard = {
-  title: "A horn, out in the fog",
-  text: "Three long blasts, and then the engines, slowing. The ferry is standing in to {dock}. The master will not shut down and will not come ashore, and he will not say how long he can wait. He's looking at his compass when he says it, and you can see from the ramp that it is going round.",
+  title: "The ferry is here",
+  text: "Three long blasts on a horn. The ferry has come in at {dock}. She will wait for you there. When you are ready to leave the island, go to the ramp. If people live with you at the house, you can take them.",
 };
 export const STONES_RIGHT: StoryCard = {
-  title: "The ring",
-  text: "The last of the five goes cold under your hand, and all at once the hill is only a hill. A bird crosses the ring, from one side to the other, and takes exactly as long as it ought to. What stood here before the gate, and was set here against it, has looked you over. It is not a friendly look. But whatever is standing in the gateway at {ritual} cannot touch you now, any more than a picture can.",
+  title: "The circle wakes",
+  text: "The fifth stone goes cold under your hand, and the whole circle falls quiet. A bird flies across it, which you have never seen here before. The circle protects you now. The thing in the gate at {ritual} can be held back, and the seal can be joined.",
 };
 export const STONES_WRONG: StoryCard = {
-  title: "The wrong word",
-  text: "The stone is suddenly not stone, or your hand is not a hand. The ring has been said wrongly, and for a moment it says something else, and you are seen. Not hated. Seen, as you might see one particular ant. When you can stand again, the marks are dull, and it is all to do from the beginning.",
+  title: "The wrong stone",
+  text: "That was the wrong stone. For a moment something enormous looks at you, the way you might look at one ant. When you can stand again, the signs have gone dull. You will have to start again from the first stone.",
 };
 export const GRAVE_BEAT: StoryCard = {
-  title: "The uncle's funeral",
-  text: "A plain slate, a little apart. {uncle}, and two dates, and under them, at his own instruction, STILL HERE. You had not brought anything to say. You tell him about the crossing, and your mother's hands, and that you got his things in out of the damp. No one answers. You had not known, until no one did, how badly you needed there to be one grave on this island with a dead man in it.",
+  title: "Your uncle's grave",
+  text: "It is a plain stone, a little apart from the others. {uncle}, two dates, and the words STILL HERE. You tell him about the crossing, and about your mother. Nobody answers. It is a comfort to find one dead man on this island who is staying dead.",
 };
 export const GRAVE_JOURNAL = {
   title: "My uncle, at last",
-  text: "He chose a plot with nobody near it and his feet to the hill, not the sea. STILL HERE, it says. I took it for piety and then for a joke, and have come to think that it is a report. I stayed until the light went. For a whole hour nothing happened, and I should like to set down here how beautiful that was.",
+  text: "My uncle chose a plot with nobody near it. The stone says STILL HERE. I took it for piety, then for a joke, and have come to think that it is a report. I stayed until the light went. For a whole hour nothing happened, and it was beautiful.",
 } as const;
 export const SHRINE_CARD: StoryCard = {
-  title: "The bowl",
-  text: "A knee-high altar, set where the ground gives up being ground. The bowl on it is full. Out among the reeds a voice says, 'Is that you?' and it is a fair copy of your own. Salt and a flame would close this place. Or you could take what is in the bowl. It seems to have been left, now that you look, for someone very like you.",
+  title: "A chapel shrine",
+  text: "A small stone altar with a full bowl on it. Something in the reeds says 'Is that you?' in your own voice. You could shut the shrine down with an Elder Sign ward, or with salt and a candle. Or you could take what is in the bowl, which was left for the thing in the reeds.",
 };
 export const SHRINE_CLEANSED: StoryCard = {
-  title: "Closed",
-  text: "The salt goes down in a line and the flame leans away from the marsh, and then stands straight. You turn the bowl over. Something large, some way off, lets go of the shape that it had been keeping. The reeds move, and it is wind.",
+  title: "The shrine is shut down",
+  text: "You lay the salt and light the candle, and turn the bowl over. Something large moves away through the reeds. Creatures will not gather here any more.",
 };
 export const SHRINE_ROBBED: StoryCard = {
   title: "The offering",
-  text: "It comes up out of the brine heavier than it looked, a thing of whitish gold, worked all over with a design your eye keeps sliding off. It is beautiful. It fits your hand. From the reeds, in your mother's voice this time, and with real warmth: 'There. That wasn't hard, was it?'",
+  text: "You take a piece of pale gold jewellery from the bowl, and it fits your hand perfectly. Your mother's voice speaks from the reeds. 'There,' it says. 'That wasn't hard, was it?' You feel sick for some time afterwards.",
 };
 export const ALTAR_CARD: StoryCard = {
   title: "The altar at {ritual}",
-  text: "The grass lies flat, all pointing in. Above the slab the air has a seam in it, and light comes through the seam in globes, crowding, like the faces of people at a window. It is hard to say how far away they are. It is hard to be certain that 'away' is the word.",
+  text: "This is where the chapel people tried to open the gate. There is a crack in the air above the altar, full of shining globes that crowd up to it like faces at a window. The fog is pouring out of it.",
 };
 export const HIEROPHANT_STANDS: StoryCard = {
   title: "The Unravelled",
-  text: "{hierophant} is still standing where he stood, and is also a good deal further off, and rather larger. Some of him is a robe. The rest goes on opening. He turns to you what would be a face, and with great courtesy, like a man making room in a pew, he begins to come towards you from several sides.",
+  text: "{hierophant} is still standing in the gate, and the gate has grown through him. Part of him is a robe. The rest goes on opening. An Elder Sign ward will hold him back while you lay the seal. Without one, you will have to fight him.",
 };
 
 /** What the player is told when a choice cannot be made yet. */
 export const CHOICE_REFUSALS = {
-  notHere: "You would have to be standing there to do it.",
-  notNow: "Not in the middle of this.",
+  notHere: "You are not close enough.",
+  notNow: "Not during a fight.",
   over: "It is finished.",
-  fragments: "You have not got all four pieces with you.",
-  hierophant: "The Unravelled stands in the way.",
-  ignorance: "You do not know which way they go, or what to say over them. Your uncle would have written it down.",
-  tooSane: "You still know better. It is nearly a pity.",
-  noFerry: "There is no boat.",
-  cleanse: "You need a salt ward, or salt and a candle.",
+  fragments: "You need all four pieces of the seal.",
+  line: "You need the words from your uncle's three diary pages.",
+  boon: "You need the protection of the stone circle.",
+  seal: "The seal must be joined first, at your uncle's desk.",
+  hierophant: "The Unravelled stands in the way. Bring an Elder Sign ward, or fight him.",
+  tooSane: "You still know better.",
+  noFerry: "There is no ferry here.",
+  noResidents: "Nobody lives at the house.",
+  cleanse: "You need an Elder Sign ward, or salt and a candle.",
   alreadyDone: "That has been done.",
-  packFull: "Your pack is full.",
 } as const;
 
 export const CHOICE_LABELS = {
-  perform_ritual: { label: "Lay the seal", description: "Set the four pieces true upon the altar, stem toward you, and say your uncle's line. The way shuts. What the fog has changed stays changed." },
-  face_hierophant: { label: "Call him out", description: "He will not let the pieces be laid while he stands there. Bring him down out of the gate, and fight." },
-  accept_fog: { label: "Finish the hymn", description: "You know all the words. You have known them since before you could talk. We are so glad." },
-  leave_with_residents: { label: "Take everyone off the island", description: "Bring the household down to the ramp, and go. The gate stays as it is, behind you." },
-  leave_alone: { label: "Leave by yourself", description: "Walk up the ramp now, without going back to the house. The gate stays as it is, and so do they." },
-  cleanse_shrine: { label: "Close the shrine", description: "Uses a salt ward, or salt and a candle. The marsh round about will be quieter." },
-  take_offering: { label: "Take what is in the bowl", description: "It is gold, of a kind. It will cost you something to have wanted it." },
+  assemble_seal: { label: "Join the four pieces", description: "Uses the four pieces and makes the whole seal, ready for the altar. Creatures will gather to guard the gate." },
+  perform_ritual: { label: "Lay the seal and shut the gate", description: "Ends the game. The gate closes and the fog goes. People who have already changed stay changed." },
+  face_hierophant: { label: "Fight the Unravelled", description: "Starts a hard fight. When he is dead, you can lay the seal without a ward." },
+  accept_fog: { label: "Finish the hymn", description: "Ends the game. The gate opens all the way, and you go down to the sea. We are so glad." },
+  leave_with_residents: { label: "Leave, and take everyone", description: "Ends the game. You and everyone at the house leave on the ferry. The gate stays open behind you." },
+  leave_alone: { label: "Leave by yourself", description: "Ends the game. You leave on the ferry now. Anyone at the house stays behind, and the gate stays open." },
+  cleanse_shrine: { label: "Shut down the shrine", description: "Uses an Elder Sign ward, or salt and a candle. Fewer creatures will come to this part of the island." },
+  take_offering: { label: "Take what is in the bowl", description: "You get chapel gold and one useful item, and lose some sanity." },
 } as const;

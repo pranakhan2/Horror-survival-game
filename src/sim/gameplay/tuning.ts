@@ -55,25 +55,25 @@ export const STATION_RANGE_TILES = 10;
 /** Items that are not used up, and the game minutes before they help again. */
 export const REUSABLE_ITEM_COOLDOWN_MINUTES: Partial<Record<ItemId, number>> = { family_photo: 12 * 60 };
 
-// -- Sanity (all rates are per game minute) ---------------------------------
+// -- Sanity (all rates are per game minute; 30 of them pass in a real minute) ---------------------------------
 
-/** Outdoors at night with no light. A whole night of it costs about 50. */
-export const DARKNESS_DRAIN = 0.085;
+/** Outdoors at night with no light. A whole night of it (18 real minutes) costs about 60. */
+export const DARKNESS_DRAIN = 0.11;
 /** Extra while standing in the ritual site, day or night. */
-export const RITUAL_SITE_DRAIN = 0.25;
+export const RITUAL_SITE_DRAIN = 0.5;
 /** Tiles within which an aware monster frays the nerves. */
 export const DREAD_RANGE_TILES = 6;
 /** However many monsters are near, dread never exceeds this. */
-export const MAX_DREAD = 3;
-export const DAYLIGHT_REGAIN = 0.03;
+export const MAX_DREAD = 6;
+export const DAYLIGHT_REGAIN = 0.045;
 /** Inside the established family home, at any hour. */
-export const HOME_REGAIN = 0.16;
+export const HOME_REGAIN = 0.32;
 
 export const LOW_SANITY_THRESHOLD = 35;
 /** Chance per game minute of a whisper line when sanity is low. */
-export const WHISPER_CHANCE_PER_MINUTE = 0.045;
+export const WHISPER_CHANCE_PER_MINUTE = 0.09;
 /** Chance per game minute of a hallucination when sanity is low. */
-export const HALLUCINATION_CHANCE_PER_MINUTE = 0.03;
+export const HALLUCINATION_CHANCE_PER_MINUTE = 0.06;
 export const MAX_HALLUCINATIONS = 2;
 export const HALLUCINATION_MIN_DISTANCE = 7;
 export const HALLUCINATION_MAX_DISTANCE = 11;
@@ -274,14 +274,18 @@ export const BATTERING_MEMORY_DRAIN = 0.4;
 /** Someone indoors is seen through a window from this share of the usual distance. */
 export const WINDOW_SIGHT_MULTIPLIER = 0.6;
 /** Extra sanity per game minute behind a barred door and boarded windows. */
-export const SHELTER_REGAIN = 0.06;
+export const SHELTER_REGAIN = 0.12;
 
 // -- Experience ------------------------------------------------------------------------------------
 
-export const MAX_LEVEL = 12;
-/** Experience needed to leave level 1, and how much more each further level asks. */
-export const FIRST_LEVEL_EXPERIENCE = 60;
-export const EXPERIENCE_GROWTH_PER_LEVEL = 35;
+/**
+ * Total experience at which each level begins, from level 1. Planned for a thorough
+ * game of about 20 hours, which offers some 4500 to 5000 in all: level 3 as Act I
+ * ends, then roughly a level every 90 minutes, and the last near the end of Act II.
+ */
+export const LEVEL_EXPERIENCE = [0, 120, 330, 600, 900, 1230, 1580, 1950, 2340, 2750, 3180, 3640] as const;
+export const MAX_LEVEL = LEVEL_EXPERIENCE.length;
+/** What each discovery is worth, once. */
 export const EXPERIENCE = {
   siteDiscovered: 40, noteRead: 15, containerOpened: 3, monsterSeen: 12, questCompleted: 60,
   survivorJoined: 40, deviceActivated: 30, structureBuilt: 25, monsterKilled: 4,
@@ -331,7 +335,7 @@ export const SHY_VANISH_TILES = 8;
 /** Comfortably faster than the player walks. */
 export const SHY_RETREAT_SPEED = 4.4;
 export const SHY_RETRY_SECONDS = 1;
-/** Least time between one glimpse worth mentioning and the next. */
+/** Least time between one glimpse worth mentioning and the next: three real minutes. */
 export const GLIMPSE_COOLDOWN_MINUTES = 90;
 /** On everything that wears at the mind before the home is found. */
 export const GRACE_STRAIN_MULTIPLIER = 0.5;

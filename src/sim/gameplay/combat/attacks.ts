@@ -299,7 +299,8 @@ export function harm(context: SimContext, victim: CombatantRef, amount: number, 
   else if (survivor) buryFollower(context, survivor.id);
 }
 
-function killMonster(context: SimContext, monster: MonsterState): void {
+/** What follows when a monster has no health left: its place in the fight, the news, and whatever it carried. */
+export function killMonster(context: SimContext, monster: MonsterState): void {
   const { state, events } = context;
   monster.mood = 'dead';
   monster.thinkTimer = 0; // counts dawns from here; see clock.ts

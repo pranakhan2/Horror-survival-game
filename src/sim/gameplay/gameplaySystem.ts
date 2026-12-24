@@ -21,6 +21,7 @@ export const gameplaySystem: SimSystem = {
   populate: populateGameplay,
   attach: attachProgression,
   update(context, seconds) {
+    if (!context.state.ending) context.state.playSeconds += seconds;
     let secondsLeft = seconds;
     while (secondsLeft > 0 && !context.state.combat && !resolveCollapse(context)) {
       const step = Math.min(secondsLeft, MAX_STEP_SECONDS);

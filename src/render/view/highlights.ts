@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { GridPoint } from '../../core/grid';
 import type { TileHighlights } from '../api';
-import { PALETTE } from '../palette';
+import { HIGHLIGHT_TINTS, PALETTE } from '../palette';
 import type { HeightField } from './heightField';
 
 /** Overlays float this far above the ground, in world units, so they never flicker against it. */
@@ -17,7 +17,7 @@ const PATH_DOTS_PER_TILE = 3;
 const HIDDEN_STRENGTH = 0.4;
 
 /** How each kind of tile is painted, matching the branches in the shader below. */
-const TILE_STYLES = { reachable: 0, attackable: 1, destination: 2, hover: 3, pathDot: 4 } as const;
+const TILE_STYLES = { reachable: 0, attackable: 1, destination: 2, hover: 3, pathDot: 4, provoking: 5 } as const;
 type TileStyle = keyof typeof TILE_STYLES;
 
 const STYLE_COLOURS: Record<TileStyle, number> = {
@@ -26,6 +26,7 @@ const STYLE_COLOURS: Record<TileStyle, number> = {
   destination: PALETTE.pathMarker,
   hover: PALETTE.selection,
   pathDot: PALETTE.pathMarker,
+  provoking: HIGHLIGHT_TINTS.provoking,
 };
 
 const VERTEX = /* glsl */ `
@@ -78,6 +79,11 @@ void main() {
     // Hover: corner brackets only.
     float outline = smoothstep(0.78, 0.86, max(inward.x, inward.y));
     alpha = 0.75 * outline * step(0.42, min(inward.x, inward.y));
+  } else if (vStyle > 4.5) {
+    // Provoking: amber hazard stripes inside a firm border.
+    float stripes = smoothstep(0.35, 0.65, abs(fract((vPlace.x + vPlace.y) * 1.5) - 0.5) * 2.0);
+    alpha = 0.12 + 0.34 * stripes + 0.5 * smoothstep(0.8, 0.9, max(inward.x, inward.y));
+    alpha *= 1.0 - smoothstep(0.94, 1.0, max(inward.x, inward.y));
   } else {
     alpha = 0.8 * (1.0 - smoothstep(0.45, 0.95, length(vPlace)));
   }
@@ -131,7 +137,7 @@ class DrapedSquares {
 
 export class Highlights {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private readonly current: TileHighlights = { reachable: [], attackable: [], path: [], hover: null };
+  private readonly current: TileHighlights = { reachable: [], attackable: [], provoking: [], path: [], hover: null };
 
   private readonly time = { value: 0 };
   /** The same tiles seen faintly through trees and walls, so nothing tactical is ever hidden. */
@@ -174,13 +180,14 @@ export class Highlights {
   }
 
   private rebuild(): void {
-    const { reachable, attackable, path, hover } = this.current;
+    const { reachable, attackable, provoking, path, hover } = this.current;
     const squares = new DrapedSquares(this.ground);
     const isReachable = new Set(reachable.map(tileKey));
     const isOpen = (x: number, y: number): number => (isReachable.has(tileKey({ x, y })) ? 0 : 1);
     for (const { x, y } of reachable) {
       squares.add(x + 0.5, y + 0.5, 0.5, 'reachable', [isOpen(x - 1, y), isOpen(x + 1, y), isOpen(x, y - 1), isOpen(x, y + 1)]);
     }
+    for (const { x, y } of provoking) squares.add(x + 0.5, y + 0.5, 0.5, 'provoking');
     this.addPath(squares, path);
     for (const { x, y } of attackable) squares.add(x + 0.5, y + 0.5, 0.6, 'attackable');
     if (hover) squares.add(hover.x + 0.5, hover.y + 0.5, 0.5, 'hover');
@@ -188,7 +195,7 @@ export class Highlights {
     this.mesh.geometry.dispose();
     this.mesh.geometry = squares.build();
     this.hiddenMesh.geometry = this.mesh.geometry;
-    this.mesh.visible = reachable.length + attackable.length + path.length > 0 || hover !== null;
+    this.mesh.visible = reachable.length + attackable.length + provoking.length + path.length > 0 || hover !== null;
   }
 
   private addPath(squares: DrapedSquares, path: readonly GridPoint[]): void {

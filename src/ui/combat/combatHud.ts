@@ -3,7 +3,7 @@
  * changed, lights up where the player can go, and decides what a tap means.
  */
 import type { Stage } from '../../app/stage';
-import { type GridPoint, distance, sameTile } from '../../core/grid';
+import { type GridPoint, sameTile } from '../../core/grid';
 import type { PickResult } from '../../render/api';
 import {
   type MovementOption, attackableTargets, combatAimedAttack, combatAttack, combatMove, combatShove, combatSummary, combatThrow, isPlayerTurn,
@@ -20,10 +20,6 @@ import { TargetLabels } from './targetLabels';
 import { TurnOrder } from './turnOrder';
 
 const PLAIN_ATTACK: CombatMode = { type: 'attack', aimed: false };
-/** At most this many steps carry a warning: the nearest, which are the likeliest to be taken. */
-const MOST_WARNINGS = 28;
-/** Burning ground is rekindled this often, in seconds, for as long as it burns. */
-const SECONDS_BETWEEN_FLAMES = 1.1;
 
 export class CombatHud {
   readonly element: HTMLElement;
@@ -33,11 +29,10 @@ export class CombatHud {
   private mode: CombatMode = PLAIN_ATTACK;
   private shown = '';
   private movement: MovementOption[] = [];
+  /** Signs over companions who would change places with the player. */
+  private swapSigns: WorldLabel[] = [];
   /** A step that would earn the player a blow, waiting for a second tap. */
   private riskyStep: { tile: GridPoint; label: WorldLabel } | null = null;
-  /** Small signs over the ground that costs a blow to reach. */
-  private warnings: WorldLabel[] = [];
-  private secondsUntilFlames = 0;
 
   constructor(private readonly ui: UiContext, private readonly stage: Stage, private readonly worldLabels: WorldLabels) {
     this.actionBar = new ActionBar(ui, (mode) => { this.mode = mode; this.redraw(); });
@@ -47,7 +42,7 @@ export class CombatHud {
   }
 
   /** Call every frame. */
-  update(seconds: number): void {
+  update(): void {
     const { combat } = this.ui.game.state;
     if (!combat) {
       if (this.shown !== '') this.leave();
@@ -55,7 +50,6 @@ export class CombatHud {
     }
     if (this.shown === '') this.mode = PLAIN_ATTACK;
     if (this.signature() !== this.shown) this.redraw();
-    this.feedFlames(seconds);
   }
 
   /** The view was rebuilt and has forgotten its highlights. */
@@ -110,11 +104,11 @@ export class CombatHud {
   /** Everything the display depends on, as one string, so a change of any kind is noticed. */
   private signature(): string {
     const { context, state } = this.ui.game;
-    const { round, turnIndex, actionPointsLeft } = state.combat!;
+    const { round, turnIndex, actionPointsLeft, burningTiles } = state.combat!;
     const people = combatSummary(context).map(({ ref, tile, healthWord, stance, conditions }) =>
       `${ref.type}${tile.x},${tile.y}${healthWord}${stance}${conditions.join()}`);
     const { equippedWeapon, inventory } = state.player;
-    return [round, turnIndex, actionPointsLeft, equippedWeapon, inventory.map((stack) => stack.quantity).join(), ...people].join('|');
+    return [round, turnIndex, actionPointsLeft, burningTiles.length, equippedWeapon, inventory.map((stack) => stack.quantity).join(), ...people].join('|');
   }
 
   private redraw(): void {
@@ -130,49 +124,42 @@ export class CombatHud {
     setShown(this.element, true);
   }
 
-  /**
-   * Red is kept for enemies within reach. Ground that costs a blow to reach is coloured like
-   * any other and carries a small sign, and the first tap on it says what the sign means.
-   */
+  /** Lights the ground: where he may go, where going costs a blow (amber), whom he may strike, and what is on fire. */
   private highlight(): void {
-    const { context } = this.ui.game;
+    const { context, state } = this.ui.game;
     const isAttacking = this.mode.type === 'attack';
     this.movement = isAttacking ? movementOptions(context) : [];
-    const reachable = this.mode.type === 'throw' ? throwableTiles(context, this.mode.item) : this.movement.map((option) => option.tile);
-    const attackable = isAttacking ? attackableTargets(context).map((option) => option.tile) : [];
-    this.stage.view.setHighlights({ reachable, attackable, path: [], hover: null });
-    this.warn();
+    const tilesWhere = (provokes: boolean): GridPoint[] =>
+      this.movement.filter((option) => option.provokes === provokes).map((option) => option.tile);
+    this.stage.view.setHighlights({
+      reachable: this.mode.type === 'throw' ? throwableTiles(context, this.mode.item) : tilesWhere(false),
+      provoking: tilesWhere(true),
+      attackable: isAttacking ? attackableTargets(context).map((option) => option.tile) : [],
+      path: [], hover: null,
+    });
+    this.stage.view.setBurningTiles(state.combat!.burningTiles.map(({ tile }) => tile));
+    this.showSwapSigns();
   }
 
-  private warn(): void {
-    this.forgetWarnings();
-    const { tile: here } = this.ui.game.state.player;
-    const risky = this.movement.filter((option) => option.provokes).sort((a, b) => distance(a.tile, here) - distance(b.tile, here));
-    this.warnings = risky.slice(0, MOST_WARNINGS).map(({ tile }) => this.worldLabels.add({
-      content: element('div', { class: 'risk-mark' }, icon('warning')), x: tile.x + 0.5, y: tile.y + 0.5, height: 0,
-    }));
-  }
-
-  private forgetWarnings(): void {
-    this.warnings.forEach((label) => this.worldLabels.remove(label));
-    this.warnings = [];
-  }
-
-  private feedFlames(seconds: number): void {
-    this.secondsUntilFlames -= seconds;
-    if (this.secondsUntilFlames > 0) return;
-    this.secondsUntilFlames = SECONDS_BETWEEN_FLAMES;
-    for (const { tile } of this.ui.game.state.combat!.burningTiles) this.stage.view.playEffect('fire', tile);
+  private showSwapSigns(): void {
+    this.swapSigns.forEach((sign) => this.worldLabels.remove(sign));
+    this.swapSigns = this.movement.filter((option) => option.swapsWith !== null).map(({ tile }) => {
+      const content = element('button', { class: 'swap-sign', attributes: { type: 'button' }, onClick: () => this.step(tile) },
+        icon('swap'), element('span', { text: 'Change places' }));
+      return this.worldLabels.add({ content, needsRoom: true, x: tile.x + 0.5, y: tile.y + 0.5, height: 2.1 });
+    });
   }
 
   private leave(): void {
     this.shown = '';
     this.mode = PLAIN_ATTACK;
     this.forgetRiskyStep();
-    this.forgetWarnings();
     this.targetLabels.clear();
+    this.movement = [];
+    this.showSwapSigns();
     this.actionBar.close();
     setShown(this.element, false);
-    this.stage.view.setHighlights({ reachable: [], attackable: [], path: [], hover: null });
+    this.stage.view.setHighlights({ reachable: [], provoking: [], attackable: [], path: [], hover: null });
+    this.stage.view.setBurningTiles([]);
   }
 }

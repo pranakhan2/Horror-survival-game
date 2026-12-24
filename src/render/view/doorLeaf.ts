@@ -1,7 +1,7 @@
 /**
  * A building's front door. The library hangs each leaf on a pivot that records
  * its open and closed angles; this swings it between the two. A door that starts
- * locked stays shut until someone has been inside, and barring the door shuts it.
+ * locked stays shut until it is unlocked or someone is inside, and barring the door shuts it.
  */
 import * as THREE from 'three';
 import { bakeModel, bakedGroup } from './bakeModel';
@@ -37,7 +37,7 @@ export class DoorLeaf {
     return pivot ? new DoorLeaf(pivot, origin, materials) : null;
   }
 
-  /** Someone is inside, so the lock has been dealt with. */
+  /** The lock has been dealt with, so the door may stand open. */
   unlock(): void {
     this.isUnlocked = true;
   }

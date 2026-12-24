@@ -11,7 +11,7 @@ import {
 } from '../src/sim/gameplay';
 import { noticeRange } from '../src/sim/gameplay/monsterSenses';
 import type { MonsterSpawn } from '../src/world/types';
-import { FIXTURE_SIZE,
+import { FIXTURE_SIZE, beforeFindingHome,
   HOME_BUILDING_ID, PLAYER_START, SPOTS, TestGame, addFollower, createFixtureIsland, createTestGame, eventsNamed, logText, monsterRef,
   placePlayer, runFor,
 } from './helpers/gameplayFixture';
@@ -29,13 +29,10 @@ function expectRising(values: number[]): void {
 }
 
 describe('the chosen level', () => {
-  it('is the gentle one unless asked, for new games and for old saves', () => {
+  it('is the gentle one unless asked, and is saved', () => {
     const state = createEmptyGameState('new', createFixtureIsland());
     expect(state.difficulty).toBe('wanderer');
     expect(createEmptyGameState('new', createFixtureIsland(), 'harrowed').difficulty).toBe('harrowed');
-    const oldSave = serialiseGameState(state).replace('"difficulty":"wanderer",', '');
-    expect(oldSave).not.toContain('difficulty');
-    expect(deserialiseGameState(oldSave).difficulty).toBe('wanderer');
     expect(deserialiseGameState(serialiseGameState({ ...state, difficulty: 'harrowed' }), FIXTURE_SIZE).difficulty).toBe('harrowed');
   });
 
@@ -180,6 +177,7 @@ describe('collapse', () => {
   it.each([['wanderer', 'health'], ['islander', 'sanity']] as const)('as a %s is a setback when %s runs out', (level, cause) => {
     const game = gameAt(level);
     const { state } = game.context;
+    beforeFindingHome(game);
     placePlayer(game, 50, 50);
     const hunter = spawnMonster(game.context, 'thrall', { x: 55, y: 50 }, { mood: 'stalking' });
     const belongings = structuredClone(state.player.inventory);

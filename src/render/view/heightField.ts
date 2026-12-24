@@ -3,8 +3,8 @@
  *
  * Tile elevations are resampled onto a lattice with two cells per tile, so the
  * terrain mesh, props, creatures, highlights and picking all agree on how high the
- * ground is at any point. Building floors are kept perfectly flat, and wooden
- * piers are treated as a deck standing above the real sea bed.
+ * ground is at any point. Building floors are kept perfectly flat, roads are
+ * graded smooth, and wooden piers are treated as a deck standing above the real sea bed.
  */
 import * as THREE from 'three';
 import type { GridPoint } from '../../core/grid';
@@ -20,6 +20,8 @@ export const LATTICE_CELLS_PER_TILE = 2;
 const DEFAULT_PIER_CLEARANCE = 0.8;
 /** The ground under a pier is always at least this far below the planks. */
 const MINIMUM_PIER_CLEARANCE = 0.3;
+/** How many times road heights are averaged with their neighbours along the road. */
+const ROAD_GRADING_PASSES = 8;
 /** Radius, in tiles, over which the ground is averaged to find the level at which mist settles. */
 const MIST_FLOOR_BLUR_RADIUS = 5;
 const MIST_FLOOR_BLUR_PASSES = 2;
@@ -45,6 +47,7 @@ export class HeightField {
     this.latticeSize = island.size * LATTICE_CELLS_PER_TILE + 1;
     this.tileGround = groundBeneathPiers(island);
     this.latticeHeights = this.buildLattice();
+    this.gradeRoads();
     this.mistFloor = blurredGround(this.tileGround, island.size);
     this.texture = this.buildTexture();
   }
@@ -136,6 +139,38 @@ export class HeightField {
       }
     }
     return heights;
+  }
+
+  /** Irons the bumps out of roads and pavements, without disturbing building floors or piers. */
+  private gradeRoads(): void {
+    const { latticeSize, size, island, latticeHeights } = this;
+    const roadPoints: number[] = [];
+    const isRoadPoint = new Uint8Array(latticeHeights.length);
+    for (let row = 1; row < latticeSize - 1; row++) {
+      for (let column = 1; column < latticeSize - 1; column++) {
+        const tiles = tilesTouchingLatticePoint(column, row, size).map(({ x, y }) => tileIndex(size, x, y));
+        const terrains = tiles.map((tile) => island.terrain[tile]);
+        const isRoad = terrains.some((terrain) => terrain === Terrain.Road || terrain === Terrain.Pavement);
+        const isFixed = terrains.includes(Terrain.Planks) || tiles.some((tile) => island.buildingAt[tile]! >= 0);
+        if (!isRoad || isFixed) continue;
+        const point = row * latticeSize + column;
+        roadPoints.push(point);
+        isRoadPoint[point] = 1;
+      }
+    }
+    for (let pass = 0; pass < ROAD_GRADING_PASSES; pass++) {
+      const graded = roadPoints.map((point) => {
+        let sum = latticeHeights[point]!;
+        let count = 1;
+        for (const neighbour of [point - 1, point + 1, point - latticeSize, point + latticeSize]) {
+          if (!isRoadPoint[neighbour]) continue;
+          sum += latticeHeights[neighbour]!;
+          count++;
+        }
+        return sum / count;
+      });
+      roadPoints.forEach((point, index) => { latticeHeights[point] = graded[index]!; });
+    }
   }
 
   private buildTexture(): THREE.DataTexture {

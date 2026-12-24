@@ -77,6 +77,29 @@ export function slider(label: string, value: number, onChange: (value: number) =
   return element('label', { class: 'slider' }, element('span', { text: label }), input);
 }
 
+/** A setting that is either on or off. */
+export function toggle(label: string, isOn: boolean, onChange: (isOn: boolean) => void): HTMLElement {
+  const node = element('button', { class: 'toggle', attributes: { type: 'button', role: 'switch', 'aria-checked': String(isOn) } },
+    element('span', { text: label }), element('span', { class: 'toggle__switch' }));
+  node.addEventListener('click', () => {
+    const next = node.getAttribute('aria-checked') !== 'true';
+    node.setAttribute('aria-checked', String(next));
+    onChange(next);
+  });
+  return node;
+}
+
+/** A button for what cannot be undone: the first press asks, the second does it. */
+export function confirmingButton(label: string, question: string, onConfirm: () => void): HTMLButtonElement {
+  const node = button({ label, kind: 'quiet', onPress: () => {
+    if (node.dataset.asking) { onConfirm(); return; }
+    node.dataset.asking = 'yes';
+    node.classList.add('button--danger');
+    node.lastElementChild!.textContent = question;
+  } });
+  return node;
+}
+
 /** A heading with an optional note beside it. */
 export function sectionHeading(text: string, note?: Child): HTMLElement {
   return element('div', { class: 'section-heading' }, element('h3', { text }), note);

@@ -191,7 +191,8 @@ export function attemptFlee(context: SimContext): ActionResult {
     + `With nothing within ${SAFE_FLEE_DISTANCE_TILES} tiles, running always works.`);
 }
 
-function breakAway(context: SimContext): void {
+/** The player gets clean away, with a few seconds' head start. */
+export function breakAway(context: SimContext): void {
   const { state, events } = context;
   for (const monster of enemiesInFight(state)) {
     if (!monster.isHallucination && monster.mood === 'stalking') monster.thinkTimer = STALK_MEMORY_SECONDS;

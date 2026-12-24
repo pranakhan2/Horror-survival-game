@@ -15,7 +15,7 @@ import { changeSanity } from './playerCondition';
 import { learnOnce } from './scratchState';
 import { hasPerk, readingMultiplier } from './talents';
 import {
-  EXPERIENCE, EXPERIENCE_GROWTH_PER_LEVEL, FIRST_LEVEL_EXPERIENCE, HARDY_EXTRA_HEALTH, LEVEL_SANITY, LOW_SANITY_THRESHOLD, MAX_LEVEL,
+  EXPERIENCE, HARDY_EXTRA_HEALTH, LEVEL_EXPERIENCE, LEVEL_SANITY, LOW_SANITY_THRESHOLD, MAX_LEVEL,
 } from './tuning';
 
 /** Progress through the current level, ready for a bar. */
@@ -90,8 +90,7 @@ export function choosePerk(context: SimContext, perkId: PerkId): ActionResult {
 
 /** Total experience at which a level begins. */
 export function experienceToReach(level: number): number {
-  const steps = level - 1;
-  return steps * FIRST_LEVEL_EXPERIENCE + (steps * (steps - 1) / 2) * EXPERIENCE_GROWTH_PER_LEVEL;
+  return LEVEL_EXPERIENCE[level - 1]!;
 }
 
 /** Hearing of a place is not finding it: a site teaches only once the player stands there. */
@@ -108,7 +107,8 @@ function learn(context: SimContext, lesson: string, amount: number, reason: stri
   gainExperience(context, Math.round(amount), reason);
 }
 
-function gainExperience(context: SimContext, amount: number, reason: string): void {
+/** Adds experience, with any levels it brings. */
+export function gainExperience(context: SimContext, amount: number, reason: string): void {
   const { player } = context.state;
   if (player.level >= MAX_LEVEL) return;
   player.experience += amount;

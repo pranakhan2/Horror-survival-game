@@ -22,7 +22,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     attacks: [
       { name: 'Webbed grasp', minDamage: 8, maxDamage: 14, sanityDamage: 1, accuracy: 0.72, range: 1, actionCost: 3 },
     ],
-    dreadPerMinute: 0.4,
+    dreadPerMinute: 0.8,
     ambusher: false,
     loot: [
       { item: 'cloth', chance: 0.35, quantity: 1 },
@@ -44,7 +44,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
       { name: 'Gutting knife', minDamage: 12, maxDamage: 19, sanityDamage: 0, accuracy: 0.7, range: 1, actionCost: 3 },
       { name: 'Broken hymn', minDamage: 0, maxDamage: 3, sanityDamage: 5, accuracy: 0.75, range: 4, actionCost: 4 },
     ],
-    dreadPerMinute: 0.5,
+    dreadPerMinute: 1,
     ambusher: false,
     loot: [
       { item: 'candle', chance: 0.4, quantity: 1 },
@@ -66,7 +66,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     attacks: [
       { name: 'Ghoul\'s bite', minDamage: 4, maxDamage: 8, sanityDamage: 1, accuracy: 0.6, range: 1, actionCost: 3 },
     ],
-    dreadPerMinute: 0.4,
+    dreadPerMinute: 0.8,
     ambusher: false,
     loot: [
       { item: 'cloth', chance: 0.2, quantity: 1 },
@@ -87,7 +87,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
       { name: 'Engulfing limb', minDamage: 10, maxDamage: 17, sanityDamage: 2, accuracy: 0.66, range: 1, actionCost: 3 },
       { name: 'Tekeli-li', minDamage: 0, maxDamage: 0, sanityDamage: 7, accuracy: 0.8, range: 4, actionCost: 4 },
     ],
-    dreadPerMinute: 0.7,
+    dreadPerMinute: 1.4,
     ambusher: true,
     loot: [
       { item: 'empty_bottle', chance: 0.4, quantity: 1 },
@@ -108,7 +108,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     attacks: [
       { name: 'Draining touch', minDamage: 2, maxDamage: 5, sanityDamage: 9, accuracy: 0.7, range: 6, actionCost: 4 },
     ],
-    dreadPerMinute: 1.2,
+    dreadPerMinute: 2.4,
     ambusher: false,
     loot: [],
   },
@@ -125,7 +125,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     attacks: [
       { name: 'Raking claws', minDamage: 18, maxDamage: 30, sanityDamage: 3, accuracy: 0.74, range: 1, actionCost: 3 },
     ],
-    dreadPerMinute: 1.5,
+    dreadPerMinute: 3,
     ambusher: false,
     loot: [
       { item: 'salt', chance: 0.6, quantity: 2 },
@@ -146,7 +146,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
       { name: 'Opening hand', minDamage: 14, maxDamage: 24, sanityDamage: 5, accuracy: 0.74, range: 1, actionCost: 4 },
       { name: 'Iridescent globes', minDamage: 6, maxDamage: 12, sanityDamage: 9, accuracy: 0.72, range: 7, actionCost: 4 },
     ],
-    dreadPerMinute: 2.5,
+    dreadPerMinute: 5,
     ambusher: false,
     loot: [{ item: 'laudanum', chance: 1, quantity: 1 }],
   },
