@@ -220,7 +220,9 @@ async function runMarathon(minutes: number): Promise<MarathonReport> {
   return report;
 }
 
-/** Fires hundreds of events at a live soundscape in one go, then checks that everything is cleared away again. */
+const FLOOD_FRAME_SECONDS = 0.016;
+
+/** Fires hundreds of events at a live soundscape in one go, then ends the game, and checks that everything is cleared away again. */
 async function floodWithEvents(eventCount: number, settleSeconds: number): Promise<FloodReport> {
   const context = new AudioContext();
   await context.resume();
@@ -239,13 +241,18 @@ async function floodWithEvents(eventCount: number, settleSeconds: number): Promi
   for (let index = 0; index < eventCount; index++) {
     fires[index % fires.length]?.(floodEvents);
     nodesDuring = Math.max(nodesDuring, soundscape.nodeCount);
-    voicesDuring = Math.max(voicesDuring, soundscape.effects.activeVoiceCount);
-    if (index % 10 === 9) await new Promise((resolve) => setTimeout(resolve, 16));
+    voicesDuring = Math.max(voicesDuring, soundscape.voiceCount);
+    if (index % 10 !== 9) continue;
+    soundscape.update(CALM_DAY, FLOOD_FRAME_SECONDS);
+    await new Promise((resolve) => setTimeout(resolve, FLOOD_FRAME_SECONDS * 1000));
   }
-  await new Promise((resolve) => setTimeout(resolve, settleSeconds * 1000));
-  soundscape.effects.tidy();
+  soundscape.end('died');
+  for (let waited = 0; waited < settleSeconds; waited += FLOOD_FRAME_SECONDS) {
+    soundscape.update(CALM_DAY, FLOOD_FRAME_SECONDS);
+    await new Promise((resolve) => setTimeout(resolve, FLOOD_FRAME_SECONDS * 1000));
+  }
   const report = {
-    nodesBefore, nodesDuring, voicesDuring, nodesAfter: soundscape.nodeCount, voicesAfter: soundscape.effects.activeVoiceCount,
+    nodesBefore, nodesDuring, voicesDuring, nodesAfter: soundscape.nodeCount, voicesAfter: soundscape.voiceCount,
   };
   soundscape.dispose();
   await context.close();

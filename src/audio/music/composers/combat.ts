@@ -99,7 +99,7 @@ class OstinatoComposer implements Composer {
       const steps = intensity > DESPERATE_INTENSITY ? [7, 8, 11] : [7, 8];
       for (const step of steps) {
         notes.push({
-          at: 0, midi: pitchOfStep(MODE, step, TONIC_MIDI + 2 * OCTAVE), seconds, velocity: 0.25 + 0.75 * cluster, instrument: 'tremoloStrings', role: 'colour', pan: step === 7 ? 0.6 : -0.6,
+          at: 0, midi: pitchOfStep(MODE, step, TONIC_MIDI + 2 * OCTAVE), seconds, velocity: (0.25 + 0.75 * cluster) * (step === 11 ? 0.55 : 1), instrument: 'tremoloStrings', role: 'colour', pan: step === 7 ? 0.6 : -0.6,
         });
       }
     }
@@ -166,7 +166,7 @@ class ColourComposer implements Composer {
     const seconds = rng.range(3.2, 4.4);
     const width = 3 + Math.round(3 * intensity);
     // It climbs as it brightens.
-    const lowestStep = Math.round(5 * intensity);
+    const lowestStep = Math.round(7 * intensity);
     const notes: Note[] = Array.from({ length: width }, (_, index) => ({
       at: rng.range(0, 1.4), midi: pitchOfStep('outside', lowestStep + rng.int(0, 4) + (index % 2) * 7, TONIC_MIDI + 2 * OCTAVE), seconds: seconds + rng.range(0, 1.2),
       velocity: 0.45 + 0.5 * intensity, instrument: 'glass', role: 'colour', pan: rng.range(-0.9, 0.9),
@@ -195,11 +195,11 @@ class UnravelledComposer implements Composer {
       ...setHymn({ ...setting, tonicMidi: TONIC_MIDI + OCTAVE, instrument: 'choirVoice', velocity: force, pan: -0.3 }),
       ...setHymn({ ...setting, tonicMidi: TONIC_MIDI, instrument: 'harmonium', velocity: force, pan: 0.2 }),
       ...setHymn({ ...setting, tonicMidi: TONIC_MIDI + OCTAVE, instrument: 'choirVoice', velocity: force * 0.8, parallelSemitones: 6, pan: 0.4 }),
-      ...setHymn({ ...setting, tonicMidi: BASS_TONIC, instrument: 'lowBrass', velocity: force, role: 'bass' }),
+      ...setHymn({ ...setting, tonicMidi: BASS_TONIC, instrument: 'lowBrass', velocity: 0.55 + 0.2 * intensity, role: 'bass' }),
     ];
-    notes.push({ at: 0, midi: BASS_TONIC, seconds: 1, velocity: 0.4 + 0.25 * intensity, instrument: 'timpani', role: 'pulse' });
-    if (intensity > 0.15) {
-      notes.push({ at: 0, midi: pitchOfStep(MODE, 8, TONIC_MIDI + 2 * OCTAVE), seconds, velocity: intensity * 0.85, instrument: 'tremoloStrings', role: 'colour' });
+    notes.push({ at: 0, midi: BASS_TONIC, seconds: 1, velocity: 0.5, instrument: 'timpani', role: 'pulse' });
+    if (intensity > 0) {
+      notes.push({ at: 0, midi: pitchOfStep(MODE, 8, TONIC_MIDI + 2 * OCTAVE), seconds, velocity: 0.1 + 0.85 * intensity, instrument: 'tremoloStrings', role: 'colour' });
     }
     if (intensity > DESPERATE_INTENSITY) {
       notes.push({ at: 0, midi: pitchOfStep(MODE, 11, TONIC_MIDI + 2 * OCTAVE), seconds, velocity: intensity * 0.7, instrument: 'tremoloStrings', role: 'colour' });

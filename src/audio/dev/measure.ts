@@ -126,6 +126,8 @@ export async function measureScene(scene: Scene): Promise<Levels> {
 export interface Play {
   seconds: number;
   volumes: AudioVolumes;
+  /** Which music is chosen; the usual test music when absent. */
+  musicSeed?: number;
   conditionsAt: (seconds: number) => AudioConditions;
   cues?: readonly { atSeconds: number; perform: (soundscape: Soundscape) => void }[];
 }
@@ -133,7 +135,7 @@ export interface Play {
 /** Renders the real soundscape, pausing the rendering for each step of its control loop. */
 export async function renderPlay(play: Play): Promise<AudioBuffer> {
   const context = offlineContext(play.seconds);
-  const soundscape = new Soundscape(context, TEST_MUSIC_SEED);
+  const soundscape = new Soundscape(context, play.musicSeed ?? TEST_MUSIC_SEED);
   soundscape.mixer.setVolumes(play.volumes);
   const waiting = [...(play.cues ?? [])].sort((one, other) => one.atSeconds - other.atSeconds);
   const steps = Math.floor(play.seconds / CONTROL_STEP_SECONDS) - 1;

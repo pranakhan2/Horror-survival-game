@@ -34,13 +34,28 @@ export interface IntensityLevels extends Levels {
   centroidHertz: number;
 }
 
+/** The music is partly chance, so each intensity is judged by the average of several fights. */
+const FIGHT_SEEDS = [1978, 1928, 46];
+const FIGHT_SECONDS = 40;
+
 /** The same fight at rising intensity. Loudness and brightness should both climb. */
 export async function measureIntensities(threatKind: AudioConditions['threatKind']): Promise<IntensityLevels[]> {
   const results: IntensityLevels[] = [];
   for (const combatIntensity of [0, 0.25, 0.5, 0.75, 1]) {
     const conditions: AudioConditions = { ...CALM_DAY, inCombat: true, combatIntensity, threatKind };
-    const buffer = await renderPlay({ seconds: 48, volumes: MUSIC_ALONE, conditionsAt: () => conditions });
-    results.push({ ...measureBuffer(`${threatKind} at ${combatIntensity}`, buffer, 3), centroidHertz: spectralCentroid(buffer, 3) });
+    const fights: IntensityLevels[] = [];
+    for (const musicSeed of FIGHT_SEEDS) {
+      const buffer = await renderPlay({ seconds: FIGHT_SECONDS, volumes: MUSIC_ALONE, conditionsAt: () => conditions, musicSeed });
+      fights.push({ ...measureBuffer('', buffer, 3), centroidHertz: spectralCentroid(buffer, 3) });
+    }
+    const average = (read: (fight: IntensityLevels) => number): number =>
+      fights.reduce((total, fight) => total + read(fight), 0) / fights.length;
+    results.push({
+      name: `${threatKind} at ${combatIntensity}`, finite: fights.every((fight) => fight.finite),
+      peak: Math.max(...fights.map((fight) => fight.peak)), peakDecibels: Math.max(...fights.map((fight) => fight.peakDecibels)),
+      loudestDecibels: average((fight) => fight.loudestDecibels), averageDecibels: average((fight) => fight.averageDecibels),
+      audibleSeconds: average((fight) => fight.audibleSeconds), centroidHertz: average((fight) => fight.centroidHertz),
+    });
   }
   return results;
 }
