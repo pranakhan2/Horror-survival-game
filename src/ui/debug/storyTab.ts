@@ -33,6 +33,7 @@ export const storyTab: DebugTab = (ui, redraw) => {
     group('Where it stands', facts(story.status()),
       slider('Tension', state.storyteller.tension / 100, (share) => { ui.attempt(story.setTension(Math.round(share * 100))); })),
     group('Jump to',
+      element('p', { class: 'hint', text: 'Jumping to a chapter finishes every chapter before it.' }),
       checkpoints.length > 0
         ? buttonRow(...checkpoints.map(({ id, label }) => tool(label, () => story.jumpTo(id))))
         : element('p', { class: 'hint', text: 'No checkpoints.' })),

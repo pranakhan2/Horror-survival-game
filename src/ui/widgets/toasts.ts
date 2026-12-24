@@ -1,7 +1,7 @@
 /** Brief notices, mostly the reason something could not be done. */
 import { element } from '../dom';
 
-const SHOWN_MILLISECONDS = 3200;
+const SHOWN_MILLISECONDS = 4500;
 const MOST_AT_ONCE = 3;
 
 export class Toasts {

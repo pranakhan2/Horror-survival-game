@@ -33,7 +33,7 @@
 .ornament-art--grip { position: absolute; right: -5px; bottom: -4px; width: 34px; }
 .navigation__button:nth-child(even) .ornament-art--grip { right: auto; left: -5px; transform: scaleX(-1); }
 .navigation__button:nth-child(3n) .ornament-art--grip { width: 29px; }
-.ornament-art--cradle { position: absolute; left: -10px; bottom: -14px; z-index: -1; width: calc(100% + 24px); }
+.ornament-art--cradle { position: absolute; left: -10px; bottom: -22px; z-index: -1; width: calc(100% + 42px); }
 .ornament-art--ring, .ornament-art--coin { position: absolute; inset: -3px; width: 56px; height: 56px; }
 .ornament-art--ring { --limb-flesh: #3a2723; --limb-belly: #6d4a3f; --limb-edge: #b98a72; --limb-sucker: #1c100e; }
 .token.is-acting .ornament-art--coin { filter: brightness(1.3); }

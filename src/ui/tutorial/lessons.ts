@@ -40,7 +40,7 @@ const laterOnTurn = (when: (fight: FightSituation, now: Situation) => boolean) =
 export const LESSONS: readonly Lesson[] = [
   // -- A fight ----------------------------------------------------------------
   {
-    id: 'fight.order', group: 'fighting', title: 'Turns', text: 'A fight goes in turns. This row shows who acts, from left to right. The bright one is acting now.',
+    id: 'fight.order', group: 'fighting', title: 'Turns', text: 'A fight goes in turns. The row at the top shows who acts, from left to right. The bright one is acting now.',
     isDue: onTurn(() => true), target: ui('.turn-order'),
   },
   {
@@ -63,7 +63,7 @@ export const LESSONS: readonly Lesson[] = [
     isDone: (now, shown) => now.deeds.turnsTaken > shown.deeds.turnsTaken || now.fight?.isPlayersTurn === false,
   },
   {
-    id: 'fight.theirs', group: 'fighting', title: 'Their turn', text: 'Now the others move and attack. A number over someone is the harm they took. Your turn will come round again.',
+    id: 'fight.theirs', group: 'fighting', title: 'Their turn', text: 'After your turn, the others move and attack. A number over someone is the harm they took. Your turn will come round again.',
     isDue: (now) => now.fight !== null && !now.fight.isPlayersTurn && now.deeds.turnsTaken > 0, target: ui('.turn-order'),
   },
   {
@@ -76,7 +76,7 @@ export const LESSONS: readonly Lesson[] = [
   },
   {
     id: 'fight.guard', group: 'fighting', title: 'Guard', text: 'Guard ends your turn, but you get a free attack on the first enemy that comes close. It works well in a doorway.',
-    isDue: onTurn((fight) => fight.round >= 2 && !fight.canAttack), target: ui('[data-action="guard"]'),
+    isDue: onTurn((fight) => fight.round >= 2 && (!fight.canAttack || fight.round >= 4)), target: ui('[data-action="guard"]'),
   },
   {
     id: 'fight.brace', group: 'fighting', title: 'Brace', text: 'Brace ends your turn, and you take less harm until your next one. Use it when something strong is about to hit you.',
@@ -91,7 +91,7 @@ export const LESSONS: readonly Lesson[] = [
     isDue: onTurn((_, now) => now.hasRemedy && now.healthShare < 0.7), target: ui('[data-action="use"]'),
   },
   {
-    id: 'fight.colour', group: 'tactics', title: 'The Colour', text: 'Ordinary weapons do little to this one. Throw an Elder Sign at it. It harms your sanity, not your body, so do not stay near it.',
+    id: 'fight.colour', group: 'tactics', title: 'The Colour', text: 'Ordinary weapons do little to the Colour. Throw an Elder Sign at it. It harms your sanity, not your body, so do not stay near it.',
     isDue: onTurn((fight) => fight.isColourPresent), target: place((now) => now.fight?.targetTile),
   },
   {
@@ -99,11 +99,11 @@ export const LESSONS: readonly Lesson[] = [
     isDue: onTurn((fight) => fight.swapTile !== null), target: place((now) => now.fight?.swapTile),
   },
   {
-    id: 'fight.flank', group: 'tactics', title: 'Flanking', text: 'You and your companion are on opposite sides of this enemy. That is flanking, and it makes you both more likely to hit.',
+    id: 'fight.flank', group: 'tactics', title: 'Flanking', text: 'When you and a companion stand on opposite sides of an enemy, you flank it. You are both more likely to hit.',
     isDue: laterOnTurn((fight) => fight.isFlanking), target: place((now) => now.fight?.targetTile),
   },
   {
-    id: 'fight.cover', group: 'tactics', title: 'Cover', text: 'Something solid stands between you and this enemy, so shots are more likely to miss. Cover protects you in the same way.',
+    id: 'fight.cover', group: 'tactics', title: 'Cover', text: 'When something solid stands between you and an enemy, shots are more likely to miss. That protects you too.',
     isDue: laterOnTurn((fight) => fight.isTargetInCover), target: place((now) => now.fight?.targetTile),
   },
   {
@@ -111,7 +111,7 @@ export const LESSONS: readonly Lesson[] = [
     isDue: laterOnTurn((fight) => fight.isEnemyBeside), target: ui('[data-action="shove"]'),
   },
   {
-    id: 'fight.throw', group: 'tactics', title: 'Throwing', text: 'You are carrying something you can throw. Tap Throw, choose it, then tap where it should land.',
+    id: 'fight.throw', group: 'tactics', title: 'Throwing', text: 'Flares, molotovs and Elder Signs can be thrown. Tap Throw, choose one, then tap where it should land.',
     isDue: laterOnTurn((fight) => fight.hasThrowable), target: ui('[data-action="throw"]'),
   },
   {
@@ -129,7 +129,7 @@ export const LESSONS: readonly Lesson[] = [
 
   // -- After one ----------------------------------------------------------------
   {
-    id: 'collapse', group: 'fighting', title: 'Collapsing', text: 'You collapsed, but it is not the end. You wake somewhere safe, having lost some time. Rest, and look after your wounds.',
+    id: 'collapse', group: 'fighting', title: 'Collapsing', text: 'Collapsing is not the end. You wake somewhere safe, having lost some time. Rest, and look after your wounds.',
     isDue: exploring((now) => now.deeds.collapses > 0), target: ui('.vitals'),
   },
   {
@@ -144,11 +144,11 @@ export const LESSONS: readonly Lesson[] = [
     isDone: (now, shown) => now.deeds.tilesWalked >= shown.deeds.tilesWalked + 3,
   },
   {
-    id: 'look', group: 'basics', title: 'Looking around', text: 'Drag with one finger to look around, and pinch to move closer or further away. These two buttons turn the view.',
+    id: 'look', group: 'basics', title: 'Looking around', text: 'Drag with one finger to look around, and pinch to move closer or further away. The two buttons with curved arrows turn the view.',
     isDue: exploring(() => true), target: ui('.hud__turning'),
   },
   {
-    id: 'objective', group: 'basics', title: 'What to do next', text: 'This line always tells you what to do next. Tap it to read more in your journal.',
+    id: 'objective', group: 'basics', title: 'What to do next', text: 'The line at the top always tells you what to do next. Tap it to read more in your journal.',
     isDue: exploring(() => true), target: ui('.clock__objective'),
   },
   {
@@ -164,7 +164,7 @@ export const LESSONS: readonly Lesson[] = [
     isDue: exploring((now) => now.isOpeningGrace && now.deeds.tilesWalked >= 20), target: () => null,
   },
   {
-    id: 'search', group: 'basics', title: 'Searching', text: 'You can search cupboards, crates and other things that glint. Tap this one to walk over and open it. The button "Take everything" puts it all in your pack.',
+    id: 'search', group: 'basics', title: 'Searching', text: 'You can search cupboards, crates and other things that glint. Tap one to walk over and open it. The button "Take everything" puts it all in your pack.',
     isDue: exploring((now) => now.containerTile !== null), target: place((now) => now.containerTile),
     isDone: (now, shown) => now.deeds.containersOpened > shown.deeds.containersOpened,
   },
@@ -186,7 +186,7 @@ export const LESSONS: readonly Lesson[] = [
     isDue: exploring((now) => now.healthShare < 0.95 || now.sanityShare < 0.95 || now.playSeconds > PLAY_SECONDS_BEFORE_VITALS), target: ui('.vitals'),
   },
   {
-    id: 'light', group: 'survival', title: 'Your light', text: 'Tap here to turn your light on or off. Being in the dark lowers sanity, but a light makes you easier to see. The thin bar shows how much fuel is left.',
+    id: 'light', group: 'survival', title: 'Your light', text: 'Tap the light button to turn your light on or off. Being in the dark lowers sanity, but a light makes you easier to see. The thin bar shows how much fuel is left.',
     isDue: exploring((now) => now.hasLight && (now.isDark || now.isDuskNear)), target: ui('[data-slot="light"]'),
   },
   {
@@ -196,7 +196,7 @@ export const LESSONS: readonly Lesson[] = [
 
   // -- The house ------------------------------------------------------------------
   {
-    id: 'base', group: 'house', title: 'Your house', text: 'This house is your base now. Open Base, choose something to build, then choose a place for it. Build the campfire first.',
+    id: 'base', group: 'house', title: 'Your house', text: 'Your uncle\'s house is your base now. Open Base, choose something to build, then choose a place for it. Build the campfire first.',
     isDue: exploring((now) => !now.isOpeningGrace), target: ui('[data-panel="base"]'), isDone: opened('base'),
   },
   {
@@ -208,7 +208,7 @@ export const LESSONS: readonly Lesson[] = [
     isDue: exploring((now) => now.isAtHome), target: ui('[data-panel="pack"]'), isDone: opened('pack'),
   },
   {
-    id: 'level', group: 'people', title: 'Talents', text: 'You learn by finding places, reading, and helping people. You can choose a talent now: tap Yourself.',
+    id: 'level', group: 'people', title: 'Talents', text: 'You learn by finding places, reading, and helping people. When you have a talent to choose, tap Yourself.',
     isDue: exploring((now) => now.hasPerkToChoose), target: ui('[data-panel="character"]'), isDone: opened('character'),
   },
   {

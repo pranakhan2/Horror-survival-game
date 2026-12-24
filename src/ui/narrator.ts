@@ -3,6 +3,8 @@
  * a banner, a brief notice, or a card that stops play.
  */
 import type { ItemId } from '../content/ids';
+import { chebyshevDistance } from '../core/grid';
+import { containerBarredReason } from '../sim/containerBarriers';
 import type { MessageLog } from './hud/messageLog';
 import { codeLockCard } from './panels/codeLockCard';
 import { createContainerSheet } from './panels/containerSheet';
@@ -26,6 +28,16 @@ const COLLAPSE_LINES = {
 const COMBAT_END_BANNERS = {
   victory: { title: 'It is over', tone: 'relief' }, fled: { title: 'You got away', tone: 'relief' }, defeat: { title: 'You go down', tone: 'danger' },
 } as const;
+
+/** Whether the player stands at a container that the story holds shut, or that is still locked. */
+function isBesideSomethingShut({ game: { context, island, state } }: UiContext): boolean {
+  if (state.combat) return false;
+  return island.interactables.some((interactable) => {
+    if (interactable.type !== 'container' || chebyshevDistance(interactable.tile, state.player.tile) > 1) return false;
+    const progress = state.interactables[interactable.id];
+    return containerBarredReason(context, interactable.id) !== null || (interactable.lock !== null && !progress?.unlocked && !progress?.opened);
+  });
+}
 
 export interface NarratorOptions {
   ui: UiContext;
@@ -56,7 +68,11 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
   });
 
   const subscriptions = [
-    events.on('log', ({ text, tone }) => log.add(text, tone)),
+    events.on('log', ({ text, tone }) => {
+      log.add(text, tone);
+      // What he has just reached for will not open. He is looking at it, not at the log.
+      if (tone === 'neutral' && isBesideSomethingShut(ui)) toasts.show(text);
+    }),
     events.on('itemAcquired', ({ item, quantity }) => noteGains(item, quantity)),
     events.on('experienceGained', ({ amount, reason }) => log.add(`${reason}. +${Math.round(amount)} discovery`, 'note')),
 

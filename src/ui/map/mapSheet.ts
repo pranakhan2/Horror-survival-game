@@ -45,7 +45,7 @@ export function createMapSheet(ui: UiContext): Sheet {
   const body = element('div', { class: 'sheet__body map' }, surface,
     element('div', { class: 'map__cartouche' }, element('span', { text: island.name }), element('small', { text: 'from my own observation' })),
     element('div', { class: 'map__zoom' },
-      button({ label: '+', class: 'map__zoom-button', onPress: () => zoom(ZOOM_STEP) }),
+      button({ label: '+', class: 'map__zoom-button', onPress: () => zoomTowardsPlayer(ZOOM_STEP) }),
       button({ label: '−', class: 'map__zoom-button', onPress: () => zoom(1 / ZOOM_STEP) })),
     placeCard);
 
@@ -75,6 +75,17 @@ export function createMapSheet(ui: UiContext): Sheet {
     camera.x += (x - canvas.clientWidth / 2) * shift;
     camera.y += (y - canvas.clientHeight / 2) * shift;
     requestDraw();
+  };
+
+  /** The button zooms about the player while he is in view, since most of the paper is blank at first. */
+  const zoomTowardsPlayer = (factor: number): void => {
+    const { x, y } = toScreen(state.player.tile);
+    const isInView = x > 0 && y > 0 && x < canvas.clientWidth && y < canvas.clientHeight;
+    if (!isInView) { zoom(factor); return; }
+    // Moves him towards the middle as well as closer.
+    camera.x += (state.player.tile.x - camera.x) / 2;
+    camera.y += (state.player.tile.y - camera.y) / 2;
+    zoom(factor);
   };
 
   const draw = (): void => {
