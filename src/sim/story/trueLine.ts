@@ -3,6 +3,7 @@ import { EXTRA_PAGE, LINE_QUEST, PAGE_LEAD, UNCLE_PAGES } from '../../content/te
 import type { SimContext } from '../context';
 import type { ContainerSpot } from '../../world/types';
 import { distance } from '../../core/grid';
+import { countItem } from '../inventory';
 import { announce, changeSanity, revealSite } from './effects';
 import { FLAGS, flagFor, flagNumber, flagText } from './flags';
 import { writeJournal } from './journal';
@@ -24,6 +25,18 @@ export function startLineQuest(ctx: SimContext): void {
   }));
   setStepProgress(ctx, quest, 'pages', flagNumber(ctx.state, FLAGS.pagesFound));
   pointToNextPage(ctx);
+}
+
+/** Notes how many pages lie in the stash, so that taking one out again is not mistaken for finding another. */
+export function countPagesOnTheShelf(ctx: SimContext): void {
+  ctx.state.flags[FLAGS.pagesShelved] = countItem(ctx.state.base.stash, 'journal_page');
+}
+
+/** How many of the pages just come into the pack were only fetched back from the stash. */
+export function pagesTakenOffTheShelf(ctx: SimContext): number {
+  const before = flagNumber(ctx.state, FLAGS.pagesShelved);
+  countPagesOnTheShelf(ctx);
+  return Math.max(0, before - flagNumber(ctx.state, FLAGS.pagesShelved));
 }
 
 /** A loose page has come to hand: the next part of the line. */

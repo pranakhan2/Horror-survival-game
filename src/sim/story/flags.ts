@@ -37,6 +37,8 @@ export const FLAGS = {
   noticeSender: 'noticeSender',
   noticeConfessed: 'noticeConfessed',
   pagesFound: 'pagesFound',
+  /** Pages already read that were last seen in the stash at the house. */
+  pagesShelved: 'pagesShelved',
   /** boolean: someone has told the player to board the windows before dark. */
   boardingAdvised: 'boardingAdvised',
   /** boolean: a debug jump is under way, and its story cards are not to be shown. */

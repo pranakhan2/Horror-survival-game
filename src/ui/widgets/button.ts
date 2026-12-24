@@ -11,6 +11,8 @@ export interface ButtonOptions {
   icon?: IconName;
   /** Shows only the icon; the label is still read aloud. */
   iconOnly?: boolean;
+  /** Read aloud in place of a label that is only a sign, such as "+". */
+  spokenLabel?: string;
   disabled?: boolean;
   class?: string;
 }
@@ -19,7 +21,7 @@ export function button(options: ButtonOptions): HTMLButtonElement {
   const { label, kind = 'plain', iconOnly = false } = options;
   const node = element('button', {
     class: `button button--${kind}${iconOnly ? ' button--icon' : ''} ${options.class ?? ''}`.trim(),
-    attributes: { type: 'button', ...(iconOnly ? { 'aria-label': label } : {}) },
+    attributes: { type: 'button', ...(iconOnly || options.spokenLabel ? { 'aria-label': options.spokenLabel ?? label } : {}) },
     onClick: options.onPress,
   }, options.icon && icon(options.icon), !iconOnly && element('span', { text: label }));
   node.disabled = options.disabled ?? false;
@@ -39,7 +41,7 @@ export function tabRow<Id extends string>(tabs: readonly TabOption<Id>[], select
     class: `tab${tab.id === selected ? ' is-selected' : ''}`,
     attributes: { type: 'button', role: 'tab', 'aria-selected': String(tab.id === selected) },
     onClick: () => onSelect(tab.id),
-  }, tab.label, tab.hasNews && element('span', { class: 'news-dot' }))));
+  }, tab.label, tab.hasNews && element('span', { class: 'news-tag', text: 'New' }))));
 }
 
 /** A choice between a few named options, all visible at once. */
@@ -63,9 +65,9 @@ export function quantityStepper(maximum: number, onChange: (quantity: number) =>
     draw();
   };
   const draw = (): void => fillWith(container,
-    button({ label: '−', onPress: () => change(-1), disabled: quantity <= 1, class: 'stepper__step' }),
+    button({ label: '−', spokenLabel: 'One fewer', onPress: () => change(-1), disabled: quantity <= 1, class: 'stepper__step' }),
     element('span', { class: 'stepper__value', text: `${quantity} of ${maximum}` }),
-    button({ label: '+', onPress: () => change(1), disabled: quantity >= maximum, class: 'stepper__step' }));
+    button({ label: '+', spokenLabel: 'One more', onPress: () => change(1), disabled: quantity >= maximum, class: 'stepper__step' }));
   draw();
   return container;
 }

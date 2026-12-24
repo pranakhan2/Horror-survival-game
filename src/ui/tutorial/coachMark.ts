@@ -49,8 +49,10 @@ function boxOf(target: NonNullable<LessonTarget>, view: Pick<WorldView, 'project
     const isOnScreen = visible && x > 0 && y > 0 && x < window.innerWidth && y < window.innerHeight;
     return isOnScreen ? { left: x - PLACE_RING_RADIUS, top: y - PLACE_RING_RADIUS, right: x + PLACE_RING_RADIUS, bottom: y + PLACE_RING_RADIUS } : null;
   }
-  const { left, top, right, bottom } = document.querySelector(target.selector)?.getBoundingClientRect() ?? new DOMRect();
-  if (right <= left) return null;
+  // The first that is showing: some things move elsewhere on a phone or in a fight.
+  const shown = [...document.querySelectorAll(target.selector)].map((node) => node.getBoundingClientRect()).find(({ width }) => width > 0);
+  if (!shown) return null;
+  const { left, top, right, bottom } = shown;
   return { left: left - RING_MARGIN, top: top - RING_MARGIN, right: right + RING_MARGIN, bottom: bottom + RING_MARGIN };
 }
 

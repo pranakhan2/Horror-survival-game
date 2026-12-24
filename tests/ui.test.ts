@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FrameMeter } from '../src/app/frameMeter';
 import { SLOT_COUNT, clearSlot, listSlots, readSlot, renameSlot, storeInSlot } from '../src/app/saveSlots';
 import { suggestSeed, tidySeed } from '../src/app/seedNames';
-import { quickConsumables } from '../src/ui/hud/quickSlots';
+import type { Game } from '../src/game/game';
+import { effectInWords, lightStatus, useAndTell } from '../src/ui/itemActions';
+import { quickUseItems } from '../src/ui/quickUse';
 import { skyProgress } from '../src/ui/hud/clock';
 import { clockTime, dayAndTime, percent, playTime, stackInWords, stageInWords } from '../src/ui/wording';
+import { createTestGame } from './helpers/gameplayFixture';
 
 describe('wording', () => {
   it('writes times of day with leading zeros and no fractions', () => {
@@ -63,10 +66,32 @@ describe('the sky dial', () => {
 
 describe('quick slots', () => {
   it('offers each usable thing once, and nothing that cannot be used', () => {
-    const offered = quickConsumables({ inventory: [
+    const offered = quickUseItems([
       { item: 'scrap_wood', quantity: 5 }, { item: 'bandage', quantity: 2 }, { item: 'bandage', quantity: 5 }, { item: 'canned_food', quantity: 1 },
-    ] });
+    ]);
     expect([...offered].sort()).toEqual(['bandage', 'canned_food']);
+  });
+
+  it('gives what the player chose its place first, even when none are left', () => {
+    const inventory = [{ item: 'bandage', quantity: 2 }, { item: 'painkillers', quantity: 1 }, { item: 'canned_food', quantity: 1 }] as const;
+    expect(quickUseItems(inventory, ['whiskey', 'canned_food'])).toEqual(['whiskey', 'canned_food', 'bandage']);
+  });
+
+  it('promises just what an item then gives, talents and difficulty included', () => {
+    const { context } = createTestGame('test', undefined, 'wanderer', 'army_medic');
+    const { player } = context.state;
+    Object.assign(player, { health: 20, sanity: 20, inventory: [{ item: 'bandage', quantity: 1 }] });
+    const promised = effectInWords(context.state, 'bandage');
+    useAndTell({ game: { context, state: context.state } as Game, attempt: ({ ok }) => ok, notify: (line) => { expect(line).toContain(promised); } }, 'bandage');
+    expect(promised).toBe(`+${player.health - 20} health`);
+    expect.assertions(2);
+  });
+
+  it('says in words what state the light is in', () => {
+    const lamp = { equippedLight: 'flashlight', lightOn: true, lightFuelMinutes: 558, inventory: [] } as const;
+    expect(lightStatus({ ...lamp, inventory: [] })).toBe('On, 62% left');
+    expect(lightStatus({ ...lamp, inventory: [], lightOn: false, lightFuelMinutes: 0 })).toBe('Off, no batteries');
+    expect(lightStatus({ ...lamp, inventory: [{ item: 'batteries', quantity: 1 }], lightOn: false, lightFuelMinutes: 0 })).toBe('Off, spare ready');
   });
 });
 

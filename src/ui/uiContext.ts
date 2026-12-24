@@ -4,6 +4,7 @@ import type { SettingsStore } from '../app/settings';
 import type { GridPoint } from '../core/grid';
 import type { Game } from '../game/game';
 import type { ActionResult } from '../sim/gameplay';
+import type { QuickUseChoices } from './quickUse';
 import type { ReadingMarks } from './readingMarks';
 import type { StoryPort } from './storyPort';
 import type { Banner } from './widgets/banner';
@@ -19,6 +20,7 @@ export interface UiContext {
   readonly curtain: Curtain;
   readonly banner: Banner;
   readonly readingMarks: ReadingMarks;
+  readonly quickUse: QuickUseChoices;
   /** Shows the reason when an intent was refused. Returns whether it succeeded. */
   attempt(result: ActionResult): boolean;
   /** Says something briefly. */

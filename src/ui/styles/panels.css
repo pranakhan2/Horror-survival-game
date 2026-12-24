@@ -103,6 +103,7 @@
   .sheet__header .sheet__toolbar { order: 1; flex: 1 0 100%; margin-left: -12px; }
   .tab { padding: 0 12px; font-size: 15.5px; }
   .sheet__body { padding: 14px 14px max(14px, env(safe-area-inset-bottom)); }
+  .slot-grid { grid-template-columns: repeat(4, 1fr); }
   .split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, auto); gap: 12px; }
   .split__detail { padding: 14px 0 0; border: 0; border-top: 1px solid var(--rule); max-height: 44vh; }
   .transfer { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; gap: 16px; }

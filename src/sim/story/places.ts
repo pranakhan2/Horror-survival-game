@@ -12,6 +12,8 @@ import { AT_BASE_RADIUS } from './tuning';
 
 /** Tiles beyond a site's radius that still count as being there. */
 const SITE_MARGIN = 1;
+/** This many tiles joined together are taken to be part of the island at large. */
+const OPEN_GROUND_TILES = 80;
 const COMPASS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'] as const;
 
 export function siteById(ctx: SimContext, siteId: number): Site {
@@ -112,9 +114,31 @@ export function randomTileAround(
     const angle = rng.range(0, Math.PI * 2);
     const radius = rng.range(range.min, range.max);
     const tile = { x: Math.round(centre.x + Math.cos(angle) * radius), y: Math.round(centre.y + Math.sin(angle) * radius) };
-    if (isOpenGround(ctx, tile) && accept(tile)) return tile;
+    if (isOpenGround(ctx, tile) && accept(tile) && !isShutIn(ctx, tile)) return tile;
   }
   return null;
+}
+
+/**
+ * Whether a tile lies in a scrap of ground closed off from the rest of the island, such as a gap in
+ * the hull of the wreck. Nothing put there could ever be met. Measured by the room around the tile
+ * rather than by a walk from the player, who may be behind a barred door.
+ */
+function isShutIn(ctx: SimContext, tile: GridPoint): boolean {
+  const { size } = ctx.island;
+  const seen = new Set([tileIndex(size, tile.x, tile.y)]);
+  const ground: GridPoint[] = [tile];
+  for (let next = 0; next < ground.length; next++) {
+    if (ground.length >= OPEN_GROUND_TILES) return false;
+    const { x, y } = ground[next]!;
+    for (const beside of [{ x: x + 1, y }, { x: x - 1, y }, { x, y: y + 1 }, { x, y: y - 1 }]) {
+      const index = tileIndex(size, beside.x, beside.y);
+      if (seen.has(index) || !isWalkable(ctx, beside.x, beside.y)) continue;
+      seen.add(index);
+      ground.push(beside);
+    }
+  }
+  return true;
 }
 
 function isOpenGround(ctx: SimContext, tile: GridPoint): boolean {

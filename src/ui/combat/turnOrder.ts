@@ -27,6 +27,7 @@ export class TurnOrder {
     },
     element('span', { class: 'token__face' }, icon(combatant.ref.type === 'monster' ? 'creature' : 'person'), combatant.ref.type === 'monster' ? limbRing() : coinRing()),
     element('span', { class: 'token__name', text: combatant.name }),
+    index === acting && element('span', { class: 'token__turn', text: 'Acting now' }),
     element('span', { class: 'token__state', text: tagsOf(combatant)[0] ?? combatant.healthWord }))));
     this.element.children[acting]?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }

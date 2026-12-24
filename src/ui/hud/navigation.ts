@@ -23,7 +23,8 @@ export class Navigation {
   constructor(onOpen: (panel: PanelName) => void) {
     this.element = element('nav', { class: 'navigation' }, ...BUTTONS.map(({ panel, label, icon: name }) => {
       const node = element('button', { class: 'navigation__button', attributes: { type: 'button', 'data-panel': panel }, onClick: () => onOpen(panel) },
-        icon(name), element('span', { class: 'navigation__label', text: label }), panel === 'journal' ? eye() : element('span', { class: 'news-dot' }), grip());
+        icon(name), element('span', { class: 'navigation__label', text: label }), panel === 'journal' && eye(),
+        element('span', { class: 'news-tag', text: panel === 'character' ? 'Talent' : 'New' }), grip());
       this.buttons.set(panel, node);
       return node;
     }));

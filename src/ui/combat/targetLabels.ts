@@ -30,7 +30,7 @@ export class TargetLabels {
   private addAttack(option: AttackOption, isAimed: boolean): void {
     const canDoIt = !isAimed || option.canAim;
     const [first, second] = isAimed ? [option.aimedHitChance, option.hitChance] : [option.hitChance, option.aimedHitChance];
-    this.add(option.target, option.tile, canDoIt ? percent(first) : 'Too tired to aim',
+    this.add(option.target, option.tile, canDoIt ? `${percent(first)} to hit` : 'Too tired to aim',
       [isAimed ? `unaimed ${percent(second)}` : `aimed ${percent(second)}`, ...option.modifiers.map(describeModifier)]);
   }
 

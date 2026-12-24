@@ -13,10 +13,8 @@
 .vital--health .meter__fill { background: var(--health); }
 .vital--sanity .meter__fill { background: var(--sanity); }
 .vital.is-worrying .vital__number { color: var(--danger); }
-.vital__trend { position: absolute; right: -34px; width: 20px; height: 20px; visibility: hidden; filter: drop-shadow(0 1px 2px #000); }
-.vital__trend.is-shown { visibility: visible; }
-.vital__trend.is-rising { color: var(--good); }
-.vital__trend.is-falling { color: var(--danger); }
+.vitals__trend { min-height: 16px; font-size: 13px; line-height: 16px; color: var(--good); }
+.vitals__trend.is-falling { color: var(--danger); }
 
 .clock { position: absolute; top: var(--edge-top); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 360px; padding: 4px 44px 12px; text-align: center; background: radial-gradient(closest-side, rgb(var(--slate) / 0.66), rgb(var(--slate) / 0.48) 62%, transparent); }
 .clock__row { display: flex; align-items: center; gap: 9px; }
@@ -28,11 +26,12 @@
 .clock__objective { min-height: 44px; padding: 3px 10px; border: 0; background: none; color: #dcd2b8; font: italic 16px/1.3 var(--display); text-shadow: inherit; text-wrap: balance; cursor: pointer; }
 
 .navigation { position: absolute; top: var(--edge-top); right: var(--edge-right); display: flex; gap: 6px; }
-.navigation__button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 58px; height: 56px; border: 1px solid var(--gold-dim); border-radius: 2px; background: var(--slab); box-shadow: var(--slab-edge); cursor: pointer; }
+.navigation__button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 66px; height: 56px; border: 1px solid var(--gold-dim); border-radius: 2px; background: var(--slab); box-shadow: var(--slab-edge); cursor: pointer; }
+.navigation__button > span:not(.news-tag) { position: relative; z-index: 1; text-shadow: 0 0 4px #000, 0 0 4px #000; }
 .navigation__button:active, .quick-slot:active { filter: brightness(1.3); }
 .navigation__label { font-size: 12.5px; line-height: 1; }
-.navigation__button .news-dot { display: none; position: absolute; top: 6px; right: 9px; }
-.navigation__button.has-news .news-dot { display: block; }
+.navigation__button .news-tag { display: none; position: absolute; top: -7px; left: 50%; transform: translateX(-50%); z-index: 1; }
+.navigation__button.has-news .news-tag { display: block; }
 
 .log { position: absolute; left: var(--edge-left); bottom: var(--edge-bottom); width: min(380px, 40vw); max-height: 146px; padding-top: 22px; display: flex; flex-direction: column-reverse; overflow: hidden; cursor: pointer; mask-image: linear-gradient(transparent, #000 22px); }
 .log__lines { flex: none; display: flex; flex-direction: column; gap: 4px; }
@@ -48,16 +47,26 @@
 .log.is-expanded .log__line { opacity: 1; }
 
 .hud__corner { position: absolute; right: var(--edge-right); bottom: var(--edge-bottom); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.quick-slots { display: flex; gap: 6px; }
-.quick-slot { position: relative; display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; border: 1px solid var(--gold-dim); border-radius: 2px; background: var(--slab); box-shadow: var(--slab-edge); cursor: pointer; }
+.hud__tools { display: flex; align-items: flex-end; gap: 8px; }
+.hud__debug { min-height: 48px; }
+
+/* Bottom right: what is in hand, and what can be used in a hurry. Every button is named. */
+.quick-slots { display: flex; align-items: stretch; gap: 8px; }
+.slot-group { display: flex; flex-direction: column; padding: 3px 6px 6px; border: 1px solid var(--rule); border-radius: 3px; background: var(--stains), rgb(var(--slate) / 0.8); }
+.slot-group__heading { padding: 1px 2px 3px; font: 600 14.5px/1.2 var(--display); font-variant-caps: small-caps; letter-spacing: 0.06em; color: var(--gold); }
+.slot-group__slots { flex: 1; display: flex; gap: 5px; }
+.quick-slot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 86px; min-height: 88px; padding: 6px 4px; border: 1px solid var(--gold-dim); border-radius: 2px; background: var(--slab); box-shadow: var(--slab-edge); color: var(--text); text-align: center; cursor: pointer; }
 .quick-slot .icon { width: 28px; height: 28px; }
-.quick-slot.is-lit { color: var(--accent); border-color: var(--accent); }
-.quick-slot__fuel { --fill: 1; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--accent) calc(var(--fill) * 100%), rgb(0 0 0 / 0.5) 0); }
-.hud__tools, .hud__turning { display: flex; gap: 6px; }
-.hud__turn { opacity: 0.82; }
+.quick-slot__name { font: 600 13.5px/1.15 var(--sans); }
+.quick-slot__note { font-size: 12.5px; line-height: 1.15; color: var(--text-soft); }
+.quick-slot.is-lit { border-color: var(--accent); }
+.quick-slot.is-lit .icon, .quick-slot.is-lit .quick-slot__note { color: var(--accent); }
+.quick-slot.is-spent, .quick-slot:disabled { opacity: 0.55; }
+.quick-slot.is-empty { border-style: dashed; background: none; box-shadow: none; opacity: 0.8; }
+.hud__turn { flex-direction: column; gap: 2px; min-width: 64px; min-height: 52px; padding: 5px 8px; font-size: 13.5px; }
 .context-actions { display: flex; gap: 8px; }
 
-.hud.is-fighting .clock, .hud.is-fighting .quick-slots, .hud.is-fighting .context-actions { display: none; }
+.hud.is-fighting .clock, .hud.is-fighting .slot-group--hand, .hud.is-fighting .context-actions { display: none; }
 
 .toasts { position: absolute; z-index: 40; left: 50%; top: 36%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(440px, 88vw); }
 .toast { padding: 10px 18px; border: 1px solid var(--rule); border-radius: 4px; background: rgb(var(--slate) / 0.94); font: 17px/1.35 var(--display); text-align: center; border-color: var(--gold-dim); border-radius: 2px; animation: toast 4.5s forwards; }
@@ -81,13 +90,20 @@
   .clock { top: calc(var(--edge-top) + 70px); }
 }
 @media (max-width: 700px) {
-  .vitals { width: 140px; padding: 8px 10px; }
-  .vital { grid-template-columns: 1fr 22px 26px; }
-  .vital__label { position: absolute; width: 1px; height: 1px; overflow: hidden; }
-  .navigation { gap: 3px; flex-wrap: wrap; justify-content: flex-end; max-width: 165px; }
+  .vitals { width: 178px; padding: 8px 10px; }
+  .vital { grid-template-columns: 46px 1fr 22px 26px; gap: 5px; }
+  .navigation { gap: 3px; flex-wrap: wrap; justify-content: flex-end; max-width: 165px; row-gap: 9px; }
   .navigation__button { width: 52px; height: 50px; }
   .clock { top: calc(var(--edge-top) + 108px); width: 92vw; }
-  .log { bottom: calc(var(--edge-bottom) + 66px); max-height: 100px; width: calc(100vw - 150px); }
+  .quick-slots { width: calc(100vw - 16px); gap: 5px; margin-right: calc(8px - var(--edge-right)); }
+  .slot-group { padding: 2px 4px 4px; }
+  .slot-group--hand { flex: 2; }
+  .slot-group--use { flex: 3; }
+  .slot-group__slots { gap: 3px; }
+  .quick-slot { flex: 1 1 0; width: auto; min-width: 0; min-height: 92px; padding: 5px 1px; }
+  .quick-slot__name { font-size: 12px; letter-spacing: -0.01em; }
+  .quick-slot__note { font-size: 12px; }
+  .log { bottom: calc(var(--edge-bottom) + 134px); max-height: 100px; width: calc(100vw - 190px); }
   .banner { top: 32%; }
   .banner__content { padding: 12px 40px; }
   .banner__title { font-size: 27px; }

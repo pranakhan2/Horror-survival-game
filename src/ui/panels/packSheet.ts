@@ -2,11 +2,12 @@
 import type { ItemId } from '../../content/ids';
 import { ITEMS } from '../../content/items';
 import {
-  availableRecipes, craft, dropItem, equipLight, equipWeapon, inventoryCapacity, isPlayerHome, moveToStash,
-  stashCapacity, takeFromStash, useItem,
+  availableRecipes, craft, dropItem, inventoryCapacity, isPlayerHome, moveToStash,
+  stashCapacity, takeFromStash,
 } from '../../sim/gameplay';
 import { countItem } from '../../sim/inventory';
 import { element, fillWith } from '../dom';
+import { carryLightAndTell, useAndTell, wieldAndTell } from '../itemActions';
 import { itemIcon } from '../itemIcons';
 import type { UiContext } from '../uiContext';
 import { button, quantityStepper, sectionHeading, tabRow } from '../widgets/button';
@@ -16,14 +17,15 @@ import { costList, factList, itemFacts, itemRow, itemSlot } from './itemSlots';
 
 type PackTab = 'carried' | 'crafting' | 'stash';
 
-export function createPackSheet(ui: UiContext): Sheet {
+/** `firstItem` is the one looked at to begin with. */
+export function createPackSheet(ui: UiContext, firstItem?: ItemId): Sheet {
   const { context } = ui.game;
   const { player, base } = context.state;
   const isAtStash = isPlayerHome(context);
   const toolbar = element('div', { class: 'sheet__toolbar' });
   const body = element('div', { class: 'sheet__body' });
   let tab: PackTab = 'carried';
-  let selected: ItemId | null = player.inventory[0]?.item ?? null;
+  let selected: ItemId | null = firstItem ?? player.inventory[0]?.item ?? null;
   let dropQuantity: number | null = null;
 
   const draw = (): void => {
@@ -54,11 +56,23 @@ export function createPackSheet(ui: UiContext): Sheet {
       element('header', { class: 'item-detail__header' }, itemIcon(item, 'icon item-detail__icon'),
         element('h3', { text: name }), element('span', { class: 'item-detail__count', text: `×${countItem(player.inventory, item)}` })),
       element('p', { class: 'prose prose--small', text: description }),
-      factList(itemFacts(item)),
+      factList(itemFacts(ui.game.state, item)),
       dropQuantity === null ? drawItemActions(item) : drawDropping(item));
   };
 
   const act = (succeeded: boolean): void => { if (succeeded) dropQuantity = null; draw(); };
+
+  /** Quick use is the row of three at the bottom right of the screen. */
+  const changeQuickUse = (item: ItemId): void => {
+    const { name } = ITEMS[item];
+    if (ui.quickUse.has(item)) {
+      ui.quickUse.remove(item);
+      ui.notify(`${name} no longer has a place in quick use`);
+      return;
+    }
+    const displaced = ui.quickUse.add(item);
+    ui.notify(displaced ? `${name} takes the place of ${ITEMS[displaced].name} in quick use` : `${name} will stay in quick use, at the bottom right`);
+  };
 
   const drawItemActions = (item: ItemId): HTMLElement => {
     const { weapon, light, use, category } = ITEMS[item];
@@ -66,14 +80,15 @@ export function createPackSheet(ui: UiContext): Sheet {
     const isLightHeld = player.equippedLight === item;
     const isKept = category === 'key' || category === 'story';
     return element('div', { class: 'actions' },
-      use && button({ label: 'Use', kind: 'primary', onPress: () => act(ui.attempt(useItem(context, item))) }),
+      use && button({ label: 'Use', kind: 'primary', onPress: () => act(useAndTell(ui, item)) }),
+      use && button({ label: ui.quickUse.has(item) ? 'Stop keeping in quick use' : 'Keep in quick use', onPress: () => { changeQuickUse(item); draw(); } }),
       weapon && button({
         label: isWielded ? 'Put away' : 'Take in hand', kind: isWielded ? 'plain' : 'primary',
-        onPress: () => act(ui.attempt(equipWeapon(context, isWielded ? null : item))),
+        onPress: () => act(wieldAndTell(ui, isWielded ? null : item)),
       }),
       light && button({
         label: isLightHeld ? 'Put away' : 'Carry this light', kind: isLightHeld ? 'plain' : 'primary',
-        onPress: () => act(ui.attempt(equipLight(context, isLightHeld ? null : item))),
+        onPress: () => act(carryLightAndTell(ui, isLightHeld ? null : item)),
       }),
       isAtStash && button({ label: 'Stash', onPress: () => act(ui.attempt(moveToStash(context, item))) }),
       !isKept && button({ label: 'Drop', kind: 'quiet', onPress: () => { dropQuantity = 1; draw(); } }));

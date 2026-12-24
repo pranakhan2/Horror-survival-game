@@ -12,7 +12,8 @@
 .token--monster .token__face { color: #e29a86; }
 .token--player .token__face { color: var(--accent); }
 .token--survivor .token__face { color: #a9cbc4; }
-.token__name { max-width: 104px; font-size: 13.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.token__name { max-width: 104px; font-size: 13.5px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.token__turn { font: 700 12.5px/1.1 var(--sans); color: var(--accent); }
 .token__state { font-size: 12.5px; line-height: 1.2; color: var(--text-soft); white-space: nowrap; }
 .token--wounded .token__state, .token--failing .token__state { color: var(--danger); }
 
@@ -52,8 +53,9 @@
   .combat__buttons { display: grid; grid-template-columns: repeat(5, 1fr); width: calc(100vw - 20px); }
   .action { width: auto; min-height: 60px; }
   .action--end { grid-column: span 2; }
-  .hud.is-fighting .log { bottom: calc(var(--edge-bottom) + 212px); width: calc(100vw - 150px); max-height: 84px; }
-  .hud.is-fighting .hud__corner { bottom: calc(var(--edge-bottom) + 200px); }
+  .hud.is-fighting .log { bottom: calc(var(--edge-bottom) + 254px); width: calc(100vw - 172px); max-height: 84px; }
+  .hud.is-fighting .hud__corner { bottom: calc(var(--edge-bottom) + 254px); }
+  .hud.is-fighting .quick-slots { display: none; } /* "Use item" on the bar does the same */
 }
 
 .swap-sign { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 11px; border: 1px solid #8fb8cf; border-radius: 4px; background: rgb(var(--slate) / 0.88); color: #c5dfee; font-size: 14.5px; white-space: nowrap; pointer-events: auto; cursor: pointer; }

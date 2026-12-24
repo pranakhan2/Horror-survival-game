@@ -16,3 +16,10 @@
   .map__cartouche { left: 12px; top: 12px; padding: 7px 14px; }
   .map__zoom { bottom: max(14px, env(safe-area-inset-bottom)); flex-direction: row; }
 }
+
+.map__key { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 4px; padding: 9px 14px; border: 1px solid #5b4c34; background: rgb(222 211 180 / 0.93); font-size: 14px; pointer-events: none; }
+.map__key li { display: flex; align-items: center; gap: 8px; }
+.map__key svg { width: 18px; height: 18px; }
+@media (max-width: 700px) {
+  .map__key { left: 8px; bottom: calc(max(14px, env(safe-area-inset-bottom))); padding: 6px 9px; font-size: 13px; gap: 2px; }
+}

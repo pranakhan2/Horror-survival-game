@@ -31,6 +31,12 @@ describe('the order of lessons', () => {
 
   it('begins with walking, looking and what to do next, and then waits', () => expect(allDue(CALM)).toEqual(['move', 'look', 'objective']));
 
+  it('explains the weapon, light and quick-use buttons before the map', () => {
+    const due = allDue(situation({ deeds: deeds({ tilesWalked: 8 }) }));
+    expect(due).toContain('hands');
+    expect(due.indexOf('hands')).toBeLessThan(due.indexOf('map'));
+  });
+
   it('never gives a lesson twice', () => expect(nextLesson(CALM, new Set(['move', 'look', 'objective']))).toBeNull());
 
   it('speaks of the watchers only until the house is reached, and of the base only after', () => {
@@ -60,6 +66,11 @@ describe('the first fight', () => {
     expect(allDue(inFight(secondRound))).toEqual(expect.arrayContaining(['fight.aim', 'fight.provoke']));
     expect(allDue(inFight(secondRound))).not.toContain('fight.shove');
     expect(allDue(inFight(secondRound, { deeds: deeds({ fightsFinished: 1 }) }))).toEqual(expect.arrayContaining(['fight.shove', 'fight.throw']));
+  });
+
+  it('explains what quick use costs in a fight once the player is hurt', () => {
+    expect(allDue(inFight({}, { healthShare: 0.8 }))).toContain('fight.use');
+    expect(allDue(inFight({}))).not.toContain('fight.use');
   });
 
   it('says nothing about exploring during a fight, nor about points while others act', () => {

@@ -1,5 +1,5 @@
 /**
- * Remembers which journal entries have been read, for the unread dots. This is a
+ * Remembers which journal entries have been read, for the "New" tags. This is a
  * convenience of the interface, so it lives beside the save rather than in it.
  */
 const STORAGE_KEY = 'horror-survival-game/read-entries';
@@ -22,7 +22,7 @@ export class ReadingMarks {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ gameKey: this.gameKey, keys: [...this.readKeys] }));
     } catch {
-      // Without storage the dots simply return next time.
+      // Without storage the tags simply return next time.
     }
   }
 

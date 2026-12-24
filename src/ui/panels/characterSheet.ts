@@ -26,7 +26,7 @@ export function createCharacterSheet(ui: UiContext): Sheet {
           element('p', { class: 'benefit', text: background.benefit })),
         element('section', { class: 'experience' },
           element('div', { class: 'section-heading' }, element('h3', { text: `Level ${player.level}` }),
-            element('span', { class: 'count', text: needed === null ? 'As far as it goes' : `${Math.floor(experience)} of ${needed}` })),
+            element('span', { class: 'count', text: needed === null ? 'As far as it goes' : `${Math.floor(experience)} of ${needed} to level ${player.level + 1}` })),
           meter(needed === null ? 1 : experience / needed, 'meter--experience'),
           element('p', { class: 'hint', text: 'You learn by finding places, reading what was left, and helping people.' })),
         player.unspentPerkPoints > 0 && drawChooser(),

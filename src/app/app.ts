@@ -3,6 +3,7 @@ import { Game } from '../game/game';
 import { deleteStoredGame, loadStoredGame } from '../game/saveSlot';
 import { type ActionResult, deserialiseGameState } from '../sim/gameplay';
 import { nextPaint } from '../ui/dom';
+import { QuickUseChoices } from '../ui/quickUse';
 import { ReadingMarks } from '../ui/readingMarks';
 import { createErrorScreen } from '../ui/screens/error';
 import { createLoadingScreen } from '../ui/screens/loading';
@@ -45,6 +46,7 @@ export class App {
     await this.showLoading();
     deleteStoredGame();
     ReadingMarks.clear();
+    QuickUseChoices.clear();
     await this.play(() => Game.startNew(seed, difficulty, background), true);
   }
 

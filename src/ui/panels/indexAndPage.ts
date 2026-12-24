@@ -56,7 +56,7 @@ export function indexAndPage({ groups, emptyText, selectedKey, onRead }: IndexAn
       },
       element('span', { class: 'reading__title', text: entry.title }),
       entry.subtitle && element('span', { class: 'reading__subtitle', text: entry.subtitle }),
-      entry.isUnread && !read.has(entry.key) && element('span', { class: 'news-dot' }))),
+      entry.isUnread && !read.has(entry.key) && element('span', { class: 'news-tag', text: 'New' }))),
     ]));
     index.scrollTop = scrollTop;
   };

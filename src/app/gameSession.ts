@@ -26,6 +26,7 @@ import { createMenuSheet } from '../ui/panels/menuSheet';
 import { createPackSheet } from '../ui/panels/packSheet';
 import { createShelterSheet } from '../ui/panels/shelterSheet';
 import { storyChoiceCard } from '../ui/panels/storyCards';
+import { QuickUseChoices } from '../ui/quickUse';
 import { ReadingMarks } from '../ui/readingMarks';
 import { ArrivalSequence } from '../ui/screens/arrival';
 import { createEpilogue } from '../ui/screens/epilogue';
@@ -331,7 +332,7 @@ export class GameSession {
       notify: (text) => this.toasts.show(text),
       loadGame: this.options.onLoad,
       panels: new PanelHost(this.root), curtain: new Curtain(), banner: new Banner(),
-      readingMarks: new ReadingMarks(game.state.seed),
+      readingMarks: new ReadingMarks(game.state.seed), quickUse: new QuickUseChoices(game.state.seed),
       attempt: (result: ActionResult) => {
         if (!result.ok) this.toasts.show(result.reason);
         return result.ok;

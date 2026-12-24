@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "playthrough": "vite-node tools/playthrough.ts"
   },
   "dependencies": {
     "three": "^0.170.0"

@@ -1,8 +1,7 @@
-/** Health and sanity, top left: two slim bars, and which way the mind is going. */
+/** Health and sanity, top left: two slim bars, and in words which way the mind is going. */
 import { sanityChangePerMinute } from '../../sim/gameplay';
 import type { Game } from '../../game/game';
 import { element, setText, setVariable } from '../dom';
-import { icon } from '../icons';
 import { cradle, eye } from '../ornament/ornaments';
 
 /** Change per game minute below which sanity counts as holding steady. */
@@ -13,15 +12,13 @@ const WORRYING_SHARE = 0.3;
 export class Vitals {
   private readonly health = new VitalBar('Health', 'health');
   private readonly sanity = new VitalBar('Sanity', 'sanity');
-  private readonly rising = icon('rising', 'icon vital__trend is-rising');
-  private readonly falling = icon('falling', 'icon vital__trend is-falling');
+  private readonly trend = element('p', { class: 'vitals__trend' });
   private readonly eye = eye();
-  readonly element = element('div', { class: 'vitals' }, cradle(), this.health.element, this.sanity.element);
+  readonly element = element('div', { class: 'vitals' }, cradle(), this.health.element, this.sanity.element, this.trend);
 
   constructor(private readonly game: Game) {
     this.eye.classList.add('vital__eye');
     this.sanity.element.lastElementChild!.before(this.eye);
-    this.sanity.element.append(this.rising, this.falling);
   }
 
   update(): void {
@@ -30,8 +27,10 @@ export class Vitals {
     this.sanity.show(player.sanity, player.maxSanity);
     this.stare(player.sanity / player.maxSanity);
     const change = sanityChangePerMinute(this.game.context);
-    this.rising.classList.toggle('is-shown', change > STEADY_RATE && player.sanity < player.maxSanity);
-    this.falling.classList.toggle('is-shown', change < -STEADY_RATE);
+    const isFalling = change < -STEADY_RATE;
+    const isRising = change > STEADY_RATE && player.sanity < player.maxSanity;
+    setText(this.trend, isFalling ? 'Sanity is falling' : isRising ? 'Sanity is rising' : '');
+    this.trend.classList.toggle('is-falling', isFalling);
   }
 
   /** As the mind goes the eye opens wider, and its pupil closes to a slit. */

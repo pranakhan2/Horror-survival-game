@@ -30,7 +30,7 @@ import { directStory, onPlayerCollapsed } from './storyteller';
 import { moveSurvivors } from './survivorMovement';
 import { onSurvivorDied, populateSurvivors, revealMissingNearPlayer } from './survivors';
 import { raiseTension } from './tension';
-import { readUnclePage } from './trueLine';
+import { countPagesOnTheShelf, pagesTakenOffTheShelf, readUnclePage } from './trueLine';
 import { TENSION } from './tuning';
 
 /** People, conversations, quests, the main story, the base and the storyteller. */
@@ -103,11 +103,14 @@ function listenToHandling(ctx: SimContext): void {
   const { events, island } = ctx;
   events.on('itemAcquired', ({ item, quantity }) => {
     if (item === 'ritual_fragment') onFragmentAcquired(ctx);
-    if (item === 'journal_page') for (let i = 0; i < quantity; i++) readUnclePage(ctx);
+    if (item === 'journal_page') for (let i = pagesTakenOffTheShelf(ctx); i < quantity; i++) readUnclePage(ctx);
     if (item === 'journal_page') countPagesForSeal(ctx);
     lookAround(ctx);
   });
-  events.on('itemLost', () => refreshAllQuests(ctx));
+  events.on('itemLost', ({ item }) => {
+    if (item === 'journal_page') countPagesOnTheShelf(ctx);
+    refreshAllQuests(ctx);
+  });
   events.on('containerOpened', ({ interactableId }) => {
     revealStowedItems(ctx, interactableId);
     onPieceUncovered(ctx, interactableId);

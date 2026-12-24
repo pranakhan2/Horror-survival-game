@@ -3,6 +3,8 @@ import type { ItemStack } from '../../content/defs';
 import type { ItemId } from '../../content/ids';
 import { ITEMS } from '../../content/items';
 import { element } from '../dom';
+import type { GameState } from '../../sim/types';
+import { restoredBy } from '../itemActions';
 import { itemIcon } from '../itemIcons';
 import { percent } from '../wording';
 
@@ -24,8 +26,8 @@ export function itemSlot(stack: ItemStack | null, options: SlotOptions = {}): HT
   },
   itemIcon(stack.item, 'icon slot__icon'),
   element('span', { class: 'slot__name', text: name }),
-  stack.quantity > 1 && element('span', { class: 'slot__quantity', text: String(stack.quantity) }),
-  options.isEquipped && element('span', { class: 'slot__equipped', attributes: { title: 'In use' } }));
+  stack.quantity > 1 && element('span', { class: 'slot__quantity', text: `×${stack.quantity}` }),
+  options.isEquipped && element('span', { class: 'slot__equipped', text: 'In use' }));
 }
 
 /** A full-width row: icon, name, quantity. Tapping it moves the stack. */
@@ -38,7 +40,7 @@ export function itemRow(stack: ItemStack, onPress: () => void, actionLabel: stri
 }
 
 /** What an item does, as label and value pairs. */
-export function itemFacts(item: ItemId): { label: string; value: string }[] {
+export function itemFacts(state: GameState, item: ItemId): { label: string; value: string }[] {
   const { weapon, use, light } = ITEMS[item];
   const facts: { label: string; value: string }[] = [];
   if (weapon) {
@@ -53,8 +55,9 @@ export function itemFacts(item: ItemId): { label: string; value: string }[] {
     facts.push({ label: 'Light', value: `${light.radius} tiles` });
     if (light.fuel) facts.push({ label: 'Burns', value: `${ITEMS[light.fuel.item].name}, ${Math.round(light.fuel.minutesPerUnit / 60 * 10) / 10} hours each` });
   }
-  if (use?.heal) facts.push({ label: 'Health', value: `+${use.heal}` });
-  if (use?.restoreSanity) facts.push({ label: 'Sanity', value: `+${use.restoreSanity}` });
+  const { heal, restoreSanity } = restoredBy(state, item);
+  if (heal > 0) facts.push({ label: 'Health', value: `+${heal}` });
+  if (restoreSanity > 0) facts.push({ label: 'Sanity', value: `+${restoreSanity}` });
   if (use) facts.push({ label: 'In a fight', value: `${use.actionCost} action points` });
   return facts;
 }
@@ -68,6 +71,6 @@ export function costList(cost: readonly ItemStack[], owned: (item: ItemId) => nu
   return element('ul', { class: 'cost' }, ...cost.map(({ item, quantity }) => {
     const have = owned(item);
     return element('li', { class: have >= quantity ? 'cost__part' : 'cost__part is-short' },
-      itemIcon(item), element('span', { text: `${ITEMS[item].name} ${Math.min(have, 99)}/${quantity}` }));
+      itemIcon(item), element('span', { text: `${ITEMS[item].name} ${Math.min(have, 99)} of ${quantity}` }));
   }));
 }

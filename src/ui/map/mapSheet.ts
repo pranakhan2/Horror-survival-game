@@ -9,6 +9,7 @@ import { button } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
 import { paintChart } from './cartography';
 import { drawCompass, drawHomeMark, drawLabels, drawNeatLine, drawPersonMark, drawPlayerArrow, drawQuestMark, type MapLabel } from './mapMarks';
+import { mapKey } from './mapKey';
 import { paintUnexplored } from './unexplored';
 
 /** Closest zoom, in CSS pixels per tile. The furthest, at which the map opens, just fits the whole island. */
@@ -45,9 +46,9 @@ export function createMapSheet(ui: UiContext): Sheet {
   const body = element('div', { class: 'sheet__body map' }, surface,
     element('div', { class: 'map__cartouche' }, element('span', { text: island.name }), element('small', { text: 'from my own observation' })),
     element('div', { class: 'map__zoom' },
-      button({ label: '+', class: 'map__zoom-button', onPress: () => zoomTowardsPlayer(ZOOM_STEP) }),
-      button({ label: '−', class: 'map__zoom-button', onPress: () => zoom(1 / ZOOM_STEP) })),
-    placeCard);
+      button({ label: '+', spokenLabel: 'Closer', class: 'map__zoom-button', onPress: () => zoomTowardsPlayer(ZOOM_STEP) }),
+      button({ label: '−', spokenLabel: 'Further away', class: 'map__zoom-button', onPress: () => zoom(1 / ZOOM_STEP) })),
+    mapKey(), placeCard);
 
   const toScreen = ({ x, y }: GridPoint): GridPoint => ({
     x: (x - camera.x) * camera.scale + canvas.clientWidth / 2, y: (y - camera.y) * camera.scale + canvas.clientHeight / 2,
@@ -137,7 +138,7 @@ export function createMapSheet(ui: UiContext): Sheet {
     fillWith(placeCard, site && element('div', { class: 'map__place-card' },
       element('span', { class: 'map__place-name', text: site.name }),
       button({ label: 'Walk here', kind: 'primary', onPress: () => { ui.panels.closeSheet(); ui.walkTo(site.centre); } }),
-      button({ label: 'Not now', icon: 'close', iconOnly: true, kind: 'quiet', onPress: () => select(null) })));
+      button({ label: 'Not now', kind: 'quiet', onPress: () => select(null) })));
     requestDraw();
   };
 

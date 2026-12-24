@@ -50,6 +50,7 @@ export function createBaseSheet(ui: UiContext): Sheet {
         figure('Defence', String(summary.defence)), figure('Beds', `${summary.beds.used} of ${summary.beds.total}`),
         figure('Built', `${summary.structures.length} of ${island.buildPlots.length}`),
         summary.residents.length > 0 && figure('Spirits', moraleInWords(summary.averageMorale))),
+      element('p', { class: 'hint', text: 'Defence is how well the house would stand up to an attack. A barred door, boarded windows, barricades and people on guard all raise it.' }),
       sectionHeading('Rest'),
       isHome ? restControls(ui) : element('p', { class: 'hint', text: 'You will only sleep behind a door you know. Go inside first.' }),
       sectionHeading('Door and windows'),
@@ -96,6 +97,7 @@ export function createBaseSheet(ui: UiContext): Sheet {
       yardPlan(island.buildPlots, island.buildings[island.familyHomeBuildingId]!.footprint, {
         isTaken, isChosen: (plot) => plot.id === chosenPlot?.id, onChoose: choose,
       }),
+      element('p', { class: 'hint', text: 'North is at the top. Each number is a place to build. Those marked Built are taken.' }),
       element('div', { class: 'actions' },
         button({ label: `Build it here`, kind: 'primary', icon: 'hammer', disabled: !chosenPlot, onPress: build }),
         button({ label: 'Something else', onPress: () => { stopPlacing(); draw(); } })));
@@ -118,15 +120,21 @@ export function createBaseSheet(ui: UiContext): Sheet {
       ...dailyProduction.map((line) => element('p', { class: 'hint', text: line })));
   };
 
-  const jobPicker = (survivorId: number, current: SurvivorJob): HTMLElement =>
-    element('div', { class: 'segments segments--wrap' }, ...JOBS.map((job) => {
+  /** The jobs a resident could do, and beneath them why any that are greyed out cannot be chosen. */
+  const jobPicker = (survivorId: number, current: SurvivorJob): HTMLElement => {
+    const refusals = new Set<string>();
+    const choices = JOBS.map((job) => {
+      const refusal = job === current ? undefined : ui.story.jobRefusal(survivorId, job);
+      if (refusal !== undefined) refusals.add(refusal);
       const node = element('button', {
         class: `segment${job === current ? ' is-selected' : ''}`, attributes: { type: 'button', 'aria-pressed': String(job === current) },
         onClick: () => { ui.attempt(ui.story.assignJob(survivorId, job)); draw(); },
       }, JOB_LABELS[job]);
-      node.disabled = job !== current && ui.story.jobRefusal(survivorId, job) !== undefined;
+      node.disabled = refusal !== undefined;
       return node;
-    }));
+    });
+    return element('div', {}, element('div', { class: 'segments segments--wrap' }, ...choices), refusals.size > 0 && element('p', { class: 'hint', text: [...refusals].join(' ') }));
+  };
 
   draw();
   return { id: 'base', title: 'Home', className: 'sheet--side', ornament: 'signs', toolbar, body, onClose: stopPlacing };
@@ -178,7 +186,7 @@ function yardPlan(plots: readonly BuildPlot[], house: { x: number; y: number; w:
     }),
     ...plots.map((plot, index) => {
       const node = element('button', {
-        class: `yard__plot${options.isChosen(plot) ? ' is-selected' : ''}`, text: String(index + 1),
+        class: `yard__plot${options.isChosen(plot) ? ' is-selected' : ''}`, text: options.isTaken(plot) ? 'Built' : String(index + 1),
         attributes: { type: 'button', 'aria-label': `Plot ${index + 1}` },
         variables: place(plot.tile.x + PLOT_SIZE / 2, plot.tile.y + PLOT_SIZE / 2), onClick: () => options.onChoose(plot),
       });

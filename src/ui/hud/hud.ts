@@ -37,7 +37,7 @@ export class Hud {
     this.vitals = new Vitals(ui.game);
     this.clock = new Clock(ui, () => actions.openPanel('journal'));
     this.navigation = new Navigation(actions.openPanel);
-    this.quickSlots = new QuickSlots(ui, () => actions.openPanel('pack'));
+    this.quickSlots = new QuickSlots(ui);
     this.contextActions = new ContextActions(ui.game, ui.story, actions.openShelter, actions.decide);
     this.debugButton = button({ label: 'Debug', icon: 'debug', class: 'hud__debug', onPress: actions.openDebug });
     this.element = element('div', { class: 'hud' },
@@ -46,9 +46,11 @@ export class Hud {
         this.contextActions.element,
         element('div', { class: 'hud__tools' },
           this.debugButton,
-          element('div', { class: 'hud__turning' },
-            button({ label: 'Turn the view left', icon: 'turnLeft', iconOnly: true, class: 'hud__turn', onPress: () => actions.turnCamera(-1) }),
-            button({ label: 'Turn the view right', icon: 'turnRight', iconOnly: true, class: 'hud__turn', onPress: () => actions.turnCamera(1) }))),
+          element('section', { class: 'slot-group hud__turning', attributes: { 'aria-label': 'Turn view' } },
+            element('h3', { class: 'slot-group__heading', text: 'Turn view' }),
+            element('div', { class: 'slot-group__slots' },
+              button({ label: 'Left', icon: 'turnLeft', class: 'hud__turn', onPress: () => actions.turnCamera(-1) }),
+              button({ label: 'Right', icon: 'turnRight', class: 'hud__turn', onPress: () => actions.turnCamera(1) })))),
         this.quickSlots.element));
   }
 

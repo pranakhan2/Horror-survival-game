@@ -71,8 +71,8 @@ export const LESSONS: readonly Lesson[] = [
     isDue: onTurn((fight) => fight.round >= 2 && fight.canAttack), target: ui('[data-action="aim"]'),
   },
   {
-    id: 'fight.provoke', group: 'fighting', title: 'Amber ground', text: 'If you step away from an enemy beside you, it gets a free attack. Amber tiles warn you of this. Tap one twice if you still want to go.',
-    isDue: onTurn((fight) => fight.round >= 2 && fight.provokingTile !== null), target: place((now) => now.fight?.provokingTile),
+    id: 'fight.provoke', group: 'fighting', title: 'Amber ground', text: 'If you step away from an enemy beside you, it gets a free attack. Striped amber tiles warn you of this. Tap one twice if you still want to go.',
+    isDue: onTurn((fight) => fight.provokingTile !== null), target: place((now) => now.fight?.provokingTile),
   },
   {
     id: 'fight.guard', group: 'fighting', title: 'Guard', text: 'Guard ends your turn, but you get a free attack on the first enemy that comes close. It works well in a doorway.',
@@ -87,8 +87,8 @@ export const LESSONS: readonly Lesson[] = [
     isDue: onTurn((fight, now) => fight.round >= 3 || now.healthShare < 0.5), target: ui('[data-action="flee"]'),
   },
   {
-    id: 'fight.use', group: 'fighting', title: 'Using things in a fight', text: 'You can use a bandage or other remedy here. It costs action points, so choose your moment.',
-    isDue: onTurn((_, now) => now.hasRemedy && now.healthShare < 0.7), target: ui('[data-action="use"]'),
+    id: 'fight.use', group: 'fighting', title: 'Using things in a fight', text: 'You can use a remedy or eat in a fight, but it costs action points. The cost is written beside each one. Tap Use item to see everything you carry.',
+    isDue: onTurn((_, now) => now.hasRemedy && now.healthShare < 0.9), target: ui('.slot-group--use, [data-action="use"]'),
   },
   {
     id: 'fight.colour', group: 'tactics', title: 'The Colour', text: 'Ordinary weapons do little to the Colour. Throw an Elder Sign at it. It harms your sanity, not your body, so do not stay near it.',
@@ -144,12 +144,16 @@ export const LESSONS: readonly Lesson[] = [
     isDone: (now, shown) => now.deeds.tilesWalked >= shown.deeds.tilesWalked + 3,
   },
   {
-    id: 'look', group: 'basics', title: 'Looking around', text: 'Drag with one finger to look around, and pinch to move closer or further away. The two buttons with curved arrows turn the view.',
+    id: 'look', group: 'basics', title: 'Looking around', text: 'Drag with one finger to look around, and pinch to move closer or further away. The Turn view buttons, Left and Right, turn it round so you can see behind things.',
     isDue: exploring(() => true), target: ui('.hud__turning'),
   },
   {
     id: 'objective', group: 'basics', title: 'What to do next', text: 'The line at the top always tells you what to do next. Tap it to read more in your journal.',
     isDue: exploring(() => true), target: ui('.clock__objective'),
+  },
+  {
+    id: 'hands', group: 'basics', title: 'Your weapon, light and quick use', text: 'In hand shows your weapon and your light: tap to change weapon, or to turn the light on or off. Quick use holds remedies and food: tap one to use it. Hold a finger on any button to read about it.',
+    isDue: exploring((now) => now.deeds.tilesWalked >= 5), target: ui('.quick-slots'),
   },
   {
     id: 'map', group: 'basics', title: 'The map', text: 'Open the map. The arrow is you, and the thick dark lines are roads. Tap a place you know, then Walk here.',
@@ -169,7 +173,7 @@ export const LESSONS: readonly Lesson[] = [
     isDone: (now, shown) => now.deeds.containersOpened > shown.deeds.containersOpened,
   },
   {
-    id: 'pack', group: 'basics', title: 'Your pack', text: 'What you find goes into your pack. Open it to use things, to choose a weapon, or to drop what you do not need.',
+    id: 'pack', group: 'basics', title: 'Your pack', text: 'What you find goes into your pack. Open it to use things, to choose a weapon, or to drop what you do not need. Keep in quick use puts a remedy at the bottom right of the screen.',
     isDue: exploring((now) => now.deeds.itemsFound > 0), target: ui('[data-panel="pack"]'), isDone: opened('pack'),
   },
   {
@@ -186,11 +190,11 @@ export const LESSONS: readonly Lesson[] = [
     isDue: exploring((now) => now.healthShare < 0.95 || now.sanityShare < 0.95 || now.playSeconds > PLAY_SECONDS_BEFORE_VITALS), target: ui('.vitals'),
   },
   {
-    id: 'light', group: 'survival', title: 'Your light', text: 'Tap the light button to turn your light on or off. Being in the dark lowers sanity, but a light makes you easier to see. The thin bar shows how much fuel is left.',
+    id: 'light', group: 'survival', title: 'Your light', text: 'Tap this button to turn your light on or off. It says which it is, and how much fuel is left. The dark lowers sanity, but a light makes you easier to see.',
     isDue: exploring((now) => now.hasLight && (now.isDark || now.isDuskNear)), target: ui('[data-slot="light"]'),
   },
   {
-    id: 'night', group: 'survival', title: 'Night', text: 'It will soon be dark. More creatures come out at night, and they are bolder. Try to be indoors with the door barred.',
+    id: 'night', group: 'survival', title: 'Night', text: 'The small sun beside the clock is sinking, and it will soon be dark. More creatures come out at night, and they are bolder. Try to be indoors with the door barred.',
     isDue: exploring((now) => now.isDuskNear || now.isDark), target: ui('.clock__row'),
   },
 

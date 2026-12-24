@@ -2,13 +2,14 @@
 import type { ItemId } from '../../content/ids';
 import { ITEMS } from '../../content/items';
 import {
-  attemptFlee, combatBrace, combatGuard, combatUseItem, endTurn, equipWeapon, fleeChance, isPlayerTurn, throwableTiles,
+  attemptFlee, combatBrace, combatGuard, endTurn, equipWeapon, fleeChance, isPlayerTurn, throwableTiles,
 } from '../../sim/gameplay';
-import { UNARMED_WEAPON } from '../../sim/gameplay/tuning';
+import { SHOVE_ACTION_COST, UNARMED_WEAPON } from '../../sim/gameplay/tuning';
 import { PLAYER_ACTION_POINTS } from '../../sim/types';
 import { type Child, element, fillWith } from '../dom';
 import { type IconName, icon } from '../icons';
 import { cornerLimbs } from '../ornament/ornaments';
+import { effectInWords, pointsInWords, useAndTell } from '../itemActions';
 import { itemIcon } from '../itemIcons';
 import type { UiContext } from '../uiContext';
 import { percent } from '../wording';
@@ -75,12 +76,12 @@ export class ActionBar {
     return [
       { id: 'weapon', label: weaponName(equippedWeapon), note: attackCost(equippedWeapon), icon: equippedWeapon ? itemIcon(equippedWeapon) : icon('shove'), onPress: () => this.chooseWeapon() },
       { id: 'aim', label: 'Aim', note: '+1 point', icon: 'aim', isOn: isAttacking && mode.aimed, onPress: () => this.setMode({ type: 'attack', aimed: !(isAttacking && mode.aimed) }) },
-      { id: 'shove', label: 'Shove', icon: 'shove', isOn: mode.type === 'shove', onPress: () => this.setMode(mode.type === 'shove' ? { type: 'attack', aimed: false } : { type: 'shove' }) },
-      { id: 'throw', label: 'Throw', icon: 'throwing', isOn: mode.type === 'throw', onPress: () => this.chooseThrow(mode) },
-      { id: 'use', label: 'Use', icon: 'pills', onPress: () => this.chooseRemedy() },
-      { id: 'guard', label: 'Guard', icon: 'guard', onPress: () => attempt(combatGuard(context)) },
-      { id: 'brace', label: 'Brace', icon: 'brace', onPress: () => attempt(combatBrace(context)) },
-      { id: 'flee', label: 'Flee', note: percent(fleeChance(context)), icon: 'flee', onPress: () => attempt(attemptFlee(context)) },
+      { id: 'shove', label: 'Shove', note: pointsInWords(SHOVE_ACTION_COST), icon: 'shove', isOn: mode.type === 'shove', onPress: () => this.setMode(mode.type === 'shove' ? { type: 'attack', aimed: false } : { type: 'shove' }) },
+      { id: 'throw', label: 'Throw', note: 'Choose', icon: 'throwing', isOn: mode.type === 'throw', onPress: () => this.chooseThrow(mode) },
+      { id: 'use', label: 'Use item', note: 'Choose', icon: 'bandage', onPress: () => this.chooseRemedy() },
+      { id: 'guard', label: 'Guard', note: 'Ends turn', icon: 'guard', onPress: () => attempt(combatGuard(context)) },
+      { id: 'brace', label: 'Brace', note: 'Ends turn', icon: 'brace', onPress: () => attempt(combatBrace(context)) },
+      { id: 'flee', label: 'Flee', note: `${percent(fleeChance(context))} chance`, icon: 'flee', onPress: () => attempt(attemptFlee(context)) },
       { id: 'end', label: 'End turn', icon: 'endTurn', class: 'action--end', onPress: () => attempt(endTurn(context)) },
     ];
   }
@@ -90,7 +91,7 @@ export class ActionBar {
     const { player } = game.state;
     const weapons: (ItemId | null)[] = [...player.inventory.map((stack) => stack.item).filter((item) => ITEMS[item].weapon), null];
     this.tray.toggle('weapon', 'In hand', [...new Set(weapons)].map((item) => ({
-      item, note: item === player.equippedWeapon ? 'In hand' : item ? `${ITEMS[item].weapon!.actionCost} points a blow` : '',
+      item, note: item === player.equippedWeapon ? 'In hand' : item ? `${pointsInWords(ITEMS[item].weapon!.actionCost)} a blow` : '',
       isSelected: item === player.equippedWeapon, onChoose: () => attempt(equipWeapon(game.context, item)),
     })));
   }
@@ -104,15 +105,15 @@ export class ActionBar {
     const throwable = [...new Set(state.player.inventory.map((stack) => stack.item))]
       .filter((item) => throwableTiles(context, item).length > 0);
     this.tray.toggle('throw', 'Throw what?', throwable.map((item) => ({
-      item, note: 'Then tap the ground', onChoose: () => this.setMode({ type: 'throw', item }),
+      item, note: `${ITEMS[item].weapon ? `${pointsInWords(ITEMS[item].weapon.actionCost)}. ` : ''}Then tap the ground`, onChoose: () => this.setMode({ type: 'throw', item }),
     })));
   }
 
   private chooseRemedy(): void {
-    const { game, attempt } = this.ui;
+    const { game } = this.ui;
     const remedies = [...new Set(game.state.player.inventory.map((stack) => stack.item))].filter((item) => ITEMS[item].use);
     this.tray.toggle('use', 'Use what?', remedies.map((item) => ({
-      item, note: `${ITEMS[item].use!.actionCost} points`, onChoose: () => attempt(combatUseItem(game.context, item)),
+      item, note: `${effectInWords(game.state, item)}, ${pointsInWords(ITEMS[item].use!.actionCost)}`, onChoose: () => useAndTell(this.ui, item),
     })));
   }
 }
@@ -129,8 +130,7 @@ function createAction({ id, label, note, icon: picture, isOn, class: extraClass,
 
 /** "2 points": what one ordinary attack takes. */
 function attackCost(weapon: ItemId | null): string {
-  const cost = weapon ? ITEMS[weapon].weapon!.actionCost : UNARMED_WEAPON.actionCost;
-  return `${cost} points`;
+  return pointsInWords(weapon ? ITEMS[weapon].weapon!.actionCost : UNARMED_WEAPON.actionCost);
 }
 
 function weaponName(weapon: ItemId | null): string {
@@ -141,5 +141,5 @@ function promptFor(mode: CombatMode, actionPointsLeft: number): string {
   if (mode.type === 'shove') return 'Tap something beside you';
   if (mode.type === 'throw') return `Tap where to throw the ${ITEMS[mode.item].name.toLowerCase()}`;
   if (actionPointsLeft === 0) return 'Nothing left in you this turn';
-  return mode.aimed ? 'Take your time. Tap a target' : 'Your turn';
+  return `${mode.aimed ? 'Tap a target to aim at' : 'Your turn'}: ${pointsInWords(actionPointsLeft)} left`;
 }
