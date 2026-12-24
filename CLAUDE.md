@@ -16,6 +16,8 @@ Casual, exploratory, about looking and finding. Not a roguelike: the default dif
 collapse is a setback, not the end. Difficulty levels live in `src/sim/difficulty.ts`; any number that makes
 the game harder or easier should be scaled through `difficultyOf(state)`.
 
+The target length is 16 to 24 hours; `docs/PACING.md` is the plan for how that time is filled.
+
 ## Commands
 
 - `npm run dev`: dev server

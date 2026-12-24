@@ -1,0 +1,79 @@
+# Pacing: a 16 to 24 hour game
+
+The owner's target is 16 to 24 hours of play from the dock to an ending, at a casual,
+exploratory pace. That length has to come from things worth doing, not from walking
+further or grinding. This document is the shared plan; every system should agree with it.
+
+## Shape of a playthrough (about 20 hours for a thorough player on Islander)
+
+| Part | Hours | What the player does |
+|---|---|---|
+| **Act I – Homecoming** | 1.5–2 | Dock, the road, the silent village, one frightened survivor, the house. Establish the base, light a fire, bar the door, survive the first night, open the uncle's study. No serious combat before the house. |
+| **Act II – The Four Pieces** | 12–15 | Four chapters, one per piece of the seal, each 2.5–3.5 hours, playable in any order the player can unlock. Side arcs run between them. |
+| **Act III – The Gate** | 2–3 | Assemble the seal, prepare, go to the ring, choose an ending. |
+| Side arcs (optional) | 3–5 | Survivors' personal stories, the radio tower, the stone ring, the remaining base. |
+
+A game day lasts 48 real minutes (`GAME_MINUTES_PER_SECOND = 0.5`), so a full game is
+roughly 20–30 island days. Nothing in the fiction should promise a fixed date
+(the ferry returns "when it is called", not "in a week").
+
+## Act II chapters
+
+Each chapter belongs to one region and has the same five beats, so it feels like a short
+story of its own: **an approach problem** (something must be found, made or built before
+the place can be entered), **a site puzzle**, **a person** whose story belongs there,
+**a guardian** encounter that rewards preparation and tactics, and **the piece**.
+
+| Chapter | Region | Approach problem | Puzzle | Guardian |
+|---|---|---|---|---|
+| **The Chapel** | church, cemetery, crypt | church key (in the village), crypt key (in the church) | the hymnal: verse order opens the crypt's inner door (code lock; clues in the Order's tracts) | ghouls from the tunnels under the graves |
+| **The Light** | lighthouse headland | lighthouse key; generator needs fuel and a fuse | restart the generator, climb, relight the lamp | a Deep One on the shore below |
+| **The Wreck** | shipwreck, fishing camp | rope and a repaired rowboat or boarding plank (built at the workbench) | the captain's safe (code from the ship's log, scattered as notes) | the Changed who crewed her |
+| **The Marsh** | marsh shrines, deep marsh | Elder Sign wards (crafted; needs salt, candles and the workbench) | cleanse the outer shrines in the right order to reach the inner one | Shoggoth-spawn, and a Colour over the water |
+
+Lighting the lamp in **The Light** visibly thins the fog island-wide and makes travel
+safer; it is the natural first chapter but not forced.
+
+**The base and the people are structural, not optional.** Chapters need things only the
+base provides: a workbench (wards, the boarding plank, lockpicks), the radio set, storage
+for materials, and at least two specialists among the residents (for example a mechanic
+for the generator, the ex-congregant or the priest for the hymnal). The player should
+never be told "reach level N"; gates are always a thing to find, make, build or learn.
+
+## Threads that run across chapters
+
+- **The stone ring.** Five rune signs; one clue to their order is found in each chapter
+  and one in the uncle's study. Solving it grants a lasting boon and is required for the
+  seal ending.
+- **The corrected line.** The uncle's three journal pages together give the line of the
+  chant that must be spoken. Needed for the seal ending.
+- **The radio tower.** Generator, a radio part, then the set at the base: calls the ferry
+  back and opens the escape ending.
+- **Personal stories.** Every survivor has a chain of two or three quests (about 20–30
+  minutes each) that reveals who they were on the night of the rite. One of them sent the
+  funeral notice.
+- **The base.** A complete base should take most of the game: costs and scavenging yields
+  are tuned so that all eleven structures are standing only late in Act II.
+
+## Act III
+
+Assemble the seal in the study (all four pieces, the corrected line, the ring's boon).
+The approach to the ritual site is the hardest ground on the island; allies, wards and a
+fortified fallback matter. Then the choice: seal the gate, leave on the ferry if it was
+called, or, at low sanity, accept the inheritance.
+
+## Tuning targets
+
+- Level cap 12, reached near the end of Act II; roughly a level every 90 minutes.
+- Storyteller incidents: 3–5 per game day (a day is now twice as long in real time).
+- A first-time player should always have one clear main objective and two or three
+  optional ones in the journal.
+- Playtime is recorded in `GameState.playSeconds` and shown on the save and at the ending.
+
+## Measuring it
+
+Two tools keep this honest:
+
+- **Debug mode** (`?debug=1`, or the toggle in Settings) for jumping around a long game.
+- **The autoplayer** (`npm run playthrough`), a headless bot that plays whole games on many
+  seeds and reports the real-time length of each act and chapter.

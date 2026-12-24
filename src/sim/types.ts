@@ -18,8 +18,8 @@ import type { DifficultyLevel } from './difficulty';
 // Tuning constants shared by every system
 // ---------------------------------------------------------------------------
 
-/** Game minutes that pass per real second while exploring. A full day lasts 24 real minutes. */
-export const GAME_MINUTES_PER_SECOND = 1;
+/** Game minutes that pass per real second while exploring. A full day lasts 48 real minutes. See docs/PACING.md. */
+export const GAME_MINUTES_PER_SECOND = 0.5;
 /** The ferry lands in the grey late afternoon. */
 export const START_MINUTE_OF_DAY = 16 * 60;
 export const DAWN_MINUTE = 6 * 60;
@@ -346,6 +346,8 @@ export interface GameState {
   difficulty: DifficultyLevel;
   /** State of the gameplay random generator, so reloading does not re-roll fate. */
   rngState: number;
+  /** Real seconds of active play so far (not counting time paused or in menus). Shown on saves and at the ending. */
+  playSeconds: number;
   /** Game minutes since midnight before arrival. Minute of day = `clockMinutes % MINUTES_PER_DAY`. */
   clockMinutes: number;
 
