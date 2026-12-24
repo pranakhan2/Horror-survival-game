@@ -7,6 +7,7 @@
  * Warm glows are registered here so they can dim by day and burn at night.
  */
 import * as THREE from 'three';
+import { PALETTE } from '../palette';
 import type { Atmosphere, SurfaceFeatures } from './atmosphere';
 
 const SCENERY_ROUGHNESS = 0.92;
@@ -15,6 +16,8 @@ const WARM_GLOW_RATIO = 1.3;
 /** Boost for glowing surfaces so they cross the bloom threshold. */
 const GLOW_INTENSITY_BOOST = 1.7;
 
+/** Emissive strength of a lit window at night, before the shared boost. */
+const LIT_WINDOW_INTENSITY = 0.75;
 /** Colour multiplier for containers that have been emptied. */
 const SPENT_DARKENING = 0.5;
 
@@ -47,12 +50,12 @@ export class SurfaceMaterials {
   constructor(private readonly atmosphere: Atmosphere) {}
 
   /** The shared matte material for baked, vertex-coloured geometry. */
-  paintedSurface(features: SurfaceFeatures, side: THREE.Side = THREE.FrontSide): THREE.MeshStandardMaterial {
-    const key = `${featureKey(features)}|${side}`;
+  paintedSurface(features: SurfaceFeatures, side: THREE.Side = THREE.FrontSide, flatShading = true): THREE.MeshStandardMaterial {
+    const key = `${featureKey(features)}|${side}|${flatShading}`;
     let material = this.vertexColoured.get(key);
     if (!material) {
       material = new THREE.MeshStandardMaterial({
-        vertexColors: true, flatShading: true, roughness: SCENERY_ROUGHNESS, metalness: 0, side,
+        vertexColors: true, flatShading, roughness: SCENERY_ROUGHNESS, metalness: 0, side,
       });
       this.atmosphere.patch(material, features);
       this.vertexColoured.set(key, material);
@@ -70,6 +73,19 @@ export class SurfaceMaterials {
       this.vertexColoured.set(key, material);
     }
     return material;
+  }
+
+  /** Window glass with lamplight behind it: dark by day, burning after dusk. */
+  litGlass(source: THREE.MeshStandardMaterial, features: SurfaceFeatures): THREE.MeshStandardMaterial {
+    const key = `lit|${featureKey(features)}|${source.uuid}`;
+    const existing = this.adopted.get(key);
+    if (existing instanceof THREE.MeshStandardMaterial) return existing;
+    const glass = source.clone();
+    glass.emissive.setHex(PALETTE.glassLit);
+    glass.emissiveIntensity = LIT_WINDOW_INTENSITY;
+    this.prepare(glass, features);
+    this.adopted.set(key, glass);
+    return glass;
   }
 
   /** A dimmer version of a baked material, for containers already searched. */
@@ -124,6 +140,7 @@ export class SurfaceMaterials {
   }
 
   private prepare(material: THREE.Material, features: SurfaceFeatures): void {
+    if (material instanceof THREE.MeshBasicMaterial) this.atmosphere.patch(material, { ...features, hasRim: false });
     if (!(material instanceof THREE.MeshStandardMaterial)) return;
     this.atmosphere.patch(material, features);
     const isStaticCopy = !features.hasRim;

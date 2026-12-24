@@ -156,8 +156,8 @@ describe('sanity', () => {
 });
 
 describe('endings', () => {
-  it.each([['health', 'died'], ['sanity', 'lost_mind']] as const)('no %s left means %s, once', (field, ending) => {
-    const game = createTestGame();
+  it.each([['health', 'died'], ['sanity', 'lost_mind']] as const)('no %s left means %s, once, when collapse is final', (field, ending) => {
+    const game = createTestGame('test', undefined, 'harrowed');
     game.context.state.player[field] = 0;
     runFor(game, 1);
     expect(game.context.state.ending).toBe(ending);

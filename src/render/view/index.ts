@@ -19,6 +19,7 @@ import { HeightField } from './heightField';
 import { Highlights } from './highlights';
 import { Interactables } from './interactables';
 import { LampGlow, LightPool } from './lampGlow';
+import { LighthouseBeam } from './lighthouseBeam';
 import { Lighting } from './lighting';
 import { smoothstep } from './maths';
 import { Picker } from './picking';
@@ -57,6 +58,9 @@ const MINIMUM_SCENERY_REACH = 27;
 const SPRITE_CAPACITY = 700;
 /** Height of the player's chest above the ground: scenery hiding this point thins out. */
 const SUBJECT_HEIGHT = 0.7;
+/** Brightness swing of the ritual fog, and its speed in radians per second. */
+const RITUAL_PULSE = 0.14;
+const RITUAL_PULSE_RATE = 0.7;
 const PLAYER_KEY = 'player';
 
 export function createWorldView(
@@ -85,7 +89,8 @@ export function createWorldView(
   const scenery = new Scenery(island, models, ground, materials);
   const buildings = new Buildings(island, models, ground, materials, atmosphere);
   const lamps = new LampGlow([...scenery.lampSpots, ...buildings.lampSpots], ground, atmosphere);
-  const interactables = new Interactables(island, models, ground, materials, lamps);
+  const beam = new LighthouseBeam(atmosphere);
+  const interactables = new Interactables(island, models, ground, materials, lamps, buildings.greatLamps, beam);
   const setPieces = new SetPieces(island, models, ground, materials, lamps);
   const entities = new Entities(models, ground, materials, atmosphere);
   const highlights = new Highlights(ground);
@@ -97,7 +102,7 @@ export function createWorldView(
 
   scene.add(
     terrain, groundCover.group, water.mesh, scenery.group, buildings.group, interactables.group, setPieces.group,
-    entities.group, highlights.mesh, lamps.pools, sprites.mesh, lights.group, lighting.group,
+    entities.group, highlights.mesh, lamps.pools, beam.mesh, sprites.mesh, lights.group, lighting.group,
   );
   if (fogBanks) scene.add(fogBanks.mesh);
 
@@ -121,6 +126,8 @@ export function createWorldView(
     if (player) uniforms.atmosphereSubject.value.copy(player).setY(player.y + SUBJECT_HEIGHT);
     const { lampStrength, fogColour } = lighting.ambience;
     uniforms.atmosphereLampScatter.value.setRGB(0.055, 0.031, 0.012).multiplyScalar(smoothstep(0.1, 1, lampStrength));
+    // The ritual fog swells and fades slowly, as if something under it were breathing.
+    uniforms.atmosphereRitualColour.value.multiplyScalar(1 + RITUAL_PULSE * Math.sin(time * RITUAL_PULSE_RATE));
     background.copy(fogColour);
   };
 
@@ -152,6 +159,7 @@ export function createWorldView(
       effects.update(step, sprites, lights);
       sprites.commit();
       lights.commit();
+      beam.update(time, lampStrength);
       highlights.update(time);
       updateAtmosphere();
 
@@ -194,7 +202,7 @@ export function createWorldView(
     dispose() {
       terrain.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose(); });
       for (const part of [
-        groundCover, water, scenery, buildings, lamps, interactables, setPieces, entities, highlights,
+        groundCover, water, scenery, buildings, lamps, beam, interactables, setPieces, entities, highlights,
         sprites, lighting, materials, atmosphere, ground, postProcessing,
       ]) part.dispose();
       fogBanks?.dispose();

@@ -115,14 +115,16 @@ export const LOOT_TABLES: Record<LootTableId, LootTableDef> = {
 
 /**
  * Rolls the contents of a container. Each entry is drawn at most once, so a
- * cupboard never holds three revolvers. The same `rng` state gives the same loot.
+ * cupboard never holds three revolvers. `abundance` multiplies how many are drawn.
+ * The same `rng` state and arguments give the same loot.
  */
-export function rollLoot(tableId: LootTableId, richness: number, rng: Rng): ItemStack[] {
+export function rollLoot(tableId: LootTableId, richness: number, rng: Rng, abundance = 1): ItemStack[] {
   const definition = LOOT_TABLES[tableId];
   if (rng.chance(definition.emptyChance * (1 - richness * FULL_RICHNESS_EMPTY_REDUCTION))) return [];
 
-  const multiplier = 1 + richness * (FULL_RICHNESS_ROLL_MULTIPLIER - 1);
-  const rolls = Math.round(rng.int(definition.minRolls, definition.maxRolls) * multiplier);
+  const multiplier = (1 + richness * (FULL_RICHNESS_ROLL_MULTIPLIER - 1)) * abundance;
+  // Fractions of a roll become a chance of one more, so small tables feel the multiplier too.
+  const rolls = Math.floor(rng.int(definition.minRolls, definition.maxRolls) * multiplier + rng.next());
   let available = definition.entries.filter((candidate) => richness >= (candidate.minRichness ?? 0));
   const found: ItemStack[] = [];
   for (let roll = 0; roll < rolls && available.length > 0; roll++) {

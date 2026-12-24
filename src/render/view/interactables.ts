@@ -11,6 +11,7 @@ import type { BillboardBatch } from './billboards';
 import type { HeightField } from './heightField';
 import type { LampGlow } from './lampGlow';
 import { findGlow } from './lampGlow';
+import type { LighthouseBeam } from './lighthouseBeam';
 import { smoothstep } from './maths';
 import { createNoteModel } from './noteModel';
 import type { SurfaceMaterials } from './surfaceMaterials';
@@ -32,7 +33,7 @@ const ACTIVE_GLOW_BOOST = 3;
 const IDLE_GLOW_LEVEL = 0.15;
 
 type DeviceKind = DeviceSpot['kind'];
-const LAMP_LIKE_DEVICES: ReadonlySet<DeviceKind> = new Set<DeviceKind>(['generator', 'lighthouse_lamp', 'radio_transmitter']);
+const LAMP_LIKE_DEVICES: ReadonlySet<DeviceKind> = new Set<DeviceKind>(['generator', 'radio_transmitter']);
 const ELDRITCH_DEVICES: ReadonlySet<DeviceKind> = new Set<DeviceKind>(['rune_stone', 'ritual_altar', 'shrine']);
 
 export interface InteractableState {
@@ -68,6 +69,9 @@ export class Interactables {
     private readonly ground: HeightField,
     private readonly materials: SurfaceMaterials,
     private readonly lamps: LampGlow,
+    /** Where each lighthouse's great lamp hangs, by building id. */
+    private readonly greatLamps: ReadonlyMap<number, THREE.Vector3>,
+    private readonly beam: LighthouseBeam,
   ) {
     for (const spot of island.interactables) this.place(spot);
   }
@@ -189,6 +193,10 @@ export class Interactables {
     for (const glow of item.glowMaterials) {
       glow.material.emissiveIntensity = glow.idleIntensity * (activated ? ACTIVE_GLOW_BOOST : IDLE_GLOW_LEVEL);
     }
+    if (item.spot.kind === 'lighthouse_lamp') {
+      this.lightGreatLamp(item, activated);
+      return;
+    }
     const isLampLike = LAMP_LIKE_DEVICES.has(item.spot.kind);
     const isEldritch = ELDRITCH_DEVICES.has(item.spot.kind);
     const key = `interactable:${item.spot.id}`;
@@ -200,9 +208,19 @@ export class Interactables {
       position: item.glowPlace,
       colour: new THREE.Color(isEldritch ? PALETTE.eldritch : PALETTE.lamplight),
       buildingId: item.spot.buildingId,
-      size: item.spot.kind === 'lighthouse_lamp' ? 'beacon' : isLampLike ? 'lamp' : 'candle',
+      size: isLampLike ? 'lamp' : 'candle',
       alwaysLit: true,
     });
+  }
+
+  /** The lighthouse shines from its lantern room, not from wherever its switch stands. */
+  private lightGreatLamp(item: DrawnInteractable, isLit: boolean): void {
+    const { buildingId } = item.spot;
+    const place = (buildingId === null ? undefined : this.greatLamps.get(buildingId)) ?? item.glowPlace;
+    this.beam.shineFrom(isLit ? place : null);
+    this.lamps.setExtraSpot(`interactable:${item.spot.id}`, isLit
+      ? { position: place, colour: new THREE.Color(PALETTE.lamplight), buildingId: null, size: 'beacon', alwaysLit: true }
+      : null);
   }
 
   /** A slow wink of light, out of step with its neighbours. */

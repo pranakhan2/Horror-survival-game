@@ -5,11 +5,11 @@
  */
 import type { SimContext, SimSystem } from '../context';
 import { advanceClock, announceDawnsAndDusks } from './clock';
+import { resolveCollapse } from './collapse';
 import { discoverNearbySites } from './discovery';
 import { burnLight } from './light';
 import { updateMonsters } from './monsterBehaviour';
 import { populateGameplay } from './newGame';
-import { checkForEnding } from './playerCondition';
 import { updatePlayerMovement } from './playerMovement';
 import { updateSanity } from './sanity';
 import { MAX_STEP_SECONDS } from './tuning';
@@ -19,7 +19,7 @@ export const gameplaySystem: SimSystem = {
   populate: populateGameplay,
   update(context, seconds) {
     let secondsLeft = seconds;
-    while (secondsLeft > 0 && !context.state.combat && !checkForEnding(context)) {
+    while (secondsLeft > 0 && !context.state.combat && !resolveCollapse(context)) {
       const step = Math.min(secondsLeft, MAX_STEP_SECONDS);
       exploreFor(context, step);
       secondsLeft -= step;
@@ -36,5 +36,5 @@ function exploreFor(context: SimContext, seconds: number): void {
   updatePlayerMovement(context, seconds);
   updateSanity(context, minutes);
   updateMonsters(context, seconds);
-  checkForEnding(context);
+  resolveCollapse(context);
 }

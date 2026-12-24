@@ -2,6 +2,7 @@
 import { Rng } from '../../core/rng';
 import type { IslandData } from '../../world/types';
 import type { SimContext } from '../context';
+import { DEFAULT_DIFFICULTY, DifficultyLevel } from '../difficulty';
 import {
   GameState, PLAYER_MAX_HEALTH, PLAYER_MAX_SANITY, PlayerState, START_MINUTE_OF_DAY,
 } from '../types';
@@ -10,14 +11,18 @@ import { ITEMS, stackSizeOf } from '../../content/items';
 import { addItem } from '../inventory';
 import { revealAround } from './discovery';
 import { spawnMonster } from './monsters';
+import { chooseMonsterSpawns } from './population';
 import { rememberClock } from './scratchState';
 import { STARTING_KIT, STARTING_LIGHT, STARTING_WEAPON } from './tuning';
 
 /** A valid state for a new game with every field initialised, before any system has populated it. */
-export function createEmptyGameState(seed: string, island: IslandData): GameState {
+export function createEmptyGameState(
+  seed: string, island: IslandData, difficulty: DifficultyLevel = DEFAULT_DIFFICULTY,
+): GameState {
   return {
     version: 1,
     seed,
+    difficulty,
     rngState: new Rng(seed).fork('gameplay').state,
     clockMinutes: START_MINUTE_OF_DAY,
     player: createPlayer(island.playerStart),
@@ -49,7 +54,7 @@ export function populateGameplay(context: SimContext): void {
   state.combat = null;
   rememberClock(state);
   equipStartingKit(state.player);
-  for (const spawn of island.monsterSpawns) spawnMonster(context, spawn.kind, spawn.tile, { siteId: spawn.siteId });
+  for (const spawn of chooseMonsterSpawns(context)) spawnMonster(context, spawn.kind, spawn.tile, { siteId: spawn.siteId });
   revealAround(context, state.player.tile);
 }
 

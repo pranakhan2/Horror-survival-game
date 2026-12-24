@@ -352,8 +352,8 @@ describe('how fights end', () => {
     expect(state.player.health).toBeGreaterThan(0);
   });
 
-  it.each([['health', 'died'], ['sanity', 'lost_mind']] as const)('in defeat when %s runs out', (field, ending) => {
-    const game = createTestGame();
+  it.each([['health', 'died'], ['sanity', 'lost_mind']] as const)('in defeat when %s runs out and collapse is final', (field, ending) => {
+    const game = createTestGame('test', undefined, 'harrowed');
     const monster = spawnMonster(game.context, 'unraveled', { x: 21, y: 20 });
     startCombat(game.context, [monster.id]);
     for (let round = 0; round < 100 && game.context.state.combat; round++) {

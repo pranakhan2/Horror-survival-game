@@ -2,6 +2,7 @@
  * Turning a game into text and back. The state is already plain data; only the
  * explored map, a byte array, needs encoding.
  */
+import { DEFAULT_DIFFICULTY, DIFFICULTY_LEVELS, DifficultyLevel } from '../difficulty';
 import type { GameState } from '../types';
 
 const SAVE_VERSION: GameState['version'] = 1;
@@ -22,7 +23,12 @@ export function serialiseGameState(state: GameState): string {
 /** Decodes a saved game. Throws a readable error when the text is not one this version can load. */
 export function deserialiseGameState(json: string): GameState {
   const parsed = parseSave(json);
-  return { ...parsed, explored: base64ToBytes(parsed.explored) };
+  return { ...parsed, difficulty: knownDifficulty(parsed.difficulty), explored: base64ToBytes(parsed.explored) };
+}
+
+/** Saves from before difficulty existed play on at the default level. */
+function knownDifficulty(saved: DifficultyLevel | undefined): DifficultyLevel {
+  return DIFFICULTY_LEVELS.find((level) => level === saved) ?? DEFAULT_DIFFICULTY;
 }
 
 function parseSave(json: string): SavedGame {

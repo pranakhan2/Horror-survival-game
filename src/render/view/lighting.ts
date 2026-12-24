@@ -16,6 +16,8 @@ const MINIMUM_SHADOW_REACH = 18;
 const MAXIMUM_SHADOW_REACH = 32;
 /** How fast the light settles after a jump in time, per second. */
 const AMBIENCE_RATE = 2.5;
+/** How far the ritual fog's colour leans from its palette tone towards the eldritch glow, 0..1. */
+const RITUAL_UNNATURALNESS = 0.14;
 /** Glow the ritual fog keeps even at night, relative to its palette colour. */
 const RITUAL_SELF_GLOW = 0.28;
 
@@ -28,7 +30,7 @@ export class Lighting {
   private readonly sky = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
   private readonly goal: Ambience = createAmbience();
   private readonly direction = new THREE.Vector3(0, 1, 0);
-  private readonly ritualColour = new THREE.Color(PALETTE.fogRitual);
+  private readonly ritualColour = new THREE.Color(PALETTE.fogRitual).lerp(new THREE.Color(PALETTE.eldritch), RITUAL_UNNATURALNESS);
   private hasSettled = false;
 
   constructor(private readonly shadowMapSize: number) {

@@ -6,6 +6,7 @@ import { GridPoint, chebyshevDistance, distance, sameTile, tileIndex } from '../
 import type { ItemId } from '../../../content/ids';
 import { ITEMS } from '../../../content/items';
 import type { SimContext } from '../../context';
+import { difficultyOf } from '../../difficulty';
 import { findMonster } from '../../queries';
 import type { CombatantRef, MonsterState } from '../../types';
 import { ActionResult, SUCCESS, refuse } from '../actionResult';
@@ -111,7 +112,7 @@ export function fleeChance(context: SimContext): number {
   const chance = FLEE_BASE_CHANCE
     - (pursuers.length - 1) * FLEE_PENALTY_PER_EXTRA_ENEMY
     - (isHeld ? FLEE_PENALTY_WHEN_ADJACENT : 0);
-  return Math.max(FLEE_MIN_CHANCE, chance);
+  return Math.min(1, Math.max(FLEE_MIN_CHANCE, chance + difficultyOf(context.state).fleeBonus));
 }
 
 /**

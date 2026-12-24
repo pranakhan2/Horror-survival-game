@@ -5,12 +5,13 @@
 import { distance, sameTile } from '../../../core/grid';
 import { MONSTERS } from '../../../content/monsters';
 import type { SimContext } from '../../context';
+import { difficultyOf } from '../../difficulty';
 import { findMonster, findSurvivor, hasLineOfSight, livingMonsters, nearestFreeTile, occupantOf } from '../../queries';
 import { CombatantRef, MonsterState, PLAYER_ACTION_POINTS, SurvivorState } from '../../types';
 import { ActionResult, SUCCESS, refuse } from '../actionResult';
+import { resolveCollapse } from '../collapse';
 import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
-import { checkForEnding } from '../playerCondition';
 import { setGoalBeyondDoor, setRecoiling } from '../scratchState';
 import {
   COMBAT_JOIN_RANGE_TILES, FOLLOWER_ACTION_POINTS, MAX_COMBAT_ENEMIES, MONSTER_FLEE_CHANCE, MONSTER_FLEE_HEALTH_SHARE,
@@ -115,7 +116,7 @@ export function settleIfDecided(context: SimContext): boolean {
   if (!state.combat) return true;
   if (state.player.health <= 0 || state.player.sanity <= 0) {
     finishCombat(context, 'defeat');
-    checkForEnding(context);
+    resolveCollapse(context);
     return true;
   }
   if (enemiesInFight(state).length > 0) return false;
@@ -141,10 +142,15 @@ function bystanders(context: SimContext, triggering: readonly MonsterState[]): M
   const { state, island } = context;
   const range = (monster: MonsterState): number => distance(monster.tile, state.player.tile);
   return livingMonsters(state)
-    .filter((monster) => !triggering.includes(monster) && range(monster) <= COMBAT_JOIN_RANGE_TILES)
+    .filter((monster) => !triggering.includes(monster) && range(monster) <= joinRange(context))
     .filter((monster) => monster.mood === 'stalking'
       || (monster.mood === 'roaming' && hasLineOfSight(island, monster.tile, state.player.tile)))
     .sort((a, b) => range(a) - range(b));
+}
+
+/** How near a hostile thing must be to take part. Less watchful islands leave more of them out of it. */
+function joinRange(context: SimContext): number {
+  return COMBAT_JOIN_RANGE_TILES * difficultyOf(context.state).monsterAwareness;
 }
 
 function allyNearby(context: SimContext): SurvivorState | null {
@@ -231,7 +237,7 @@ function bringReinforcements(context: SimContext): void {
     if (isInFight(state, { type: 'monster', id: monster.id })) continue;
     if (distance(monster.tile, state.player.tile) > REINFORCEMENT_RANGE_TILES) continue;
     approachFight(context, monster);
-    if (distance(monster.tile, state.player.tile) > COMBAT_JOIN_RANGE_TILES) continue;
+    if (distance(monster.tile, state.player.tile) > joinRange(context)) continue;
     if (enemiesInFight(state).length >= MAX_COMBAT_ENEMIES) continue;
     joinFight(context, [monster]);
     events.emit('log', { text: 'Something else has heard, and comes in out of the fog.', tone: 'bad' });
@@ -240,7 +246,7 @@ function bringReinforcements(context: SimContext): void {
 
 function approachFight(context: SimContext, monster: MonsterState): void {
   haltMover(monster);
-  if (distance(monster.tile, context.state.player.tile) <= COMBAT_JOIN_RANGE_TILES) return;
+  if (distance(monster.tile, context.state.player.tile) <= joinRange(context)) return;
   const path = findMonsterPath(context, monster.tile, context.state.player.tile, 1) ?? [];
   const steps = path.slice(0, monsterActionPoints(monster));
   const destination = steps.reverse().find((tile) => !occupantOf(context.state, tile));

@@ -9,6 +9,7 @@ import { stackSizeOf } from '../../content/items';
 import { rollLoot } from '../../content/lootTables';
 import type { ContainerSpot } from '../../world/types';
 import type { SimContext } from '../context';
+import { difficultyOf } from '../difficulty';
 import { addItem, countItem, removeItem } from '../inventory';
 import type { ItemId } from '../../content/ids';
 import type { InteractableState } from '../types';
@@ -86,12 +87,12 @@ function openContainer(context: SimContext, container: ContainerSpot): void {
   context.events.emit('containerOpened', { interactableId: container.id });
 }
 
-/** Rolled from the game seed and the container's id alone, so the order of searching never changes what is found. */
+/** Rolled from the game seed, the container and the difficulty at the time, so the order of searching never changes what is found. */
 function rollContents(context: SimContext, container: ContainerSpot): ItemStack[] {
   const rng = new Rng(context.state.seed).fork(`container:${container.id}`);
   return [
     ...container.guaranteed.map((stack) => ({ ...stack })),
-    ...rollLoot(container.lootTable, container.richness, rng),
+    ...rollLoot(container.lootTable, container.richness, rng, difficultyOf(context.state).lootAbundance),
   ];
 }
 

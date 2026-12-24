@@ -6,6 +6,7 @@
 import { EventBus } from '../../src/core/events';
 import { GridPoint, Rect, tileIndex } from '../../src/core/grid';
 import { Rng } from '../../src/core/rng';
+import type { DifficultyLevel } from '../../src/sim/difficulty';
 import type { GameEventMap } from '../../src/sim/events';
 import type { SimContext } from '../../src/sim/context';
 import type { MonsterState, SurvivorState } from '../../src/sim/types';
@@ -110,12 +111,14 @@ const RECORDED_EVENTS: readonly (keyof GameEventMap)[] = [
   'log', 'playerArrived', 'siteDiscovered', 'buildingEntered', 'buildingLeft', 'doorUnlocked', 'dayBegan', 'nightFell',
   'itemAcquired', 'itemLost', 'itemUsed', 'itemCrafted', 'containerOpened', 'interactableUsed', 'codeLockPrompt',
   'combatStarted', 'combatEnded', 'turnStarted', 'attackResolved', 'monsterNoticedPlayer', 'monsterKilled',
-  'monsterSpawned', 'hallucinationDispelled', 'survivorDied', 'gameEnded',
+  'monsterSpawned', 'hallucinationDispelled', 'survivorDied', 'playerCollapsed', 'gameEnded',
 ];
 
-/** A new game on the fixture island, populated by the gameplay system, with its events recorded. */
-export function createTestGame(seed = 'test', island = createFixtureIsland()): TestGame {
-  const state = createEmptyGameState(seed, island);
+/** A new game on the fixture island at `islander` (multipliers of 1) unless told otherwise, populated by the gameplay system, with its events recorded. */
+export function createTestGame(
+  seed = 'test', island = createFixtureIsland(), difficulty: DifficultyLevel = 'islander',
+): TestGame {
+  const state = createEmptyGameState(seed, island, difficulty);
   const context: SimContext = { state, island, events: new EventBus<GameEventMap>(), rng: new Rng(state.rngState) };
   gameplaySystem.populate?.(context);
   const recorded: RecordedEvent[] = [];

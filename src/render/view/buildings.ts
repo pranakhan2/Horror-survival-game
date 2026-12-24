@@ -4,7 +4,7 @@
  * nearest the camera drop to waist height (see the cutaway in atmosphere.ts).
  */
 import * as THREE from 'three';
-import type { Building, IslandData } from '../../world/types';
+import type { Building, BuildingKind, IslandData } from '../../world/types';
 import { PALETTE } from '../palette';
 import type { ModelLibrary } from '../api';
 import type { Atmosphere } from './atmosphere';
@@ -17,11 +17,15 @@ import type { SurfaceMaterials } from './surfaceMaterials';
 const ROOF_FADE_SECONDS = 0.35;
 /** Window light is moved this far out from the wall so it falls on the ground outside, in tiles. */
 const WINDOW_LIGHT_OFFSET = 0.55;
+/** Buildings whose windows stay dark at night. */
+const UNLIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['lighthouse', 'crypt', 'ruin', 'shed', 'barn']);
 
 export class Buildings {
   readonly group = new THREE.Group();
   /** Lit windows and doorways, for the lamp system. */
   readonly lampSpots: LampSpot[] = [];
+  /** World position of each lighthouse's great lamp, by building id. */
+  readonly greatLamps = new Map<number, THREE.Vector3>();
 
   private readonly roofs = new Map<number, THREE.Object3D>();
   /** The building currently opened up, or closing again. */
@@ -42,14 +46,21 @@ export class Buildings {
         object.position.set(building.footprint.x, floor, building.footprint.y);
         this.group.add(object);
       };
-      place(bakedGroup(bakeModel(model.body, materials, { isWall: true })));
+      const hasLitWindows = !building.ruined && !UNLIT_KINDS.has(building.kind);
+      place(bakedGroup(bakeModel(model.body, materials, { isWall: true }, { hasLitWindows })));
       if (model.roof) {
-        const roof = bakedGroup(bakeModel(model.roof, materials, { isRoof: true }));
+        const roof = bakedGroup(bakeModel(model.roof, materials, { isRoof: true }, { hasLitWindows }));
         this.roofs.set(building.id, roof);
         place(roof);
       }
-      if (!building.ruined) {
-        for (const point of model.lightPoints) this.lampSpots.push(windowLamp(building, point, floor));
+      const lightPoints = [...model.lightPoints];
+      if (building.kind === 'lighthouse') {
+        // The great lamp comes first in the list, and stays dark until the player lights it.
+        const greatLamp = lightPoints.shift();
+        if (greatLamp) this.greatLamps.set(building.id, greatLamp.clone().add(new THREE.Vector3(building.footprint.x, floor, building.footprint.y)));
+      }
+      if (hasLitWindows) {
+        for (const point of lightPoints) this.lampSpots.push(windowLamp(building, point, floor));
       }
     }
   }
@@ -97,6 +108,6 @@ function windowLamp(building: Building, localPoint: THREE.Vector3, floor: number
     position: new THREE.Vector3(x + localPoint.x, floor + localPoint.y, y + localPoint.z).addScaledVector(outward, WINDOW_LIGHT_OFFSET),
     colour: new THREE.Color(PALETTE.lamplight),
     buildingId: null,
-    size: building.kind === 'lighthouse' && localPoint.y > 5 ? 'beacon' : 'window',
+    size: 'window',
   };
 }

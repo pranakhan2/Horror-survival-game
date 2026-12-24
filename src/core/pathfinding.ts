@@ -89,9 +89,15 @@ export function findPath(start: GridPoint, goal: GridPoint, options: PathOptions
   estimatedTotal[startIndex] = heuristic(start.x, start.y);
   open.push(startIndex);
 
+  // A tile can sit in the heap several times (once per improvement to its cost);
+  // only its first, cheapest visit is expanded, and only that counts towards the limit.
+  const expanded = new Uint8Array(size * size);
   let expansions = 0;
-  while (!open.isEmpty && expansions++ < maxExpansions) {
+  while (!open.isEmpty && expansions < maxExpansions) {
     const current = open.pop();
+    if (expanded[current]) continue;
+    expanded[current] = 1;
+    expansions++;
     const cx = current % size;
     const cy = (current - cx) / size;
 

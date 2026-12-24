@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { chebyshevDistance, distance } from '../src/core/grid';
 import type { ItemId, MonsterKind } from '../src/content/ids';
+import type { DifficultyLevel } from '../src/sim/difficulty';
 import {
   attackableTargets, combatAttack, combatMove, endTurn, isPlayerTurn, reachableTiles, spawnMonster, startCombat, stepCombat,
 } from '../src/sim/gameplay';
@@ -18,6 +19,8 @@ interface Scenario {
   enemies: MonsterKind[];
   weapon?: { item: ItemId; ammunition?: ItemId; rounds?: number };
   withFollower?: boolean;
+  /** Defaults to `islander`, where every multiplier is 1. */
+  difficulty?: DifficultyLevel;
 }
 
 interface Outcome {
@@ -38,7 +41,7 @@ function takeSimpleAction({ context }: TestGame): void {
 }
 
 function fightOnce(scenario: Scenario, seed: string): { won: boolean; healthLost: number } {
-  const game = createTestGame(seed);
+  const game = createTestGame(seed, undefined, scenario.difficulty ?? 'islander');
   const { state } = game.context;
   if (scenario.weapon) {
     state.player.inventory.push({ item: scenario.weapon.item, quantity: 1 });
@@ -47,12 +50,19 @@ function fightOnce(scenario: Scenario, seed: string): { won: boolean; healthLost
   }
   if (scenario.withFollower) addFollower(game);
   const ids = scenario.enemies.map((kind, index) => spawnMonster(game.context, kind, { x: 23, y: 19 + index * 2 }).id);
+  let outcome: string | null = null;
+  let healthLost = 0;
+  // Read at the end of the fight: a rescued player is patched up straight afterwards.
+  game.context.events.on('combatEnded', (ended) => {
+    outcome = ended.outcome;
+    healthLost = state.player.maxHealth - state.player.health;
+  });
   startCombat(game.context, ids);
   for (let action = 0; action < MAX_ACTIONS && state.combat; action++) {
     if (isPlayerTurn(game.context)) takeSimpleAction(game);
     else stepCombat(game.context);
   }
-  return { won: state.combat === null && state.ending === null, healthLost: 100 - state.player.health };
+  return { won: outcome === 'victory', healthLost };
 }
 
 function simulate(scenario: Scenario): Outcome {
@@ -73,6 +83,7 @@ describe('balance', () => {
     ['the starting kit survives two ghouls more often than not', { enemies: ['gaunt_hound', 'gaunt_hound'] }, { win: [0.6, 1], lost: [25, 65] }],
     ['two of the changed at once are a mistake', { enemies: ['fogwalker', 'fogwalker'] }, { win: [0.5, 0.92], lost: [50, 95] }],
     ['a shoggoth-spawn is a desperate business with a tire iron', { enemies: ['mire_lurker'] }, { win: [0.4, 0.9], lost: [60, 95] }],
+    ['a wanderer can take on two of the changed', { enemies: ['fogwalker', 'fogwalker'], difficulty: 'wanderer' }, { win: [0.95, 1], lost: [10, 50] }],
     ['a revolver makes an acolyte manageable', { enemies: ['thrall'], weapon: REVOLVER }, { win: [0.92, 1], lost: [5, 35] }],
     ['a friend makes two of the changed survivable', { enemies: ['fogwalker', 'fogwalker'], withFollower: true }, { win: [0.85, 1], lost: [10, 60] }],
     ['a Deep One is all but certain death with the starting kit', { enemies: ['tide_horror'] }, { win: [0, 0.03], lost: [95, 100] }],

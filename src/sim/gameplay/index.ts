@@ -8,6 +8,7 @@ export type { ActionResult } from './actionResult';
 
 // Starting, saving and loading
 export { createEmptyGameState } from './newGame';
+export { setDifficulty } from './setDifficulty';
 export { serialiseGameState, deserialiseGameState } from './save';
 
 // Exploring

@@ -102,7 +102,10 @@ float atmosphereHaze(vec3 place) {
 /** Share of light lost to the drifting ground mist along the ray from a point to the eye. */
 float atmosphereMist(vec3 place) {
   vec3 toEye = normalize(cameraPosition - place);
-  float settleLevel = atmosphereGroundSample(place.xz).g;
+  vec3 ground = atmosphereGroundSample(place.xz);
+  // Ordinary mist pools in hollows; the ritual's fog clings to whatever ground it finds, hilltops included.
+  float taint = atmosphereRitualTaint(place.xz);
+  float settleLevel = mix(ground.g, max(ground.g, ground.r), taint);
   float layerTop = settleLevel + ${MIST_LAYER_HEIGHT.toFixed(2)};
   float pathLength = max(0.0, layerTop - place.y) / max(toEye.y, 0.2);
   if (pathLength <= 0.0) return 0.0;
@@ -119,10 +122,11 @@ float atmosphereMist(vec3 place) {
     float bank = texture2D(atmosphereNoise, cloudPlace).r;
     float wisps = texture2D(atmosphereNoise, cloudPlace * 3.7 + vec2(0.37, 0.11) - drift * 0.006).g;
     float cloud = smoothstep(0.34 + 0.22 * height, 0.86, bank * 0.72 + wisps * 0.42);
+    cloud = min(1.0, cloud + taint * 0.3);
     gathered += cloud * (1.0 - height) * (1.0 - height * 0.5);
   }
   gathered *= pathLength / float(ATMOSPHERE_MIST_SAMPLES);
-  float density = atmosphereMistDensity * (1.0 + atmosphereRitual.w * 1.3 * atmosphereRitualTaint(place.xz));
+  float density = atmosphereMistDensity * (1.0 + atmosphereRitual.w * taint);
   // Only a trace of the mist finds its way indoors.
   if (insideCutaway(place, 0.0)) density *= 1.0 - 0.85 * atmosphereCutawayLevel.y;
   return 1.0 - exp(-gathered * density * 1.9);
@@ -141,7 +145,7 @@ vec3 applyAtmosphere(vec3 colour, vec3 place) {
   float haze = atmosphereHaze(place) * keep;
   float mist = atmosphereMist(place) * keep;
   float taint = atmosphereRitualTaint(place.xz);
-  vec3 fogColour = mix(atmosphereFogColour, atmosphereRitualColour, taint * 0.8);
+  vec3 fogColour = mix(atmosphereFogColour, atmosphereRitualColour, taint * 0.92);
   // Mist catches a little more light from above than the haze behind it.
   vec3 mistColour = fogColour * 1.12 + atmosphereLampScatter * clearing;
   return mix(mix(colour, mistColour, mist), fogColour, haze);
@@ -313,10 +317,10 @@ export class Atmosphere {
   }
 
   /**
-   * Makes a standard material obey the fog and the chosen surface features.
+   * Makes a material obey the fog and the chosen surface features.
    * Safe to call repeatedly on a shared material; only the first call counts.
    */
-  patch<M extends THREE.MeshStandardMaterial>(material: M, features: SurfaceFeatures = {}, customise?: ShaderCustomiser): M {
+  patch<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(material: M, features: SurfaceFeatures = {}, customise?: ShaderCustomiser): M {
     if (this.patched.has(material)) return material;
     this.patched.add(material);
     material.defines = { ...material.defines, ...this.defines };

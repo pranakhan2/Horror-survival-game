@@ -11,6 +11,9 @@ import type { SurfaceFeatures } from './atmosphere';
 import type { SurfaceMaterials } from './surfaceMaterials';
 import { isEmissive, isPlainSurface, materialsOf } from './surfaceMaterials';
 
+/** What the model library calls its panes of glass. */
+const WINDOW_MESH_NAME = 'windows';
+
 /** One draw call's worth of a baked model, in the model's own space. */
 export interface BakedPart {
   geometry: THREE.BufferGeometry;
@@ -21,6 +24,8 @@ export interface BakedPart {
 export interface BakeOptions {
   /** Return false to leave a mesh out (for example a chest lid that must move on its own). */
   include?: (mesh: THREE.Mesh) => boolean;
+  /** Puts lamplight behind the window glass after dark. */
+  hasLitWindows?: boolean;
 }
 
 /** Bakes every visible mesh below `root` (ignoring the root's own placement). */
@@ -38,12 +43,13 @@ export function bakeModel(
     materialsOf(object).forEach((source, materialIndex) => {
       const geometry = extractFaces(object, materialIndex);
       if (!geometry) return;
-      const isPlain = isPlainSurface(source);
+      const isLitWindow = options.hasLitWindows === true && object.name === WINDOW_MESH_NAME && isPlainSurface(source);
+      const isPlain = !isLitWindow && isPlainSurface(source);
       const material = isPlain
-        ? materials.paintedSurface(features, source.side)
-        : materials.adoptCopy(source, features);
+        ? materials.paintedSurface(features, source.side, source.flatShading || !object.geometry.getAttribute('normal'))
+        : isLitWindow ? materials.litGlass(source, features) : materials.adoptCopy(source, features);
       const baseColour = isPlain ? source.color : WHITE;
-      const usesVertexColours = source instanceof THREE.MeshStandardMaterial && source.vertexColors;
+      const usesVertexColours = source.vertexColors;
       bakeColours(geometry, baseColour, usesVertexColours);
       geometry.applyMatrix4(transform);
       if (transform.determinant() < 0) flipWinding(geometry);

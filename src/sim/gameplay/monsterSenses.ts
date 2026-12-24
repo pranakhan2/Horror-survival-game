@@ -2,6 +2,7 @@
 import { GridPoint, distance } from '../../core/grid';
 import { MONSTERS } from '../../content/monsters';
 import type { SimContext } from '../context';
+import { difficultyOf } from '../difficulty';
 import { findWalkingPath, hasLineOfSight, isNight, walkCost } from '../queries';
 import type { MonsterState } from '../types';
 import { isHomeSecure, isHomeTile, isPlayerHome } from './homeBase';
@@ -14,9 +15,10 @@ import {
 /** Tiles at which this monster would notice the player right now. A lit lamp at night is seen from afar. */
 export function noticeRange(context: SimContext, monster: MonsterState): number {
   const definition = MONSTERS[monster.kind];
-  if (monster.mood === 'dormant' && definition.ambusher) return AMBUSH_RANGE_TILES;
+  const { monsterAwareness } = difficultyOf(context.state);
+  if (monster.mood === 'dormant' && definition.ambusher) return AMBUSH_RANGE_TILES * monsterAwareness;
   const dormantMultiplier = monster.mood === 'dormant' ? DORMANT_SIGHT_MULTIPLIER : 1;
-  return definition.sightRange * visibilityOfPlayer(context) * dormantMultiplier;
+  return definition.sightRange * visibilityOfPlayer(context) * dormantMultiplier * monsterAwareness;
 }
 
 function visibilityOfPlayer(context: SimContext): number {

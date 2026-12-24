@@ -27,6 +27,15 @@ export const STARTING_LIGHT: ItemId = 'flashlight';
 /** Long frames are simulated in slices no longer than this many seconds, so nothing tunnels past anything. */
 export const MAX_STEP_SECONDS = 0.25;
 
+// -- Collapse ---------------------------------------------------------------
+
+/** Game hours lost between blacking out and coming to. */
+export const COLLAPSE_HOURS = 6;
+export const COLLAPSE_WAKING_HEALTH_SHARE = 0.5;
+export const COLLAPSE_MIN_SANITY = 40;
+/** Seconds after waking during which nothing closes in. */
+export const WAKING_GRACE_SECONDS = 15;
+
 // -- Doors and locks --------------------------------------------------------
 
 export const FORCE_LOCK_MINUTES = 8;
@@ -83,6 +92,8 @@ export const STARTING_MOOD: Record<MonsterKind, MonsterMood> = {
   tide_horror: 'dormant',
   unraveled: 'dormant',
 };
+/** When thinning monsters for gentler levels: randomness, in tiles, in how near the first walk a spawn counts as being. */
+export const POPULATION_JITTER_TILES = 12;
 /** Monsters farther from the player than this are left frozen. */
 export const SIMULATION_RANGE_TILES = 40;
 export const ROAM_RADIUS_TILES = 6;

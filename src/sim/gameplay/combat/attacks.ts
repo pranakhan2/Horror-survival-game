@@ -8,6 +8,7 @@ import type { ItemId } from '../../../content/ids';
 import { ITEMS } from '../../../content/items';
 import { MONSTERS } from '../../../content/monsters';
 import type { SimContext } from '../../context';
+import { difficultyOf } from '../../difficulty';
 import { findSurvivor, hasLineOfSight, isNight } from '../../queries';
 import type { CombatantRef, MonsterState, SurvivorState } from '../../types';
 import { isPlayerHome } from '../homeBase';
@@ -15,7 +16,7 @@ import { playerLightRadius } from '../light';
 import { dispelHallucination } from '../monsters';
 import { ATTACK_HIT_LINES, ATTACK_MISS_LINES, DEATH_LINES, MONSTER_REFERENCE, capitalised } from '../narration';
 import { makeNoise } from '../noise';
-import { changeSanity, hurtPlayer } from '../playerCondition';
+import { hurtPlayer, scaleAmount, scaledDamageTaken, shakePlayer } from '../playerCondition';
 import { givePlayerItem } from '../playerItems';
 import { setRecoiling } from '../scratchState';
 import {
@@ -95,7 +96,8 @@ function monstersCaughtBy(context: SimContext, target: MonsterState, weapon: Wie
 
 function strikeMonster(context: SimContext, attacker: CombatantRef, monster: MonsterState, weapon: WieldedWeapon): void {
   if (monster.isHallucination) return strikeFigment(context, attacker, monster, weapon);
-  const damage = context.rng.int(weapon.stats.minDamage, weapon.stats.maxDamage);
+  const rolledDamage = context.rng.int(weapon.stats.minDamage, weapon.stats.maxDamage);
+  const damage = scaleAmount(rolledDamage, difficultyOf(context.state).damageDealt);
   monster.health = Math.max(0, monster.health - damage);
   announceWeaponAttack(context, attacker, monster, weapon, true, damage);
   if (monster.health === 0) killMonster(context, monster);
@@ -177,9 +179,8 @@ export function resolveMonsterAttack(
   const attacker: CombatantRef = { type: 'monster', id: monster.id };
   monster.facing = facingAngle(monster.tile, target.tile);
   const hit = context.rng.chance(monsterHitChance(context, monster, attack, target.tile));
-  const damage = hit && !monster.isHallucination ? context.rng.int(attack.minDamage, attack.maxDamage) : 0;
-  const sanityDamage = hit && target.ref.type === 'player' ? attack.sanityDamage : 0;
-  const killed = applyMonsterDamage(context, target.ref, damage, sanityDamage);
+  const rolledDamage = hit && !monster.isHallucination ? context.rng.int(attack.minDamage, attack.maxDamage) : 0;
+  const { damage, sanityDamage, killed } = applyMonsterDamage(context, target.ref, rolledDamage, hit ? attack.sanityDamage : 0);
 
   context.events.emit('attackResolved', { attacker, target: target.ref, attackName: attack.name, hit, damage, sanityDamage, killed });
   context.events.emit('log', {
@@ -192,17 +193,21 @@ export function resolveMonsterAttack(
   }
 }
 
-/** Returns whether the victim died of it. */
-function applyMonsterDamage(context: SimContext, target: CombatantRef, damage: number, sanityDamage: number): boolean {
+/** Applies a blow, scaled for difficulty, and says what it really cost. Only the player's mind can be harmed. */
+function applyMonsterDamage(
+  context: SimContext, target: CombatantRef, rolledDamage: number, rolledSanityDamage: number,
+): { damage: number; sanityDamage: number; killed: boolean } {
+  const { state } = context;
   if (target.type === 'player') {
-    hurtPlayer(context, damage);
-    changeSanity(context, -sanityDamage);
-    return context.state.player.health === 0;
+    const damage = hurtPlayer(context, rolledDamage);
+    const sanityDamage = shakePlayer(context, rolledSanityDamage);
+    return { damage, sanityDamage, killed: state.player.health === 0 };
   }
-  const survivor = target.type === 'survivor' ? findSurvivor(context.state, target.id) : undefined;
-  if (!survivor) return false;
+  const survivor = target.type === 'survivor' ? findSurvivor(state, target.id) : undefined;
+  if (!survivor) return { damage: 0, sanityDamage: 0, killed: false };
+  const damage = scaledDamageTaken(state, rolledDamage);
   survivor.health = Math.max(0, survivor.health - damage);
-  return survivor.health === 0;
+  return { damage, sanityDamage: 0, killed: survivor.health === 0 };
 }
 
 function describeMonsterAttack(

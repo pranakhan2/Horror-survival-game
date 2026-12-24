@@ -10,7 +10,7 @@ import { isPlayerHome } from './homeBase';
 import { playerLightRadius } from './light';
 import { spawnMonster } from './monsters';
 import { HALLUCINATION_LINES, WHISPERS } from './narration';
-import { changeSanity } from './playerCondition';
+import { adjustSanity, scaledSanityChange } from './playerCondition';
 import {
   DARKNESS_DRAIN, DAYLIGHT_REGAIN, DREAD_RANGE_TILES, HALLUCINATION_CHANCE_PER_MINUTE, HALLUCINATION_MAX_DISTANCE,
   HALLUCINATION_MIN_DISTANCE, HOME_REGAIN, LOW_SANITY_THRESHOLD, MAX_DREAD, MAX_HALLUCINATIONS, RITUAL_SITE_DRAIN,
@@ -23,17 +23,26 @@ const HALLUCINATION_PLACEMENT_ATTEMPTS = 12;
 
 /** Applies the passing minutes to the player's mind, and lets a troubled one see and hear things. */
 export function updateSanity(context: SimContext, minutes: number): void {
-  changeSanity(context, sanityChangePerMinute(context) * minutes);
+  adjustSanity(context, sanityChangePerMinute(context) * minutes); // the rate is already scaled
   if (context.state.player.sanity < LOW_SANITY_THRESHOLD && !isPlayerHome(context)) haveVisions(context, minutes);
 }
 
 /** Sanity gained (positive) or lost (negative) per game minute where the player stands. Useful for a HUD arrow. */
 export function sanityChangePerMinute(context: SimContext): number {
-  if (isPlayerHome(context)) return HOME_REGAIN - dreadNearby(context);
-  let change = isNight(context.state) ? 0 : DAYLIGHT_REGAIN;
-  if (isInOutdoorDarkness(context)) change -= DARKNESS_DRAIN;
-  if (isAtRitualSite(context)) change -= RITUAL_SITE_DRAIN;
-  return change - dreadNearby(context);
+  const { state } = context;
+  return scaledSanityChange(state, comfortPerMinute(context)) + scaledSanityChange(state, -strainPerMinute(context));
+}
+
+function comfortPerMinute(context: SimContext): number {
+  if (isPlayerHome(context)) return HOME_REGAIN;
+  return isNight(context.state) ? 0 : DAYLIGHT_REGAIN;
+}
+
+function strainPerMinute(context: SimContext): number {
+  if (isPlayerHome(context)) return dreadNearby(context);
+  return dreadNearby(context)
+    + (isInOutdoorDarkness(context) ? DARKNESS_DRAIN : 0)
+    + (isAtRitualSite(context) ? RITUAL_SITE_DRAIN : 0);
 }
 
 function isInOutdoorDarkness(context: SimContext): boolean {

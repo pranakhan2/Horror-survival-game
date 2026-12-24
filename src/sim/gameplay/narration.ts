@@ -66,6 +66,24 @@ export const DEATH_LINES: Record<MonsterKind, string> = {
   unraveled: 'The globes go out one after another. A man in a wet robe says thank you, and is not there.',
 };
 
+/** Waking after a collapse, by what gave way and where the player comes to. */
+export const COLLAPSE_LINES: Record<'health' | 'sanity', Record<'home' | 'dock', string>> = {
+  health: {
+    home: 'You wake on the floor of the family home, under a blanket you do not own. Your wounds have been washed in salt water. You do not remember the walk.',
+    dock: 'You wake on the dock with your coat folded under your head. Something carried you here, carefully. The planks are wet in a trail that begins and ends at the sea.',
+  },
+  sanity: {
+    home: 'You are standing in the family home with your hand on the lamp. Hours have gone. There is sea-water in your shoes.',
+    dock: 'You are sitting at the end of the dock, and have been for hours. There is sea-water in your shoes. You feel that you were in the middle of a conversation.',
+  },
+};
+
+/** The last line of the log when a collapse is final. */
+export const FINAL_LINES: Record<'health' | 'sanity', string> = {
+  health: 'You lie down. The fog comes over you like a sheet being drawn up.',
+  sanity: 'You remember all of it now. You were never afraid of the water.',
+};
+
 /** When a monster breaks away from a fight. */
 export const MONSTER_ESCAPE_LINE = 'It drags itself off into the fog. You let it.';
 
