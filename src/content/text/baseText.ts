@@ -67,6 +67,11 @@ export const ILLNESS_TAKES = {
   text: "In the night {first} walked out of the house, in {his} nightclothes, and down the beach, and into the water, without hurrying. Two of them ran after. They say {he} looked round once, and was happy. I should like it to be known {he} was a person, who liked {his} coffee sweet, and that we were not quick enough.",
 } as const;
 
+export const ILLNESS_PASSES = {
+  title: "{name} is mending",
+  text: "No medicine came. {first} has come through it regardless, the slow way, and is thinner for it, and sits by the window with a blanket and watches the fog as if it owed {him} something. {He} will be weak a good while. Nobody has said aloud what it was that passed {him} by.",
+} as const;
+
 export const RESIDENT_LEAVES = {
   title: "{name} has gone",
   text: "{first} has left us. {He} packed what was {his}, and nothing that was not, and left a note that said only that {he} could not hear {himself} think for listening. Four knocks, it said, if {he} should ever come back. I watched as far as the bend.",

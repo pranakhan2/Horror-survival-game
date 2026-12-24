@@ -125,9 +125,9 @@ describe('asking and being asked', () => {
 });
 
 describe('illness', () => {
-  it('is cured by medicine, and otherwise ends at the water', () => {
-    for (const cured of [true, false]) {
-      const game = startStoryGame(`ill-${String(cured)}`);
+  it('is cured by medicine; untreated, it passes slowly, or ends at the water where loss is final', () => {
+    for (const [cured, level] of [[true, 'islander'], [false, 'islander'], [false, 'wanderer'], [false, 'harrowed']] as const) {
+      const game = startStoryGame(`ill-${String(cured)}-${level}`, level);
       enterHome(game);
       const [patient, other] = game.state.survivors as [SurvivorState, SurvivorState];
       settleResident(game, patient);
@@ -144,7 +144,8 @@ describe('illness', () => {
         game.state.clockMinutes = quest.deadlineMinute! + 10;
         passTime(game, 5);
         expect(quest.status).toBe('failed');
-        expect(patient.status).toBe('missing');
+        expect(patient.status).toBe(level === 'harrowed' ? 'missing' : 'resident');
+        expect(game.state.flags[`ill:${patient.id}`]).toBeUndefined();
       }
     }
   });

@@ -16,7 +16,7 @@
 .vital__trend.is-rising { color: var(--good); }
 .vital__trend.is-falling { color: var(--danger); }
 
-.clock { position: absolute; top: var(--edge-top); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 360px; text-align: center; }
+.clock { position: absolute; top: var(--edge-top); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 360px; padding: 4px 34px 0; text-align: center; background: radial-gradient(closest-side, rgb(var(--slate) / 0.62), rgb(var(--slate) / 0.3) 60%, transparent); }
 .clock__row { display: flex; align-items: center; gap: 9px; }
 .clock__time { font: 600 16px/1.3 var(--sans); font-variant-numeric: tabular-nums; white-space: pre; }
 .clock__dial { --progress: 0.5; position: relative; width: 30px; height: 15px; overflow: hidden; border-bottom: 1px solid var(--text-soft); }

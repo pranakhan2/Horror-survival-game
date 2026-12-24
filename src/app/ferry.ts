@@ -21,15 +21,11 @@ export class FerryDeparture {
 
   update(view: WorldView, seconds: number): boolean {
     this.elapsed += seconds;
-    const { ferryBerth: berth, playerStart } = this.island;
-    const length = Math.hypot(berth.x - playerStart.x, berth.y - playerStart.y) || 1;
+    const { x, y, rotation } = this.island.ferryBerth;
     // It gathers way slowly, as heavy things do.
     const distance = DEPARTURE_TILES * Math.min(1, this.elapsed / DEPARTURE_SECONDS) ** 2;
-    view.setFerryPose(
-      berth.x + ((berth.x - playerStart.x) / length) * distance,
-      berth.y + ((berth.y - playerStart.y) / length) * distance,
-      berth.rotation,
-    );
+    // The bow points along the heading, towards the shore, so it goes out stern first.
+    view.setFerryPose(x - Math.sin(rotation) * distance, y - Math.cos(rotation) * distance, rotation);
     return this.elapsed >= DEPARTURE_SECONDS;
   }
 }

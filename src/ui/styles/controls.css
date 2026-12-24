@@ -126,3 +126,4 @@
 .picker__name { font: 600 19px/1.2 var(--display); }
 .picker__text { font: 16px/1.45 var(--display); color: var(--text-soft); }
 .picker__card .benefit { margin-top: auto; }
+.sheet .picker--three { grid-template-columns: 1fr; }

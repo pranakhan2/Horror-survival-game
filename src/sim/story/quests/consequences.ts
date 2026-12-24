@@ -5,7 +5,7 @@ import { findSurvivor } from '../../queries';
 import { spawnMonster } from '../../gameplay/monsters';
 import type { QuestState } from '../../types';
 import { announce, changeSanity } from '../effects';
-import { cureIllness, patientOf, succumbToIllness } from '../illness';
+import { cureIllness, patientOf, settleUntreatedIllness } from '../illness';
 import { writeJournal } from '../journal';
 import { fill, siteName, worldSlots } from '../phrases';
 import { boardWindows, houseOf } from './templates';
@@ -74,7 +74,7 @@ export function onQuestFailed(ctx: SimContext, questId: number): void {
   if (!quest) return;
   if (quest.templateId === 'fetch_medicine') {
     const patient = findSurvivor(ctx.state, patientOf(quest));
-    if (patient && patient.status !== 'dead') succumbToIllness(ctx, patient);
+    if (patient && patient.status !== 'dead') settleUntreatedIllness(ctx, patient);
   }
   if (quest.templateId === 'missing_resident') {
     const lost = findSurvivor(ctx.state, quest.objectives[0]!.targetId!);

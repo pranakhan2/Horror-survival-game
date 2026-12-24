@@ -9,6 +9,8 @@ import { element } from '../dom';
 import type { WorldLabels } from '../widgets/worldLabels';
 
 const FLOATING_MILLISECONDS = 1500;
+/** Two blows can land at the same instant (a parting strike, say); the second number waits this long. */
+const MILLISECONDS_BETWEEN_BLOWS = 420;
 const FLOATING_HEIGHT = 1.7;
 /** Sanity numbers start a little lower, so the two do not cover each other. */
 const SANITY_HEIGHT = 1.2;
@@ -23,6 +25,7 @@ export function showAttackFeedback(game: Game, stage: Stage, labels: WorldLabels
     const { x, y } = Game.positionOf(at);
     labels.add({ content: element('span', { class: `floating floating--${kind}`, text }), x, y, height }, FLOATING_MILLISECONDS);
   };
+  let nextBlowAt = 0;
   return game.events.on('attackResolved', (attack) => {
     const attacker = moverOf(game.state, attack.attacker);
     const target = moverOf(game.state, attack.target);
@@ -31,8 +34,13 @@ export function showAttackFeedback(game: Game, stage: Stage, labels: WorldLabels
     stage.view.playEffect(attack.hit ? 'hit' : 'miss', target.tile);
     const side = attack.target.type === 'monster' ? 'theirs' : 'ours';
     const { text, kind } = describeBlow(attack);
-    if (text) float(target, text, `${kind} floating--${side}`, FLOATING_HEIGHT);
-    if (attack.sanityDamage > 0) float(target, `−${Math.round(attack.sanityDamage)} sanity`, 'sanity', SANITY_HEIGHT);
+    const now = performance.now();
+    const showAt = Math.max(now, nextBlowAt);
+    nextBlowAt = showAt + MILLISECONDS_BETWEEN_BLOWS;
+    window.setTimeout(() => {
+      if (text) float(target, text, `${kind} floating--${side}`, FLOATING_HEIGHT);
+      if (attack.sanityDamage > 0) float(target, `−${Math.round(attack.sanityDamage)} sanity`, 'sanity', SANITY_HEIGHT);
+    }, showAt - now);
   });
 }
 
