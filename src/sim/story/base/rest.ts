@@ -12,6 +12,7 @@ import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
 import { healPlayer } from '../../gameplay/playerCondition';
 import { spawnMonster } from '../../gameplay/monsters';
+import { hasPerk } from '../../gameplay/talents';
 import { livingMonsters } from '../../queries';
 import { DAWN_MINUTE, DUSK_MINUTE, MINUTES_PER_DAY } from '../../types';
 import { announce, changeSanity } from '../effects';
@@ -86,7 +87,8 @@ function sleepAtHome(ctx: SimContext, hours: number): RestResult {
 function sleepInShelter(ctx: SimContext, hours: number, shelter: Building): RestResult {
   const start = ctx.state.clockMinutes;
   const minutes = hours * MINUTES_PER_HOUR;
-  if (!somethingComes(ctx, start, start + minutes, shelter)) {
+  const sleepsLightly = hasPerk(ctx.state, 'light_sleeper');
+  if (sleepsLightly || !somethingComes(ctx, start, start + minutes, shelter)) {
     passHours(ctx, minutes, SHELTER_RECOVERY);
     ctx.events.emit('log', { text: SHELTER_REST_LINES.quiet, tone: 'good' });
     return { ok: true, hoursRested: hours, interrupted: false };

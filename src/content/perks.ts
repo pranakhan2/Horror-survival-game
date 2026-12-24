@@ -42,7 +42,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
   scholar: {
     id: 'scholar', name: 'Scholar', group: 'mind',
     description: 'Your uncle\'s habit of mind: every scrap of paper belongs beside another one.',
-    benefit: 'Learn half as much again from notes, and read clues more clearly.',
+    benefit: 'Learn half as much again from notes and lore.',
   },
   elder_lore: {
     id: 'elder_lore', name: 'Elder lore', group: 'mind',
@@ -57,7 +57,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
   light_sleeper: {
     id: 'light_sleeper', name: 'Light sleeper', group: 'mind',
     description: 'You rest with one ear open, and dream about other things than the sea.',
-    benefit: 'Rest restores half as much again, and nothing takes you by surprise in your sleep.',
+    benefit: 'Rest restores half as much again, and nothing tries the door while you sleep in a field shelter.',
   },
   // -- Hands ----------------------------------------------------------------
   brawler: {

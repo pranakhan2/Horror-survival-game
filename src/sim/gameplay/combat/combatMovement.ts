@@ -5,13 +5,13 @@
 import { GridPoint, NEIGHBOUR_STEPS, chebyshevDistance, facingAngle, sameTile, tileIndex } from '../../../core/grid';
 import { Terrain } from '../../../world/types';
 import type { SimContext } from '../../context';
-import { findWalkingPath, isWalkable, occupantOf, walkCost } from '../../queries';
+import { findWalkingPath, isWalkable, livingMonsters, occupantOf, walkCost } from '../../queries';
 import type { Mover } from '../../types';
 import { MARSH_ACTION_COST } from '../tuning';
 import { isBurning } from './conditions';
 
 /** Search limit for a monster's or follower's route across a battlefield. */
-const COMBAT_PATH_EXPANSIONS = 2500;
+const COMBAT_PATH_EXPANSIONS = 800;
 /** Far enough to find the edge of any fire on the board. */
 const FIRE_ESCAPE_ACTION_POINTS = 4;
 
@@ -97,13 +97,17 @@ export interface StepOptions {
 export function nextStepTowards(
   context: SimContext, from: GridPoint, goal: GridPoint, { stopWithin = 1, crossesFire = false }: StepOptions = {},
 ): GridPoint | null {
+  const { size } = context.island;
+  const indexOf = ({ x, y }: GridPoint): number => tileIndex(size, x, y);
+  const taken = new Set([context.state.player, ...livingMonsters(context.state), ...context.state.survivors].map(({ tile }) => indexOf(tile)));
   const pathThrough = (canPassOthers: boolean): GridPoint[] | null => findWalkingPath(context, from, goal, {
     stopWithin,
     maxExpansions: COMBAT_PATH_EXPANSIONS,
     costOf: (x, y) => {
       if (!crossesFire && isBurning(context.state, { x, y })) return Infinity;
       const isGoal = x === goal.x && y === goal.y;
-      if (!canPassOthers && !isGoal && occupantOf(context.state, { x, y })) return Infinity;
+      // A cheap look-up first: this runs for every tile the search touches.
+      if (!canPassOthers && !isGoal && taken.has(indexOf({ x, y })) && occupantOf(context.state, { x, y })) return Infinity;
       return walkCost(context, x, y);
     },
   });

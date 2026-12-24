@@ -2,7 +2,7 @@
  * How monsters and the player's follower take their turns, one visible action
  * at a time.
  */
-import { GridPoint, NEIGHBOUR_STEPS, chebyshevDistance, distance } from '../../../core/grid';
+import { GridPoint, NEIGHBOUR_STEPS, chebyshevDistance, distance, tileIndex } from '../../../core/grid';
 import type { MonsterAttack } from '../../../content/defs';
 import { MONSTERS } from '../../../content/monsters';
 import type { SimContext } from '../../context';
@@ -19,9 +19,9 @@ import {
 import { resolveMonsterAttack, resolveWeaponAttack } from './attacks';
 import { advanceTurn, currentCombatant, leaveFight, settleIfDecided } from './combatFlow';
 import { enemiesInFight, isInFight, moverOf, partyInFight, removeFromOrder } from './combatants';
-import { actionCostToEnter, canStep, flankingTile, nextStepAwayFrom, nextStepOutOfFire, nextStepTowards } from './combatMovement';
+import { actionCostToEnter, canStep, flankingTile, nextStepAwayFrom, nextStepOutOfFire, nextStepTowards, stepsTo, tilesWithinReach } from './combatMovement';
 import { hasCondition, isBurning, setStance } from './conditions';
-import { isInAttackReach, isInWeaponReach } from './odds';
+import { areOpposite, isInAttackReach, isInWeaponReach } from './odds';
 import { meleeAttackOf, monstersProvokedBy, stepWithReactions, weaponInHand } from './reactions';
 
 interface Opponent {
@@ -67,6 +67,7 @@ function hunt(context: SimContext, monster: MonsterState): boolean {
   const target = nearestTo(monster.tile, partyInFight(context.state));
   const attack = chooseAttack(context, monster, target.tile);
   if (shouldKeepDistance(context, monster, target.tile, attack) && tryStepAway(context, refOf(monster), [target.tile])) return true;
+  if (attack && circleBehind(context, monster, target.tile, attack)) return true;
   if (attack) return strike(context, monster, target, attack);
   if (isInPosition(context, monster, target.tile) || isLyingLow(context, monster)) return spendRemainder(context, monster);
   const barred = meleeAttackOf(monster) ? barricadeBetween(context, monster.tile, target.tile) : null;
@@ -74,6 +75,22 @@ function hunt(context: SimContext, monster: MonsterState): boolean {
   if (tryStep(context, refOf(monster), stepTowardsPrey(context, monster, target.tile))) return true;
   const fromHere = affordableAttacks(context, monster, target.tile)[0]; // the way is shut: a word will have to do
   return fromHere ? strike(context, monster, target, fromHere) : false;
+}
+
+/** A ghoul beside its prey slips round to the far side of it from a packmate, if it could still bite from there. */
+function circleBehind(context: SimContext, monster: MonsterState, target: GridPoint, attack: MonsterAttack): boolean {
+  if (monster.kind !== 'gaunt_hound') return false;
+  const packmates = packmatesOf(context, monster);
+  if (packmates.some((packmate) => areOpposite(monster.tile, packmate, target))) return false;
+  const flank = flankingTile(context, target, packmates);
+  if (!flank) return false;
+  const pointsToSpare = context.state.combat!.actionPointsLeft - attack.actionCost;
+  const wayRound = tilesWithinReach(context, monster.tile, pointsToSpare).get(tileIndex(context.island.size, flank.x, flank.y));
+  return wayRound !== undefined && tryStep(context, refOf(monster), stepsTo(wayRound)[0] ?? null);
+}
+
+function packmatesOf(context: SimContext, monster: MonsterState): GridPoint[] {
+  return enemiesInFight(context.state).filter((other) => other !== monster && other.kind === monster.kind).map((other) => other.tile);
 }
 
 /** Too few points left to strike. Some still find a use for them. */
@@ -169,8 +186,7 @@ function shouldKeepDistance(
 
 function stepTowardsPrey(context: SimContext, monster: MonsterState, target: GridPoint): GridPoint | null {
   if (monster.kind === 'gaunt_hound') {
-    const packmates = enemiesInFight(context.state).filter((other) => other !== monster && other.kind === monster.kind);
-    const flank = flankingTile(context, target, packmates.map((packmate) => packmate.tile));
+    const flank = flankingTile(context, target, packmatesOf(context, monster));
     const step = flank && nextStepTowards(context, monster.tile, flank, { stopWithin: 0 });
     if (step) return step;
   }

@@ -1,0 +1,30 @@
+/* Cards: letters, incidents, decisions, locks. */
+.card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; width: min(580px, calc(100vw - 28px)); max-height: min(720px, calc(100% - 40px)); border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); color: var(--text); box-shadow: 0 18px 60px rgb(0 0 0 / 0.6); animation: appear 0.18s; }
+.card__content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 28px 32px 22px; }
+.card__title { font-size: 27px; text-align: center; }
+.card__footer { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex: none; }
+.card__footer .hint { flex: 1; font-style: italic; font-family: var(--display); }
+.card--paper .prose { font-size: 19px; }
+.card--incident .card__footer { justify-content: center; }
+.card--note { width: min(540px, calc(100vw - 28px)); }
+.card--confirm, .card--dial { width: min(430px, calc(100vw - 28px)); }
+.card--confirm .prose { text-align: center; }
+
+.choices { display: flex; flex-direction: column; gap: 10px; }
+.choice { display: flex; flex-direction: column; flex: none; gap: 5px; padding: 15px 17px; border: 1px solid var(--rule); border-radius: 4px; background: var(--raised); color: var(--text); text-align: left; cursor: pointer; }
+.choice:active { background: var(--raised-strong); }
+.choice__label { font: 600 20px/1.25 var(--display); color: var(--accent); }
+.choice__description { font: 17px/1.45 var(--display); }
+
+.card--dial .card__content { align-items: center; }
+.dial { display: flex; gap: 9px; }
+.dial__digit { width: 48px; height: 62px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--rule); border-radius: 3px; background: rgb(0 0 0 / 0.35); font: 600 30px/1 var(--display); }
+.dial.is-refused { animation: refuse 0.36s; }
+@keyframes refuse { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.keypad { display: grid; grid-template-columns: repeat(3, 84px); gap: 8px; }
+.keypad__key { min-height: 54px; font-size: 21px; padding: 0; }
+.keypad__key.button--quiet { font-size: 16px; }
+
+@media (max-width: 700px) {
+  .card__content { padding: 22px 20px 16px; }
+}

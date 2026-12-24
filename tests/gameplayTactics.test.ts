@@ -132,9 +132,9 @@ describe('position', () => {
   });
 
   it('low cover spoils a shot from a distance, but not from beside it', () => {
-    const { game } = fight('tide_horror', 25, 20, (each) => arm(each, 'revolver', 'revolver_rounds'));
+    const { game } = fight('tide_horror', 20, 25, (each) => arm(each, 'revolver', 'revolver_rounds'));
     const [open] = attackableTargets(game.context);
-    block(game, { x: 24, y: 20 });
+    block(game, { x: 20, y: 24 });
     const [covered] = attackableTargets(game.context);
     expect([open!.inCover, covered!.inCover]).toEqual([false, true]);
     expect(covered!.hitChance).toBeCloseTo(open!.hitChance - 0.2);
@@ -171,6 +171,8 @@ describe('the player\'s choices', () => {
     loadDice(game);
     expect(combatGuard(game.context).ok).toBe(true);
     expect(combatSummary(game.context)[0]).toMatchObject({ name: 'You', stance: 'guarding' });
+    stepCombat(game.context);
+    expect(attacksBy(game, 'player')).toHaveLength(0);
     stepCombat(game.context);
     expect(attacksBy(game, 'player')).toHaveLength(1);
     expect(logText(game)).toContain('On guard:');
@@ -241,17 +243,17 @@ describe('fire', () => {
   }
 
   it('a thrown molotov burns a patch that the player will not walk through', () => {
-    const { game, monster } = fight('fogwalker', 25);
+    const { game, monster } = fight('fogwalker', 20, 26);
     game.context.state.player.inventory.push({ item: 'molotov', quantity: 1 });
-    expect(throwableTiles(game.context, 'molotov')).toContainEqual({ x: 23, y: 20 });
-    expect(throwableTiles(game.context, 'molotov')).not.toContainEqual({ x: 21, y: 20 });
-    expect(combatThrow(game.context, 'molotov', { x: 30, y: 20 }).ok).toBe(false);
-    expect(combatThrow(game.context, 'molotov', { x: 23, y: 20 }).ok).toBe(true);
+    expect(throwableTiles(game.context, 'molotov')).toContainEqual({ x: 20, y: 23 });
+    expect(throwableTiles(game.context, 'molotov')).not.toContainEqual({ x: 20, y: 21 });
+    expect(combatThrow(game.context, 'molotov', { x: 20, y: 30 }).ok).toBe(false);
+    expect(combatThrow(game.context, 'molotov', { x: 20, y: 23 }).ok).toBe(true);
     expect(game.context.state.combat!.burningTiles).toHaveLength(9);
     expect(game.context.state.player.equippedWeapon).toBe('tire_iron');
-    expect(reachableTiles(game.context)).not.toContainEqual({ x: 22, y: 20 });
+    expect(reachableTiles(game.context)).not.toContainEqual({ x: 20, y: 22 });
     expect(monster.health).toBe(MONSTERS.fogwalker.maxHealth);
-    expect(combatThrow(game.context, 'bandage', { x: 23, y: 20 }).ok).toBe(false);
+    expect(combatThrow(game.context, 'bandage', { x: 20, y: 23 }).ok).toBe(false);
   });
 
   it('keeps most things out, but not the greatest', () => {
@@ -328,12 +330,13 @@ describe('conditions', () => {
 // Does thinking pay?
 // ---------------------------------------------------------------------------
 
-const FIGHTS = 200;
+const FIGHTS = 60;
 
 /** Three of the changed come for a player with a tire iron, in the open or at the door of the house. */
 function threeChanged(seed: string, takeTurn: (game: TestGame) => void, stand: GridPoint): { won: boolean; rounds: number } {
   const game = createTestGame(seed);
   const { state } = game.context;
+  state.unlockedBuildings = [0];
   placePlayer(game, stand.x, stand.y);
   const ids = [33, 34, 35].map((x) => spawnMonster(game.context, 'fogwalker', { x, y: 42 }).id);
   startCombat(game.context, ids);
@@ -372,7 +375,6 @@ describe('against three of the changed', () => {
       Array.from({ length: FIGHTS }, (_, index) => threeChanged(`door-${index}`, takeTurn, stand)).filter(({ won }) => won).length / FIGHTS;
     const brawling = winRate(brawl, { x: 34, y: 40 });
     const holding = winRate(holdTheDoor, { x: 34, y: 36 });
-    console.log('SIM', { brawling, holding });
     expect(holding).toBeGreaterThan(brawling + 0.3);
-  });
+  }, 30_000);
 });

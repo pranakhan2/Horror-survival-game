@@ -35,7 +35,7 @@ export class Nameplate {
     this.hide();
     this.shownText = text;
     this.label = this.labels.add({
-      element: element('div', { class: 'nameplate', text }), x: picked.tile.x + 0.5, y: picked.tile.y + 0.5,
+      content: element('div', { class: 'nameplate', text }), x: picked.tile.x + 0.5, y: picked.tile.y + 0.5,
       height: picked.type === 'entity' ? CREATURE_LABEL_HEIGHT : OBJECT_LABEL_HEIGHT,
     });
   }

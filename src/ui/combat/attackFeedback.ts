@@ -21,9 +21,7 @@ const FIREARM_NAMES: ReadonlySet<string> = new Set(
 export function showAttackFeedback(game: Game, stage: Stage, labels: WorldLabels): () => void {
   const float = (at: Mover, text: string, kind: string, height: number): void => {
     const { x, y } = Game.positionOf(at);
-    // The outer element is placed in the scene; the inner one does the drifting.
-    const node = element('div', {}, element('span', { class: `floating floating--${kind}`, text }));
-    labels.add({ element: node, x, y, height }, FLOATING_MILLISECONDS);
+    labels.add({ content: element('span', { class: `floating floating--${kind}`, text }), x, y, height }, FLOATING_MILLISECONDS);
   };
   return game.events.on('attackResolved', (attack) => {
     const attacker = moverOf(game.state, attack.attacker);

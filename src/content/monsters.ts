@@ -41,7 +41,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     roamSpeed: 1.2,
     sightRange: 11,
     attacks: [
-      { name: 'Gutting knife', minDamage: 12, maxDamage: 19, sanityDamage: 0, accuracy: 0.74, range: 1, actionCost: 3 },
+      { name: 'Gutting knife', minDamage: 12, maxDamage: 19, sanityDamage: 0, accuracy: 0.7, range: 1, actionCost: 3 },
       { name: 'Broken hymn', minDamage: 0, maxDamage: 3, sanityDamage: 5, accuracy: 0.75, range: 4, actionCost: 4 },
     ],
     dreadPerMinute: 0.5,
@@ -64,7 +64,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     roamSpeed: 2.2,
     sightRange: 13,
     attacks: [
-      { name: 'Ghoul\'s bite', minDamage: 5, maxDamage: 9, sanityDamage: 1, accuracy: 0.6, range: 1, actionCost: 3 },
+      { name: 'Ghoul\'s bite', minDamage: 4, maxDamage: 8, sanityDamage: 1, accuracy: 0.6, range: 1, actionCost: 3 },
     ],
     dreadPerMinute: 0.4,
     ambusher: false,

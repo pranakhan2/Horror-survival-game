@@ -46,7 +46,7 @@ export class TargetLabels {
     const node = element('button', { class: 'target-label', attributes: { type: 'button' }, onClick: () => this.onChoose(target) },
       element('span', { class: 'target-label__chance', text: headline }),
       ...details.map((detail) => element('span', { class: 'target-label__detail', text: detail })));
-    this.labels.push(this.worldLabels.add({ element: node, x: tile.x + 0.5, y: tile.y + 0.5, height: LABEL_HEIGHT }));
+    this.labels.push(this.worldLabels.add({ content: node, x: tile.x + 0.5, y: tile.y + 0.5, height: LABEL_HEIGHT }));
   }
 }
 

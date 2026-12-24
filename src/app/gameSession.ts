@@ -39,6 +39,7 @@ import { isFerryAtDock } from './ferry';
 import { GestureRecogniser } from './input/gestures';
 import { type KeyCommand, Keyboard } from './input/keyboard';
 import { dressScene, keepSceneDressed } from './sceneDressing';
+import { SessionAudio } from './sessionAudio';
 import type { SettingsStore } from './settings';
 import { Stage } from './stage';
 
@@ -76,6 +77,7 @@ export class GameSession {
   private readonly keyboard: Keyboard;
   private readonly gestures: GestureRecogniser;
   private readonly autosave: Autosave;
+  private readonly audio: SessionAudio;
   private readonly cleanUps: (() => void)[];
   private arrival: ArrivalSequence | null = null;
   private isFerryShown: boolean;
@@ -86,6 +88,7 @@ export class GameSession {
     const { game, sceneRoot, interfaceRoot, settings, isNew } = options;
     this.game = game;
     this.ui = this.createUiContext();
+    this.audio = new SessionAudio(game, settings);
     this.stage = new Stage(sceneRoot, game.island, settings.current.quality, (view) => dressScene(view, game));
     this.isFerryShown = isFerryAtDock(game.state);
 
@@ -126,6 +129,7 @@ export class GameSession {
     this.keyboard.dispose();
     this.gestures.dispose();
     this.autosave.dispose();
+    this.audio.dispose();
     this.ui.panels.destroy();
     this.stage.dispose();
     this.game.events.clear();
@@ -142,6 +146,7 @@ export class GameSession {
 
     // Letters and incidents wait for a fight to finish.
     ui.panels.holdCards(game.state.combat !== null);
+    this.audio.update(seconds);
     if (this.arrival) this.updateArrival(this.arrival, seconds);
     else if (!this.isPaused) this.play(seconds);
     this.explorer.update();

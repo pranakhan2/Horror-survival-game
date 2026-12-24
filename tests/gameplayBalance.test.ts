@@ -26,6 +26,7 @@ interface Scenario {
 interface Outcome {
   winRate: number;
   averageHealthLost: number;
+  averageRounds: number;
 }
 
 /** Attacks when possible, otherwise closes in. Never heals, retreats or thinks. */
@@ -40,7 +41,7 @@ function takeSimpleAction({ context }: TestGame): void {
   if (isAdjacent || !best || gap(best) >= gap(player.tile) || !combatMove(context, best).ok) endTurn(context);
 }
 
-function fightOnce(scenario: Scenario, seed: string): { won: boolean; healthLost: number } {
+function fightOnce(scenario: Scenario, seed: string): { won: boolean; healthLost: number; rounds: number } {
   const game = createTestGame(seed, undefined, scenario.difficulty ?? 'islander');
   const { state } = game.context;
   if (scenario.weapon) {
@@ -52,6 +53,7 @@ function fightOnce(scenario: Scenario, seed: string): { won: boolean; healthLost
   const ids = scenario.enemies.map((kind, index) => spawnMonster(game.context, kind, { x: 23, y: 19 + index * 2 }).id);
   let outcome: string | null = null;
   let healthLost = 0;
+  let rounds = 1;
   // Read at the end of the fight: a rescued player is patched up straight afterwards.
   game.context.events.on('combatEnded', (ended) => {
     outcome = ended.outcome;
@@ -59,10 +61,11 @@ function fightOnce(scenario: Scenario, seed: string): { won: boolean; healthLost
   });
   startCombat(game.context, ids);
   for (let action = 0; action < MAX_ACTIONS && state.combat; action++) {
+    rounds = state.combat.round;
     if (isPlayerTurn(game.context)) takeSimpleAction(game);
     else stepCombat(game.context);
   }
-  return { won: outcome === 'victory', healthLost };
+  return { won: outcome === 'victory', healthLost, rounds };
 }
 
 function simulate(scenario: Scenario): Outcome {
@@ -70,6 +73,7 @@ function simulate(scenario: Scenario): Outcome {
   return {
     winRate: results.filter((result) => result.won).length / FIGHTS,
     averageHealthLost: results.reduce((total, result) => total + result.healthLost, 0) / FIGHTS,
+    averageRounds: results.reduce((total, result) => total + result.rounds, 0) / FIGHTS,
   };
 }
 

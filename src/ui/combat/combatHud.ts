@@ -89,7 +89,7 @@ export class CombatHud {
     this.forgetRiskyStep();
     if (option?.provokes && !isConfirmed) {
       const node = element('div', { class: 'risk-label' }, icon('warning'), element('span', { text: 'It will strike as you go. Tap again.' }));
-      this.riskyStep = { tile, label: this.worldLabels.add({ element: node, x: tile.x + 0.5, y: tile.y + 0.5, height: 0.3 }) };
+      this.riskyStep = { tile, label: this.worldLabels.add({ content: node, x: tile.x + 0.5, y: tile.y + 0.5, height: 0.3 }) };
       this.stage.view.setHighlights({ hover: tile });
       return;
     }

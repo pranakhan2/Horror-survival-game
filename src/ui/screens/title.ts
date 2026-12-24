@@ -9,7 +9,7 @@ import { deviceSettings, difficultyPicker } from '../panels/settingsControls';
 import { button, sectionHeading } from '../widgets/button';
 import { createTitlePicture } from './titleScene';
 
-const EPIGRAPH = 'All my days have I heard of you, he said, and did not say from whom.';
+const EPIGRAPH = 'What the tide brings in, it was only lending.';
 
 export interface NewGameChoices {
   seed: string;

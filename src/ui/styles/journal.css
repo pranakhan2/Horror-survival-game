@@ -1,0 +1,48 @@
+/* The journal's list and page, and the character sheet. */
+.reading { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 34%) 1fr; margin: -18px -20px; }
+.reading__index { padding: 12px 0; border-right: 1px solid var(--rule); }
+.reading__group { padding: 12px 18px 5px; font-size: 16px; color: var(--text-soft); font-style: italic; font-weight: 400; }
+.reading__entry { position: relative; display: block; width: 100%; min-height: 50px; padding: 9px 30px 9px 18px; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.reading__entry.is-selected { background: var(--raised-strong); box-shadow: inset 3px 0 var(--accent); }
+.reading__entry.is-faded { opacity: 0.68; }
+.reading__entry .news-dot { position: absolute; right: 12px; top: 18px; }
+.reading__title { display: block; font: 600 17.5px/1.25 var(--display); }
+.reading__subtitle { display: block; margin-top: 2px; font-size: 14.5px; color: var(--text-soft); line-height: 1.35; }
+.reading__page { padding: 24px 34px 34px; }
+.reading__back { display: none; margin: -10px 0 8px -14px; }
+.reading__empty { margin: auto; max-width: 24em; text-align: center; font: italic 19px/1.5 var(--display); }
+
+.page { max-width: 34em; display: flex; flex-direction: column; gap: 14px; }
+.page__title { font-size: 28px; }
+.page__date { margin-top: -10px; color: var(--text-soft); font: italic 16px/1.4 var(--display); }
+.page .prose { font-size: 19px; }
+.page__note, .page__facts { font: 17px/1.5 var(--display); color: var(--text-soft); }
+.objectives { display: flex; flex-direction: column; gap: 8px; }
+.objective { display: flex; gap: 11px; font: 18px/1.45 var(--display); }
+.objective__mark { flex: none; width: 19px; height: 19px; margin-top: 4px; border: 1.5px solid var(--text-soft); border-radius: 2px; }
+.objective__mark .icon { width: 22px; height: 22px; margin: -5px 0 0 -1px; stroke-width: 2.4; color: var(--accent); }
+.objective.is-done { color: var(--text-soft); }
+
+.background-note { display: flex; flex-direction: column; gap: 8px; }
+.background-note h3 { font-size: 23px; }
+.experience { display: flex; flex-direction: column; gap: 8px; }
+.perk-chooser { display: flex; flex-direction: column; gap: 14px; }
+.perk-group { display: flex; flex-direction: column; gap: 8px; }
+.perk-group__name { font-size: 17px; font-weight: 400; font-style: italic; color: var(--text-soft); }
+.perks { display: flex; flex-direction: column; gap: 8px; }
+.perk { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--raised); }
+.perk.is-selected { border-color: var(--accent); padding-bottom: 12px; }
+.perk.is-selected > .button { margin: 0 12px; }
+.perk--owned, .perk__choice { display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; text-align: left; }
+.perk__choice { border: 0; background: none; color: inherit; cursor: pointer; }
+.perk__name { font: 600 18px/1.2 var(--display); }
+.perk__description { font: 16px/1.4 var(--display); color: var(--text-soft); }
+
+@media (max-width: 700px) {
+  .reading { grid-template-columns: 1fr; margin: -14px; }
+  .reading__page { display: none; padding: 18px 20px 30px; }
+  .reading__back { display: inline-flex; }
+  .reading__index { border: 0; }
+  .reading.is-page-open .reading__index { display: none; }
+  .reading.is-page-open .reading__page { display: block; }
+}

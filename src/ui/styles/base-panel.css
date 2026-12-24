@@ -1,0 +1,34 @@
+/* The house: defences, building, residents. */
+.figures { display: flex; gap: 10px; }
+.figure { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 10px 4px; border: 1px solid var(--rule); border-radius: 4px; background: var(--raised); }
+.figure__value { font: 600 22px/1.2 var(--display); }
+.figure__label { color: var(--text-soft); font-size: 14px; }
+
+.structure-row { display: flex; align-items: center; gap: 14px; padding: 8px 0; }
+.structure-row__text { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+
+.fortify { display: flex; flex-direction: column; gap: 4px; }
+.fortify__part { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
+.fortify__part + .fortify__part { border-top: 1px solid var(--rule); }
+.fortify__icon { width: 34px; height: 34px; color: var(--accent); }
+.fortify__text { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.fortify h4, .structure-row h4 { font-size: 18px; }
+.sheet__body.scroll > .section-heading { margin: 18px 0 12px; }
+.sheet__body.scroll > .section-heading:first-child { margin-top: 0; }
+
+.build-option { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.build-option__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.build-option h4 { font-size: 19px; }
+.build-option__benefit { color: var(--accent); font-size: 15px; }
+.build-option .prose { color: var(--text-soft); }
+
+.yard { --shape: 1; position: relative; aspect-ratio: var(--shape); width: 100%; max-height: 46vh; margin: 24px auto; }
+.yard__house, .yard__plot { position: absolute; left: var(--across); top: var(--down); transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; }
+.yard__house { width: var(--wide); height: var(--tall); border: 1px solid var(--rule); background: var(--raised-strong); color: var(--text-soft); font: italic 17px/1 var(--display); }
+.yard__plot { width: 48px; height: 48px; border: 1.5px dashed var(--text-soft); border-radius: 3px; background: rgb(var(--slate)); color: var(--text); font: 600 18px/1 var(--display); cursor: pointer; }
+.yard__plot.is-selected { border: 2px solid var(--accent); color: var(--accent); }
+.yard__plot:disabled { opacity: 0.35; border-style: solid; }
+
+.resident { display: flex; flex-direction: column; gap: 10px; padding: 12px 0 16px; }
+.resident .section-heading { border: 0; padding: 0; }
+.resident h4 { font-size: 19px; }
