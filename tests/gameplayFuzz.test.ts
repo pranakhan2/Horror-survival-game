@@ -9,7 +9,7 @@ import {
   combatThrow, combatUseItem, currentCombatant, deserialiseGameState, endTurn, equipWeapon, isPlayerTurn, movementOptions, serialiseGameState,
   spawnMonster, startCombat, stepCombat, throwableTiles,
 } from '../src/sim/gameplay';
-import { TestGame, addFollower, createTestGame, placePlayer } from './helpers/gameplayFixture';
+import { FIXTURE_SIZE, TestGame, addFollower, createTestGame, placePlayer } from './helpers/gameplayFixture';
 
 const WEAPONS: readonly ItemId[] = ['fire_axe', 'kitchen_knife', 'revolver', 'flare_gun', 'molotov', 'salt_ward', 'boat_hook'];
 const SUPPLIES: readonly ItemId[] = ['revolver_rounds', 'flare', 'bandage'];
@@ -64,7 +64,7 @@ it('leaves every fight in good order, whatever is tried', () => {
       expect(combatSummary(game.context)).toHaveLength(state.combat.order.length);
       expect(state.combat.actionPointsLeft).toBeGreaterThanOrEqual(0);
       for (const ref of state.combat.order) if (ref.type === 'monster') expect(findMonster(state, ref.id)!.mood).not.toBe('dead');
-      if (action === 20) expect(deserialiseGameState(serialiseGameState(state)).combat).toEqual(state.combat);
+      if (action === 20) expect(deserialiseGameState(serialiseGameState(state), FIXTURE_SIZE).combat).toEqual(state.combat);
     }
     if (!state.combat) finished++;
   }

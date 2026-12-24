@@ -18,12 +18,7 @@ import { rememberClock } from './scratchState';
 import { SEAMAN_EXTRA_HEALTH, STARTING_KIT, STARTING_LIGHT, STARTING_WEAPON } from './tuning';
 
 /** Who the nephew was, when the player does not say. */
-export const DEFAULT_BACKGROUND: BackgroundId = 'merchant_seaman';
-
-/** Where everyone starts, and what saves from before levels existed are given. */
-export const STARTING_PROGRESSION: Pick<PlayerState, 'background' | 'level' | 'experience' | 'unspentPerkPoints'> = {
-  background: DEFAULT_BACKGROUND, level: 1, experience: 0, unspentPerkPoints: 0,
-};
+const DEFAULT_BACKGROUND: BackgroundId = 'merchant_seaman';
 
 /** A valid state for a new game with every field initialised, before any system has populated it. */
 export function createEmptyGameState(
@@ -31,11 +26,12 @@ export function createEmptyGameState(
   background: BackgroundId = DEFAULT_BACKGROUND,
 ): GameState {
   return {
-    version: 1,
+    version: 2,
     seed,
     difficulty,
     rngState: new Rng(seed).fork('gameplay').state,
     clockMinutes: START_MINUTE_OF_DAY,
+    playSeconds: 0,
     player: createPlayer(island.playerStart, background),
     monsters: [],
     survivors: [],
@@ -88,9 +84,11 @@ function createPlayer(tile: GridPoint, background: BackgroundId): PlayerState {
     lightFuelMinutes: 0,
     followerId: null,
     pendingInteractableId: null,
-    ...STARTING_PROGRESSION,
-    perks: [],
     background,
+    level: 1,
+    experience: 0,
+    unspentPerkPoints: 0,
+    perks: [],
   };
 }
 

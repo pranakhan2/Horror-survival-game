@@ -7,11 +7,12 @@ import { findWalkingPath, isNight, walkCost } from '../queries';
 import type { MonsterState } from '../types';
 import { isHomeSecure, isHomeTile, isPlayerHome } from './homeBase';
 import { playerLightRadius } from './light';
+import { isSettlingIn } from './pacing';
 import { hasOpenLine, hasWindowLine } from './sightLines';
 import { noticeMultiplier } from './talents';
 import {
   AMBUSH_RANGE_TILES, DARK_SIGHT_MULTIPLIER, DAY_SIGHT_MULTIPLIER, DORMANT_SIGHT_MULTIPLIER, LIT_SIGHT_MULTIPLIER,
-  MONSTER_PATH_EXPANSIONS, WINDOW_SIGHT_MULTIPLIER,
+  MONSTER_PATH_EXPANSIONS, SETTLING_IN_AWARENESS, WINDOW_SIGHT_MULTIPLIER,
 } from './tuning';
 
 /** Tiles at which this monster would notice the player right now. A lit lamp at night is seen from afar. */
@@ -24,7 +25,8 @@ export function noticeRange(context: SimContext, monster: MonsterState): number 
 
 /** How alert the island is on this difficulty, against how quietly the player goes. */
 function watchfulness(context: SimContext): number {
-  return difficultyOf(context.state).monsterAwareness * noticeMultiplier(context.state);
+  const settlingIn = isSettlingIn(context.state) ? SETTLING_IN_AWARENESS : 1;
+  return difficultyOf(context.state).monsterAwareness * noticeMultiplier(context.state) * settlingIn;
 }
 
 function visibilityOfPlayer(context: SimContext): number {

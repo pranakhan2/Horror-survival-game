@@ -6,7 +6,7 @@ import {
   barDoor, boardWindows, deserialiseGameState, endTurn, engageMonster, fortificationOptions, isPlayerTurn, isShelterSecure,
   removeWindowBoards, sanityChangePerMinute, serialiseGameState, setPlayerDestination, spawnMonster, stepCombat, unbarDoor,
 } from '../src/sim/gameplay';
-import {
+import { FIXTURE_SIZE,
   HOME_BUILDING_ID as HOUSE, TestGame, addFollower, createTestGame, eventsNamed, logText, placePlayer, runFor,
 } from './helpers/gameplayFixture';
 
@@ -87,7 +87,7 @@ describe('making a shelter', () => {
     barDoor(game.context);
     expect(boardWindows(game.context).ok).toBe(true);
     expect(sanityChangePerMinute(game.context)).toBeGreaterThan(before);
-    expect(deserialiseGameState(serialiseGameState(game.context.state)).fortifications[HOUSE]).toEqual({ doorStrength: 100, windowsBoarded: true });
+    expect(deserialiseGameState(serialiseGameState(game.context.state), FIXTURE_SIZE).fortifications[HOUSE]).toEqual({ doorStrength: 100, windowsBoarded: true });
     expect(removeWindowBoards(game.context).ok).toBe(true);
     expect(removeWindowBoards(game.context).ok).toBe(false);
   });

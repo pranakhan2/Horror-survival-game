@@ -45,6 +45,7 @@ export { combatGuard, combatBrace, combatShove, combatThrow, shoveChance, throwa
 export type { OddsModifier } from './combat/odds';
 export { combatSummary } from './combat/combatSummary';
 export type { CombatantSummary, HealthWord } from './combat/combatSummary';
+export { isPlayerHemmedIn } from './combat/routes';
 export { stepCombat } from './combat/combatAi';
 
 // Making a shelter
@@ -52,6 +53,9 @@ export {
   fortificationOptions, barDoor, unbarDoor, boardWindows, removeWindowBoards, isShelterSecure, isFullyFortified,
 } from './fortifications';
 export type { FortificationOptions } from './fortifications';
+
+// Pacing
+export { isOpeningGrace, isSettlingIn } from './pacing';
 
 // Growing used to the place
 export { BACKGROUNDS } from '../../content/backgrounds';

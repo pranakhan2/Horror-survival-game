@@ -21,11 +21,21 @@ export function actionCostToEnter(context: SimContext, tile: GridPoint, isAtHome
   return terrain === Terrain.Marsh && !isAtHomeInMarsh ? MARSH_ACTION_COST : 1;
 }
 
-/** Whether a creature may step between neighbouring tiles: free ground, and no cutting blocked corners. */
-export function canStep(context: SimContext, from: GridPoint, to: GridPoint): boolean {
-  if (!isWalkable(context, to.x, to.y) || occupantOf(context.state, to)) return false;
+/**
+ * Whether a creature may step between neighbouring tiles: free ground, and no cutting
+ * blocked corners. The player and followers may also step where a survivor stands, and
+ * change places with them.
+ */
+export function canStep(context: SimContext, from: GridPoint, to: GridPoint, swapsWithSurvivors = false): boolean {
+  if (!isWalkable(context, to.x, to.y) || isInTheWay(context, to, swapsWithSurvivors)) return false;
   const isDiagonal = from.x !== to.x && from.y !== to.y;
   return !isDiagonal || (isWalkable(context, to.x, from.y) && isWalkable(context, from.x, to.y));
+}
+
+function isInTheWay(context: SimContext, tile: GridPoint, swapsWithSurvivors: boolean): boolean {
+  const occupant = occupantOf(context.state, tile);
+  if (!occupant) return false;
+  return !(swapsWithSurvivors && occupant !== 'player' && 'profession' in occupant);
 }
 
 /** Puts a creature on a neighbouring tile, facing the way it went. */
@@ -45,7 +55,9 @@ export interface ReachedTile {
  * Every tile that can be reached with the given action points, with the cheapest way there.
  * The way never leads through fire, unless it starts in it.
  */
-export function tilesWithinReach(context: SimContext, start: GridPoint, actionPoints: number): Map<number, ReachedTile> {
+export function tilesWithinReach(
+  context: SimContext, start: GridPoint, actionPoints: number, swapsWithSurvivors = false,
+): Map<number, ReachedTile> {
   const { size } = context.island;
   const startsInFire = isBurning(context.state, start);
   const origin: ReachedTile = { tile: start, cost: 0, previous: null };
@@ -57,7 +69,7 @@ export function tilesWithinReach(context: SimContext, start: GridPoint, actionPo
       if (reached.get(tileIndex(size, current.tile.x, current.tile.y)) !== current) continue;
       for (const step of NEIGHBOUR_STEPS) {
         const tile = { x: current.tile.x + step.x, y: current.tile.y + step.y };
-        if (!canStep(context, current.tile, tile) || (!startsInFire && isBurning(context.state, tile))) continue;
+        if (!canStep(context, current.tile, tile, swapsWithSurvivors) || (!startsInFire && isBurning(context.state, tile))) continue;
         const totalCost = cost + actionCostToEnter(context, tile);
         const index = tileIndex(size, tile.x, tile.y);
         if (totalCost > actionPoints || totalCost >= (reached.get(index)?.cost ?? Infinity)) continue;
@@ -91,11 +103,13 @@ export interface StepOptions {
   stopWithin?: number;
   /** Whether it will walk through burning ground rather than go round, or wait. */
   crossesFire?: boolean;
+  /** Whether it may change places with survivors on the way. */
+  swapsWithSurvivors?: boolean;
 }
 
 /** The next tile on the way to `goal`, going around others where possible; null when there is no useful step. */
 export function nextStepTowards(
-  context: SimContext, from: GridPoint, goal: GridPoint, { stopWithin = 1, crossesFire = false }: StepOptions = {},
+  context: SimContext, from: GridPoint, goal: GridPoint, { stopWithin = 1, crossesFire = false, swapsWithSurvivors = false }: StepOptions = {},
 ): GridPoint | null {
   const { size } = context.island;
   const indexOf = ({ x, y }: GridPoint): number => tileIndex(size, x, y);
@@ -107,13 +121,13 @@ export function nextStepTowards(
       if (!crossesFire && isBurning(context.state, { x, y })) return Infinity;
       const isGoal = x === goal.x && y === goal.y;
       // A cheap look-up first: this runs for every tile the search touches.
-      if (!canPassOthers && !isGoal && taken.has(indexOf({ x, y })) && occupantOf(context.state, { x, y })) return Infinity;
+      if (!canPassOthers && !isGoal && taken.has(indexOf({ x, y })) && isInTheWay(context, { x, y }, swapsWithSurvivors)) return Infinity;
       return walkCost(context, x, y);
     },
   });
   const path = pathThrough(false) ?? pathThrough(true); // everyone is in the way: queue up behind them
   const next = path?.[0];
-  return next && canStep(context, from, next) ? next : null;
+  return next && canStep(context, from, next, swapsWithSurvivors) ? next : null;
 }
 
 /** The neighbouring tile that gains the most distance from every threat; null when cornered. */

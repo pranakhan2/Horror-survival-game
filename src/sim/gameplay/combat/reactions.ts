@@ -7,13 +7,14 @@ import type { MonsterAttack } from '../../../content/defs';
 import { MONSTERS } from '../../../content/monsters';
 import type { SimContext } from '../../context';
 import { findMonster, findSurvivor } from '../../queries';
-import type { CombatantRef, MonsterState, Mover } from '../../types';
+import type { CombatantRef, MonsterState, Mover, SurvivorState } from '../../types';
 import { onPlayerSteppedFrom } from '../discovery';
+import { haltMover } from '../movers';
 import { playerHas, takePlayerItem } from '../playerItems';
 import { hasPerk } from '../talents';
 import { GUARD_FIREARM_RANGE_TILES } from '../tuning';
 import { resolveMonsterAttack, resolveWeaponAttack } from './attacks';
-import { enemiesInFight, isStanding, moverOf, partyInFight } from './combatants';
+import { enemiesInFight, isInFight, isStanding, moverOf, partyInFight, survivorAt } from './combatants';
 import { stepOnto } from './combatMovement';
 import { hasCondition, setStance, stanceOf } from './conditions';
 import { catchFire } from './fire';
@@ -31,11 +32,22 @@ export function stepWithReactions(context: SimContext, who: CombatantRef, tile: 
   if (!isStanding(context.state, who)) return false;
   if (mover.tile !== previous) return true; // knocked aside before the step could be taken
 
+  const friend = who.type === 'monster' ? null : survivorAt(context.state, tile);
   stepOnto(mover, tile);
+  if (friend) changePlaces(context, who, friend, previous);
   if (who.type === 'player') onPlayerSteppedFrom(context, previous);
   catchFire(context, who, tile);
   if (who.type === 'monster') springGuards(context, who.id, previous);
   return isStanding(context.state, who);
+}
+
+/** A friend in the way steps round to where the mover came from. Nobody gets a blow in at them for it. */
+function changePlaces(context: SimContext, who: CombatantRef, friend: SurvivorState, vacated: GridPoint): void {
+  haltMover(friend);
+  friend.tile = { ...vacated };
+  if (who.type === 'player') context.events.emit('log', { text: `You change places with ${friend.name}.`, tone: 'neutral' });
+  const friendRef: CombatantRef = { type: 'survivor', id: friend.id };
+  if (isInFight(context.state, friendRef)) catchFire(context, friendRef, vacated);
 }
 
 /** Monsters that would strike at someone in the party for stepping from one tile to another. */

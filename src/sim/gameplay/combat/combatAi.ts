@@ -22,6 +22,7 @@ import { enemiesInFight, isInFight, moverOf, partyInFight, removeFromOrder } fro
 import { actionCostToEnter, canStep, flankingTile, nextStepAwayFrom, nextStepOutOfFire, nextStepTowards, stepsTo, tilesWithinReach } from './combatMovement';
 import { hasCondition, isBurning, setStance } from './conditions';
 import { areOpposite, isInAttackReach, isInWeaponReach } from './odds';
+import { stepOutOfTheWay, wouldPlugWay } from './routes';
 import { meleeAttackOf, monstersProvokedBy, stepWithReactions, weaponInHand } from './reactions';
 
 interface Opponent {
@@ -251,8 +252,18 @@ function actAsFollower(context: SimContext, survivorId: number): boolean {
 function retreat(context: SimContext, follower: SurvivorState, threats: readonly GridPoint[]): boolean {
   const ref: CombatantRef = { type: 'survivor', id: follower.id };
   const step = nextStepAwayFrom(context, follower.tile, threats);
-  if (!step || monstersProvokedBy(context, ref, follower.tile, step).length > 0) return false;
+  if (!step || monstersProvokedBy(context, ref, follower.tile, step).length > 0 || wouldPlugWay(context, follower, step)) return false;
   return tryStep(context, ref, step);
+}
+
+/** The next step towards an enemy, unless it would end the turn in the only way through with the player behind. */
+function considerateStep(context: SimContext, follower: SurvivorState, enemy: GridPoint): GridPoint | null {
+  const step = nextStepTowards(context, follower.tile, enemy, { swapsWithSurvivors: true });
+  if (!step || wouldPlugWay(context, follower, follower.tile) || !wouldPlugWay(context, follower, step)) return step;
+  const pointsAfter = context.state.combat!.actionPointsLeft - actionCostToEnter(context, step);
+  const beyond = nextStepTowards(context, step, enemy, { swapsWithSurvivors: true });
+  const passesThrough = beyond !== null && actionCostToEnter(context, beyond) <= pointsAfter && !wouldPlugWay(context, follower, beyond);
+  return passesThrough ? step : null;
 }
 
 /** Closes with the nearest enemy and strikes it. With points to spare and nothing in reach, stands on guard. */
@@ -260,8 +271,10 @@ function defendPlayer(context: SimContext, follower: SurvivorState, enemy: Monst
   const combat = context.state.combat!;
   const ref: CombatantRef = { type: 'survivor', id: follower.id };
   const weapon = weaponInHand(context, ref);
+  if (wouldPlugWay(context, follower, follower.tile)
+    && tryStep(context, ref, stepOutOfTheWay(context, follower, combat.actionPointsLeft, enemy.tile))) return true;
   if (!isInWeaponReach(context, follower.tile, enemy.tile, weapon.stats)) {
-    if (tryStep(context, ref, nextStepTowards(context, follower.tile, enemy.tile))) return true;
+    if (tryStep(context, ref, considerateStep(context, follower, enemy.tile))) return true;
     if (combat.actionPointsLeft >= GUARD_MIN_ACTION_COST) setStance(context.state, ref, 'guarding');
     return false;
   }

@@ -2,11 +2,11 @@
  * Turning a game into text and back. The state is already plain data; only the
  * explored map, a byte array, needs encoding.
  */
-import { DEFAULT_DIFFICULTY, DIFFICULTY_LEVELS, DifficultyLevel } from '../difficulty';
-import type { CombatState, GameState, PlayerState } from '../types';
-import { STARTING_PROGRESSION } from './newGame';
+import { MAP_SIZE } from '../../world/types';
+import type { GameState } from '../types';
 
-const SAVE_VERSION: GameState['version'] = 1;
+const DAMAGED = 'This save is damaged and cannot be read.';
+const SAVE_VERSION: GameState['version'] = 2;
 /** `String.fromCharCode` takes its bytes as arguments, so long arrays are fed to it in pieces. */
 const ENCODE_CHUNK_BYTES = 8192;
 
@@ -21,29 +21,15 @@ export function serialiseGameState(state: GameState): string {
   return JSON.stringify(saved);
 }
 
-/** Decodes a saved game. Throws a readable error when the text is not one this version can load. */
-export function deserialiseGameState(json: string): GameState {
+/**
+ * Decodes a saved game. Throws an error fit to show the player when the text is not a
+ * game this version can load. `mapSize` is the size of island it must belong to.
+ */
+export function deserialiseGameState(json: string, mapSize = MAP_SIZE): GameState {
   const parsed = parseSave(json);
-  // Spread first, so whatever the save does contain wins over them.
-  const progressionDefaults: Partial<PlayerState> = { ...STARTING_PROGRESSION, perks: [] };
-  return {
-    ...parsed,
-    difficulty: knownDifficulty(parsed.difficulty),
-    explored: base64ToBytes(parsed.explored),
-    fortifications: parsed.fortifications ?? {},
-    player: { ...progressionDefaults, ...parsed.player },
-    combat: parsed.combat ? { ...noTacticsYet(), ...parsed.combat } : null,
-  };
-}
-
-/** What a fight saved before stances, conditions and fire existed is taken to contain. */
-function noTacticsYet(): Pick<CombatState, 'stances' | 'conditions' | 'burningTiles'> {
-  return { stances: [], conditions: [], burningTiles: [] };
-}
-
-/** Saves from before difficulty existed play on at the default level. */
-function knownDifficulty(saved: DifficultyLevel | undefined): DifficultyLevel {
-  return DIFFICULTY_LEVELS.find((level) => level === saved) ?? DEFAULT_DIFFICULTY;
+  const explored = decodeExplored(parsed.explored);
+  if (explored.length !== mapSize * mapSize) throw new Error('This save belongs to an older, smaller island and cannot be continued.');
+  return { ...parsed, playSeconds: parsed.playSeconds ?? 0, explored };
 }
 
 function parseSave(json: string): SavedGame {
@@ -51,12 +37,12 @@ function parseSave(json: string): SavedGame {
   try {
     parsed = JSON.parse(json);
   } catch {
-    throw new Error('This save is damaged and cannot be read.');
+    throw new Error(DAMAGED);
   }
   if (typeof parsed !== 'object' || parsed === null) throw new Error('This is not a saved game.');
   const candidate = parsed as Partial<SavedGame>;
   if (candidate.version !== SAVE_VERSION) {
-    throw new Error(`This save is from another version of the game (${String(candidate.version)}).`);
+    throw new Error('This save is from another version of the game and cannot be continued.');
   }
   if (typeof candidate.seed !== 'string' || typeof candidate.explored !== 'string' || !candidate.player) {
     throw new Error('This save is incomplete.');
@@ -72,6 +58,10 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function base64ToBytes(text: string): Uint8Array {
-  return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+function decodeExplored(text: string): Uint8Array {
+  try {
+    return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+  } catch {
+    throw new Error(DAMAGED);
+  }
 }

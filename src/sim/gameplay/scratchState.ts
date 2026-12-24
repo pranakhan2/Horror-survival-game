@@ -15,6 +15,9 @@ const FUEL_LEFT = 'gameplay.fuelLeft.';
 const LAST_USED = 'gameplay.lastUsed.';
 const SECOND_WIND_SPENT = 'gameplay.secondWindSpent';
 const LEARNED = 'gameplay.learned.';
+const ESTABLISHED_AT = 'gameplay.establishedAtMinute';
+const LAST_GLIMPSE = 'gameplay.lastGlimpseMinute';
+const HEMMED_IN_NOTED = 'gameplay.hemmedInNoted';
 
 function readNumber(state: GameState, key: string): number | null {
   const value = state.flags[key];
@@ -83,4 +86,32 @@ export function learnOnce(state: GameState, lesson: string): boolean {
   if (state.flags[LEARNED + lesson] === true) return false;
   state.flags[LEARNED + lesson] = true;
   return true;
+}
+
+/** Clock minute at which the family home was found, or null. */
+export function establishedMinute(state: GameState): number | null {
+  return readNumber(state, ESTABLISHED_AT);
+}
+
+export function setEstablishedMinute(state: GameState, minute: number): void {
+  state.flags[ESTABLISHED_AT] = minute;
+}
+
+/** Clock minute at which the player was last told of something drawing back into the fog, or null. */
+export function lastGlimpseMinute(state: GameState): number | null {
+  return readNumber(state, LAST_GLIMPSE);
+}
+
+export function rememberGlimpse(state: GameState): void {
+  state.flags[LAST_GLIMPSE] = state.clockMinutes;
+}
+
+/** Whether the player already knows that he cannot get at anyone in this fight. */
+export function isHemmedInNoted(state: GameState): boolean {
+  return state.flags[HEMMED_IN_NOTED] === true;
+}
+
+export function setHemmedInNoted(state: GameState, noted: boolean): void {
+  if (noted) state.flags[HEMMED_IN_NOTED] = true;
+  else delete state.flags[HEMMED_IN_NOTED];
 }

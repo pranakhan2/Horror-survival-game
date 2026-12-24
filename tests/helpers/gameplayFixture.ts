@@ -10,7 +10,7 @@ import type { BackgroundId } from '../../src/content/ids';
 import type { DifficultyLevel } from '../../src/sim/difficulty';
 import type { GameEventMap } from '../../src/sim/events';
 import type { SimContext } from '../../src/sim/context';
-import type { MonsterState, SurvivorState } from '../../src/sim/types';
+import { MINUTES_PER_DAY, MonsterState, SurvivorState } from '../../src/sim/types';
 import { createEmptyGameState, gameplaySystem } from '../../src/sim/gameplay';
 import { Building, ContainerSpot, IslandData, LockSpec, Terrain } from '../../src/world/types';
 
@@ -119,7 +119,8 @@ const RECORDED_EVENTS: readonly (keyof GameEventMap)[] = [
 /**
  * A new game on the fixture island, populated by the gameplay system, with its events
  * recorded. Unless told otherwise it is at `islander`, where every multiplier is 1, and
- * the player was a mechanic, which changes nothing about fighting, health or sanity.
+ * the family home was found long ago (so monsters behave as they do for most of the
+ * game), and the player was a mechanic, which changes nothing about fighting, health or sanity.
  */
 export function createTestGame(
   seed = 'test', island = createFixtureIsland(), difficulty: DifficultyLevel = 'islander',
@@ -128,6 +129,8 @@ export function createTestGame(
   const state = createEmptyGameState(seed, island, difficulty, background);
   const context: SimContext = { state, island, events: new EventBus<GameEventMap>(), rng: new Rng(state.rngState) };
   gameplaySystem.populate?.(context);
+  state.base.established = true;
+  state.flags['gameplay.establishedAtMinute'] = -10 * MINUTES_PER_DAY;
   gameplaySystem.attach?.(context);
   const recorded: RecordedEvent[] = [];
   for (const name of RECORDED_EVENTS) {
@@ -143,6 +146,12 @@ export function eventsNamed<Name extends keyof GameEventMap>(game: TestGame, nam
 
 export function logText(game: TestGame): string {
   return eventsNamed(game, 'log').map((line) => line.text).join('\n');
+}
+
+/** Goes back to before the player had found the family home. */
+export function beforeFindingHome({ context }: TestGame): void {
+  context.state.base.established = false;
+  delete context.state.flags['gameplay.establishedAtMinute'];
 }
 
 /** Lets exploration run for a while, frame by frame. */

@@ -49,6 +49,7 @@ const SOUND_OF_TERRAIN: Record<Terrain, TerrainUnderfoot> = {
   [Terrain.Farmland]: 'grass',
   [Terrain.Planks]: 'floor',
   [Terrain.Floor]: 'floor',
+  [Terrain.Pavement]: 'stone',
 };
 
 /**

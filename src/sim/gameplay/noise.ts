@@ -6,11 +6,14 @@ import { MONSTERS } from '../../content/monsters';
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import { livingMonsters } from '../queries';
-import { NOISE_MEMORY_SECONDS } from './tuning';
+import { isOpeningGrace, isSettlingIn } from './pacing';
+import { NOISE_MEMORY_SECONDS, SETTLING_IN_AWARENESS } from './tuning';
 
 /** Everything awake enough to hear within about `radius` tiles starts towards the player. Ambushers keep still. */
 export function makeNoise(context: SimContext, source: GridPoint, radius: number): void {
-  const hearingRange = radius * difficultyOf(context.state).monsterAwareness;
+  if (isOpeningGrace(context.state)) return; // heard, no doubt, but nothing comes
+  const settlingIn = isSettlingIn(context.state) ? SETTLING_IN_AWARENESS : 1;
+  const hearingRange = radius * difficultyOf(context.state).monsterAwareness * settlingIn;
   for (const monster of livingMonsters(context.state)) {
     if (monster.isHallucination || MONSTERS[monster.kind].ambusher) continue;
     if (monster.mood === 'fleeing' || distance(monster.tile, source) > hearingRange) continue;

@@ -317,3 +317,25 @@ export const CARPENTER_WOOD_MULTIPLIER = 0.6;
 export const CARPENTER_STRENGTH_MULTIPLIER = 1.5;
 export const MECHANIC_EXTRA_YIELD_CHANCE = 0.2;
 export const TINKERER_EXTRA_YIELD_CHANCE = 0.35;
+
+// -- Pacing: before the family home is found, and the day after ---------------------------------------
+
+/** Until the home is found, monsters draw back when the player comes this near... */
+export const SHY_KEEP_AWAY_TILES = 11;
+/** ...to about this far off... */
+export const SHY_RETREAT_DISTANCE_TILES = 16;
+/** ...never passing closer than this on the way... */
+export const SHY_BERTH_TILES = 8;
+/** ...and one with nowhere to go is simply gone once he is this close. */
+export const SHY_VANISH_TILES = 8;
+/** Comfortably faster than the player walks. */
+export const SHY_RETREAT_SPEED = 4.4;
+export const SHY_RETRY_SECONDS = 1;
+/** Least time between one glimpse worth mentioning and the next. */
+export const GLIMPSE_COOLDOWN_MINUTES = 90;
+/** On everything that wears at the mind before the home is found. */
+export const GRACE_STRAIN_MULTIPLIER = 0.5;
+/** On monsters' senses during the first day after. */
+export const SETTLING_IN_AWARENESS = 0.6;
+/** How many others may join a fight during that day. */
+export const SETTLING_IN_MAX_BYSTANDERS = 1;

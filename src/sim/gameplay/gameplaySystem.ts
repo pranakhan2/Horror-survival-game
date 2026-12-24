@@ -12,6 +12,7 @@ import { updateMonsters } from './monsterBehaviour';
 import { populateGameplay } from './newGame';
 import { attachProgression } from './progression';
 import { updatePlayerMovement } from './playerMovement';
+import { watchForEstablishment } from './pacing';
 import { updateSanity } from './sanity';
 import { MAX_STEP_SECONDS } from './tuning';
 
@@ -33,6 +34,7 @@ export const gameplaySystem: SimSystem = {
 function exploreFor(context: SimContext, seconds: number): void {
   const minutes = advanceClock(context, seconds);
   announceDawnsAndDusks(context);
+  watchForEstablishment(context.state);
   burnLight(context, minutes);
   discoverNearbySites(context);
   updatePlayerMovement(context, seconds);

@@ -1,5 +1,5 @@
 /** Looking up and removing the creatures taking part in a fight. */
-import type { GridPoint } from '../../../core/grid';
+import { GridPoint, sameTile } from '../../../core/grid';
 import { MONSTERS } from '../../../content/monsters';
 import type { SimContext } from '../../context';
 import { findMonster, findSurvivor } from '../../queries';
@@ -31,6 +31,11 @@ export function enemiesInFight(state: GameState): MonsterState[] {
 export function allyInFight(state: GameState): SurvivorState | undefined {
   const ref = state.combat?.order.find((candidate) => candidate.type === 'survivor');
   return ref?.type === 'survivor' ? findSurvivor(state, ref.id) : undefined;
+}
+
+/** The living survivor on a tile, taking part in the fight or not, or null. */
+export function survivorAt(state: GameState, tile: GridPoint): SurvivorState | null {
+  return state.survivors.find(({ status, tile: at }) => status !== 'dead' && status !== 'missing' && sameTile(at, tile)) ?? null;
 }
 
 /** Whether someone is still on their feet and still in the fight. */

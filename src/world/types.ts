@@ -28,16 +28,17 @@ export enum Terrain {
   Marsh,           // boggy ground; walkable but slow, home of lurkers
   Rock,            // bare stone, walkable
   Cliff,           // too steep; impassable
-  Road,            // the paved or gravel road network
+  Road,            // the road network: asphalt in the village, gravel beyond it; two tiles wide
   Path,            // narrow dirt footpath
   Farmland,        // ploughed fields
   Planks,          // wooden pier and boardwalk
   Floor,           // inside a building
+  Pavement,        // sidewalk beside a village street
 }
 
 /** How much slower than a road each terrain is to walk on (1 = full speed). Indexed by `Terrain`. */
 export const TERRAIN_MOVE_COST: readonly number[] = [
-  Infinity, 3, 1.3, 1.2, 1.5, 2.2, 1.4, Infinity, 1, 1.1, 1.4, 1, 1,
+  Infinity, 3, 1.3, 1.2, 1.5, 2.2, 1.4, Infinity, 1, 1.1, 1.4, 1, 1, 1,
 ];
 
 // ---------------------------------------------------------------------------

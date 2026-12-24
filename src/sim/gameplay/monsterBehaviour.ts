@@ -1,6 +1,7 @@
 /**
  * What monsters do while the player explores: lie still, wander, notice, stalk,
- * lose interest and go home. A stalker that gets close starts a fight.
+ * lose interest and go home. A stalker that gets close starts a fight. Before the
+ * family home is found they only keep their distance; see shyMonsters.ts.
  */
 import { distance, facingAngle } from '../../core/grid';
 import { MONSTERS } from '../../content/monsters';
@@ -15,8 +16,10 @@ import { findMonsterPath, hasClearViewOfPlayer, noticesPlayer } from './monsterS
 import { dispelHallucination, vanishQuietly } from './monsters';
 import { advanceAlongPath } from './movers';
 import { NOTICE_LINES } from './narration';
+import { isOpeningGrace } from './pacing';
 import { changeSanity } from './playerCondition';
 import { hasHeadStart } from './scratchState';
+import { isWithinShyDistance, keepDistance } from './shyMonsters';
 import { barricadeBetween, hasOpenLine, hasWindowLine } from './sightLines';
 import {
   BATTERING_MEMORY_DRAIN, BATTER_INTERVAL_SECONDS, BLOCKED_MEMORY_PENALTY_SECONDS, ENGAGE_RANGE_TILES, FAR_MEMORY_DRAIN, HALLUCINATION_TOUCH_SANITY,
@@ -38,6 +41,10 @@ export function updateMonsters(context: SimContext, seconds: number): void {
 
 function updateMonster(context: SimContext, monster: MonsterState, seconds: number): void {
   if (monster.isHallucination) return haunt(context, monster, seconds);
+  if (isOpeningGrace(context.state)) {
+    if (!keepDistance(context, monster, seconds)) roam(context, monster, seconds);
+    return;
+  }
   switch (monster.mood) {
     case 'dormant':
       if (noticesPlayer(context, monster)) notice(context, monster);
@@ -69,6 +76,7 @@ function roam(context: SimContext, monster: MonsterState, seconds: number): void
     x: monster.home.x + context.rng.int(-ROAM_RADIUS_TILES, ROAM_RADIUS_TILES),
     y: monster.home.y + context.rng.int(-ROAM_RADIUS_TILES, ROAM_RADIUS_TILES),
   };
+  if (isOpeningGrace(context.state) && isWithinShyDistance(context, wanderGoal)) return;
   monster.path = findMonsterPath(context, monster.tile, wanderGoal, 0) ?? [];
 }
 

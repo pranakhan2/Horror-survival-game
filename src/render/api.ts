@@ -113,6 +113,8 @@ export interface SceneConditions {
   insideBuildingId: number | null;
   /** True during turn-based combat: slightly tighter camera, cooler grade. */
   inCombat: boolean;
+  /** How thick the fog is compared with normal: 1 is normal, about 0.6 once the lighthouse is lit, about 1.5 in a fog surge. */
+  fogDensityScale: number;
 }
 
 /** Coloured tile overlays, used mostly in combat. */
@@ -121,6 +123,8 @@ export interface TileHighlights {
   reachable: GridPoint[];
   /** Tiles holding something the player can attack. */
   attackable: GridPoint[];
+  /** Reachable tiles where stepping away from an enemy would give it a free attack; drawn in a warning amber. */
+  provoking: GridPoint[];
   /** The route the player is about to walk. */
   path: GridPoint[];
   /** A single tile under the finger or cursor. */
@@ -161,6 +165,10 @@ export interface WorldView {
   setStructure(plotId: number, kind: StructureKind | null): void;
   /** Shows a building's door barricade and window boards; boarded windows no longer glow at night. */
   setBuildingFortification(buildingId: number, state: { doorBarred: boolean; windowsBoarded: boolean }): void;
+  /** Swings open the door of a building the player has unlocked (used when restoring a saved game). */
+  setBuildingUnlocked(buildingId: number): void;
+  /** Tiles that are on fire right now; each burns with a small lasting flame until left out of the next call. */
+  setBurningTiles(tiles: readonly GridPoint[]): void;
   /** Shows or hides the ferry at its berth (it leaves after dropping the player off). */
   setFerryVisible(visible: boolean): void;
   /** Places the ferry explicitly (tile units, radians); used by the arrival sequence. */

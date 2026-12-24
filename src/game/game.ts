@@ -19,7 +19,7 @@ import {
   serialiseGameState, stepCombat,
 } from '../sim/gameplay';
 import { buildingAtTile, minuteOfDay } from '../sim/queries';
-import { storySystem } from '../sim/story';
+import { FLAGS, storySystem } from '../sim/story';
 import type { CombatantRef, GameState, Mover } from '../sim/types';
 import type { IslandData } from '../world/types';
 import { generateIsland } from '../worldgen';
@@ -33,6 +33,10 @@ const ATTACK_ANIMATION_SECONDS = 0.5;
 const HURT_ANIMATION_SECONDS = 0.35;
 /** How far outside the screen's reach creatures are still handed to the renderer, in tiles. */
 const ENTITY_DRAW_DISTANCE = 45;
+
+/** Fog thickness relative to normal (1). */
+const FOG_SCALE_WITH_THE_LIGHT_LIT = 0.6;
+const FOG_SCALE_IN_A_SURGE = 1.5;
 
 /** Who the nephew was, when the player does not choose. */
 const DEFAULT_BACKGROUND: BackgroundId = 'merchant_seaman';
@@ -188,6 +192,14 @@ export class Game {
     return views;
   }
 
+  /** How thick the fog is just now: thinner once the lighthouse is lit, thicker while a fog surge lasts. */
+  private fogDensityScale(): number {
+    const { flags, clockMinutes } = this.state;
+    const surging = Number(flags[FLAGS.fogSurgeUntil] ?? 0) > clockMinutes;
+    if (surging) return FOG_SCALE_IN_A_SURGE;
+    return flags[FLAGS.lighthouseLit] === true ? FOG_SCALE_WITH_THE_LIGHT_LIT : 1;
+  }
+
   /** The time, mood and place that colour the scene. */
   sceneConditions(): SceneConditions {
     const { player } = this.state;
@@ -198,6 +210,7 @@ export class Game {
       playerLightRadius: playerLightRadius(this.state),
       insideBuildingId: buildingId >= 0 ? buildingId : null,
       inCombat: this.state.combat !== null,
+      fogDensityScale: this.fogDensityScale(),
     };
   }
 }

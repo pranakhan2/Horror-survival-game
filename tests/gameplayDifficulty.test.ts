@@ -11,7 +11,7 @@ import {
 } from '../src/sim/gameplay';
 import { noticeRange } from '../src/sim/gameplay/monsterSenses';
 import type { MonsterSpawn } from '../src/world/types';
-import {
+import { FIXTURE_SIZE,
   HOME_BUILDING_ID, PLAYER_START, SPOTS, TestGame, addFollower, createFixtureIsland, createTestGame, eventsNamed, logText, monsterRef,
   placePlayer, runFor,
 } from './helpers/gameplayFixture';
@@ -36,7 +36,7 @@ describe('the chosen level', () => {
     const oldSave = serialiseGameState(state).replace('"difficulty":"wanderer",', '');
     expect(oldSave).not.toContain('difficulty');
     expect(deserialiseGameState(oldSave).difficulty).toBe('wanderer');
-    expect(deserialiseGameState(serialiseGameState({ ...state, difficulty: 'harrowed' })).difficulty).toBe('harrowed');
+    expect(deserialiseGameState(serialiseGameState({ ...state, difficulty: 'harrowed' }), FIXTURE_SIZE).difficulty).toBe('harrowed');
   });
 
   it('can be changed mid-game, at once, with a line in the log', () => {

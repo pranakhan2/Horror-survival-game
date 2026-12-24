@@ -23,7 +23,7 @@ import { isUncanny, resolveWeaponAttack } from './attacks';
 import {
   advanceTurn, currentCombatant, finishCombat, isPlayerTurn, refuseUnlessAffordable, settleIfDecided, spendPlayerActionPoints,
 } from './combatFlow';
-import { PLAYER_REF, enemiesInFight, isInFight } from './combatants';
+import { PLAYER_REF, enemiesInFight, isInFight, survivorAt } from './combatants';
 import { ReachedTile, actionCostToEnter, stepsTo, tilesWithinReach } from './combatMovement';
 import { OddsModifier, WieldedWeapon, aimedActionCost, isInWeaponReach, weaponOdds, wieldedWeapon } from './odds';
 import { monstersProvokedBy, stepWithReactions } from './reactions';
@@ -50,6 +50,8 @@ export interface MovementOption {
   cost: number;
   /** Whether getting there gives an enemy a free attack. */
   provokes: boolean;
+  /** Id of the survivor standing there, who will change places with the player, or null. */
+  swapsWith: number | null;
 }
 
 /** Tiles the player can move to with the action points left this turn. Empty when it is not their turn. */
@@ -62,6 +64,7 @@ export function movementOptions(context: SimContext): MovementOption[] {
   return tilesInReach(context).map((reached) => ({
     tile: reached.tile,
     cost: reached.cost,
+    swapsWith: survivorAt(context.state, reached.tile)?.id ?? null,
     provokes: stepsTo(reached).some((step, index, steps) =>
       monstersProvokedBy(context, PLAYER_REF, steps[index - 1] ?? context.state.player.tile, step).length > 0),
   }));
@@ -70,7 +73,7 @@ export function movementOptions(context: SimContext): MovementOption[] {
 function tilesInReach(context: SimContext): ReachedTile[] {
   const { combat, player } = context.state;
   if (!combat || !isPlayerTurn(context)) return [];
-  return [...tilesWithinReach(context, player.tile, combat.actionPointsLeft).values()]
+  return [...tilesWithinReach(context, player.tile, combat.actionPointsLeft, true).values()]
     .filter((reached) => !sameTile(reached.tile, player.tile));
 }
 
@@ -91,14 +94,17 @@ export function attackableTargets(context: SimContext): AttackOption[] {
     });
 }
 
-/** Moves the player across the battlefield, one action point a tile (two in marsh). */
+/**
+ * Moves the player across the battlefield, one action point a tile (two in marsh).
+ * Friends in the way change places with him as he passes.
+ */
 export function combatMove(context: SimContext, tile: GridPoint): ActionResult {
   const { combat, player } = context.state;
   if (!combat) return refuse('There is no fight.');
   const refusal = refuseUnlessAffordable(context, 1);
   if (refusal) return refusal;
   if (sameTile(tile, player.tile)) return refuse('You are already there.');
-  const destination = tilesWithinReach(context, player.tile, combat.actionPointsLeft).get(tileIndex(context.island.size, tile.x, tile.y));
+  const destination = tilesWithinReach(context, player.tile, combat.actionPointsLeft, true).get(tileIndex(context.island.size, tile.x, tile.y));
   if (!destination || !sameTile(destination.tile, tile)) return refuse('You cannot get that far this turn.');
 
   let spent = 0;

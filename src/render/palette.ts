@@ -137,11 +137,12 @@ export const TERRAIN_COLOURS: Record<Terrain, number> = {
   [Terrain.Marsh]: 0x4a5244,
   [Terrain.Rock]: 0x6d706e,
   [Terrain.Cliff]: 0x55585a,
-  [Terrain.Road]: 0x77736a,
+  [Terrain.Road]: 0x4a4b4d,
   [Terrain.Path]: 0x7a6c56,
   [Terrain.Farmland]: 0x5e5240,
   [Terrain.Planks]: 0x6b5d4f,
   [Terrain.Floor]: 0x5c5046,
+  [Terrain.Pavement]: 0x8d8a82,
 };
 
 /** Secondary ground tints the terrain mesh drifts towards, so large areas never look flat. */

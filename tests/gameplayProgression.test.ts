@@ -8,7 +8,7 @@ import {
   deserialiseGameState, experienceProgress, fleeChance, fortificationOptions, interactWith, inventoryCapacity,
   movementOptions, restBonus, serialiseGameState, spawnMonster, startCombat, useItem, woodCostMultiplier, hurtPlayer, shoveChance,
 } from '../src/sim/gameplay';
-import {
+import { FIXTURE_SIZE,
   SPOTS, TestGame, createTestGame, eventsNamed, monsterRef, placePlayer, runFor,
 } from './helpers/gameplayFixture';
 
@@ -70,7 +70,7 @@ describe('experience', () => {
     game.context.events.emit('questCompleted', { questId: 1 });
     const saved = serialiseGameState(game.context.state);
     const loaded = as('drifter');
-    Object.assign(loaded.context.state, deserialiseGameState(saved));
+    Object.assign(loaded.context.state, deserialiseGameState(saved, FIXTURE_SIZE));
     const before = experience(loaded);
     loaded.context.events.emit('questCompleted', { questId: 1 });
     expect(experience(loaded)).toBe(before);

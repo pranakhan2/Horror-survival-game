@@ -2,7 +2,7 @@
  * The shape of a fight: how it starts, whose turn it is, who arrives late,
  * and how it ends.
  */
-import { distance, sameTile } from '../../../core/grid';
+import { distance } from '../../../core/grid';
 import { MONSTERS } from '../../../content/monsters';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
@@ -13,16 +13,18 @@ import { resolveCollapse } from '../collapse';
 import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
 import { hasOpenLine, hasWindowLine } from '../sightLines';
-import { setGoalBeyondDoor, setSecondWindSpent } from '../scratchState';
+import { isOpeningGrace, isSettlingIn } from '../pacing';
+import { setHemmedInNoted, setGoalBeyondDoor, setSecondWindSpent } from '../scratchState';
 import { FEAR_OF_FIRE_LINE, MONSTER_REFERENCE, capitalised } from '../narration';
 import {
   COMBAT_JOIN_RANGE_TILES, FOLLOWER_ACTION_POINTS, KINDS_AFRAID_OF_FIRE, LONE_GHOUL_FLEE_HEALTH_SHARE,
   MAX_COMBAT_ENEMIES, MONSTER_FLEE_CHANCE, MONSTER_FLEE_HEALTH_SHARE,
-  PLAYER_ENGAGE_RANGE_TILES, REINFORCEMENT_RANGE_TILES, STAGGERED_ACTION_POINT_LOSS, WITHDRAW_SECONDS,
+  PLAYER_ENGAGE_RANGE_TILES, REINFORCEMENT_RANGE_TILES, SETTLING_IN_MAX_BYSTANDERS, STAGGERED_ACTION_POINT_LOSS, WITHDRAW_SECONDS,
 } from '../tuning';
 import { addCondition, hasCondition, isNearFire, removeCondition, setStance } from './conditions';
 import { tickConditions } from './hazards';
-import { PLAYER_REF, enemiesInFight, isInFight, monsterActionPoints, removeFromOrder } from './combatants';
+import { PLAYER_REF, enemiesInFight, isInFight, monsterActionPoints, removeFromOrder, survivorAt } from './combatants';
+import { mentionIfHemmedIn } from './routes';
 
 /** Kinds that care whether they live. The rest keep coming. */
 const KINDS_THAT_MAY_RUN: readonly MonsterState['kind'][] = ['thrall', 'gaunt_hound'];
@@ -136,6 +138,7 @@ export function settleIfDecided(context: SimContext): boolean {
 export function finishCombat(context: SimContext, outcome: 'victory' | 'fled' | 'defeat'): void {
   const { state, events } = context;
   setSecondWindSpent(state, false);
+  setHemmedInNoted(state, false);
   state.combat = null;
   if (outcome === 'victory') events.emit('log', { text: 'It is quiet again. You had forgotten to breathe.', tone: 'good' });
   events.emit('combatEnded', { outcome });
@@ -148,12 +151,14 @@ export function finishCombat(context: SimContext, outcome: 'victory' | 'fled' | 
 /** Monsters close by that are hunting the player or can plainly see them, nearest first. Sleepers are left to sleep. */
 function bystanders(context: SimContext, triggering: readonly MonsterState[]): MonsterState[] {
   const { state } = context;
+  if (isOpeningGrace(state)) return [];
   const range = (monster: MonsterState): number => distance(monster.tile, state.player.tile);
   return livingMonsters(state)
     .filter((monster) => !triggering.includes(monster) && range(monster) <= joinRange(context))
     .filter((monster) => monster.mood === 'stalking'
       || (monster.mood === 'roaming' && hasOpenLine(context, monster.tile, state.player.tile)))
-    .sort((a, b) => range(a) - range(b));
+    .sort((a, b) => range(a) - range(b))
+    .slice(0, isSettlingIn(state) ? SETTLING_IN_MAX_BYSTANDERS : undefined);
 }
 
 /** How near a hostile thing must be to take part. Less watchful islands leave more of them out of it. */
@@ -163,6 +168,7 @@ function joinRange(context: SimContext): number {
 
 function allyNearby(context: SimContext): SurvivorState | null {
   const { player } = context.state;
+  if (isOpeningGrace(context.state)) return null;
   const follower = player.followerId === null ? undefined : findSurvivor(context.state, player.followerId);
   const canFight = follower !== undefined && follower.status === 'follower' && follower.health > 0
     && distance(follower.tile, player.tile) <= COMBAT_JOIN_RANGE_TILES;
@@ -183,11 +189,20 @@ function settleBeforeFight(context: SimContext, enemies: readonly MonsterState[]
   haltMover(state.player);
   state.player.pendingInteractableId = null;
   setGoalBeyondDoor(state, island.size, null);
-  if (ally) {
-    haltMover(ally);
-    if (sameTile(ally.tile, state.player.tile)) ally.tile = nearestFreeTile(context, ally.tile) ?? ally.tile;
-  }
+  if (ally) haltMover(ally);
+  makeRoomForPlayer(context);
   for (const monster of enemies) enrol(context, monster);
+}
+
+/** People may stand in one spot while exploring; in a fight everyone needs their own. */
+function makeRoomForPlayer(context: SimContext): void {
+  const { player } = context.state;
+  for (let friend = survivorAt(context.state, player.tile); friend; friend = survivorAt(context.state, player.tile)) {
+    const tile = nearestFreeTile(context, player.tile);
+    if (!tile) return;
+    haltMover(friend);
+    friend.tile = tile;
+  }
 }
 
 function enrol(context: SimContext, monster: MonsterState): void {
@@ -225,6 +240,7 @@ function beginTurn(context: SimContext): void {
   }
   if (combatant.type === 'monster') loseNerve(context, combatant.id);
   events.emit('turnStarted', { combatant });
+  if (combatant.type === 'player') mentionIfHemmedIn(context);
 }
 
 function actionPointsFor(context: SimContext, combatant: CombatantRef): number {
@@ -262,6 +278,7 @@ function shrinkFromFire(context: SimContext, monster: MonsterState): void {
 /** Monsters hunting the player from outside the fight close in between rounds, and join on arrival. */
 function bringReinforcements(context: SimContext): void {
   const { state, events } = context;
+  if (isOpeningGrace(state) || isSettlingIn(state)) return;
   for (const monster of livingMonsters(state)) {
     if (monster.mood !== 'stalking' || monster.isHallucination) continue;
     if (isInFight(state, { type: 'monster', id: monster.id })) continue;

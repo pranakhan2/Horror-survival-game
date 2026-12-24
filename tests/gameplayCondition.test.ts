@@ -7,7 +7,7 @@ import {
   deserialiseGameState, equipLight, gameplaySystem, playerLightRadius, sanityChangePerMinute, serialiseGameState, setPlayerDestination,
   spawnMonster, toggleLight,
 } from '../src/sim/gameplay';
-import { TestGame, createTestGame, eventsNamed, logText, placePlayer, runFor } from './helpers/gameplayFixture';
+import { FIXTURE_SIZE, TestGame, createTestGame, eventsNamed, logText, placePlayer, runFor } from './helpers/gameplayFixture';
 
 function makeItNight(game: TestGame): void {
   game.context.state.clockMinutes = DUSK_MINUTE + 60;
@@ -173,7 +173,7 @@ describe('saving', () => {
     setPlayerDestination(game.context, { x: 30, y: 27 });
     runFor(game, 1.3);
     const restored = createTestGame();
-    restored.context.state = deserialiseGameState(serialiseGameState(game.context.state));
+    restored.context.state = deserialiseGameState(serialiseGameState(game.context.state), FIXTURE_SIZE);
     restored.context.rng.state = restored.context.state.rngState;
     expect(restored.context.state).toEqual(game.context.state);
     expect(restored.context.state.explored).toBeInstanceOf(Uint8Array);

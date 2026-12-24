@@ -11,9 +11,10 @@ import { isPlayerHome } from './homeBase';
 import { playerLightRadius } from './light';
 import { spawnMonster } from './monsters';
 import { HALLUCINATION_LINES, WHISPERS } from './narration';
+import { isOpeningGrace } from './pacing';
 import { adjustSanity, scaledSanityChange } from './playerCondition';
 import {
-  DARKNESS_DRAIN, DAYLIGHT_REGAIN, DREAD_RANGE_TILES, HALLUCINATION_CHANCE_PER_MINUTE, HALLUCINATION_MAX_DISTANCE,
+  DARKNESS_DRAIN, DAYLIGHT_REGAIN, DREAD_RANGE_TILES, GRACE_STRAIN_MULTIPLIER, HALLUCINATION_CHANCE_PER_MINUTE, HALLUCINATION_MAX_DISTANCE,
   HALLUCINATION_MIN_DISTANCE, HOME_REGAIN, LOW_SANITY_THRESHOLD, MAX_DREAD, MAX_HALLUCINATIONS, RITUAL_SITE_DRAIN,
   SHELTER_REGAIN, WHISPER_CHANCE_PER_MINUTE,
 } from './tuning';
@@ -41,6 +42,10 @@ function comfortPerMinute(context: SimContext): number {
 }
 
 function strainPerMinute(context: SimContext): number {
+  return strainOfPlace(context) * (isOpeningGrace(context.state) ? GRACE_STRAIN_MULTIPLIER : 1);
+}
+
+function strainOfPlace(context: SimContext): number {
   if (isPlayerHome(context)) return dreadNearby(context);
   return dreadNearby(context)
     + (isInOutdoorDarkness(context) ? DARKNESS_DRAIN : 0)
@@ -69,7 +74,7 @@ function dreadNearby(context: SimContext): number {
 function haveVisions(context: SimContext, minutes: number): void {
   const { rng, events } = context;
   if (rng.chance(WHISPER_CHANCE_PER_MINUTE * minutes)) events.emit('log', { text: rng.pick(WHISPERS), tone: 'eerie' });
-  if (rng.chance(HALLUCINATION_CHANCE_PER_MINUTE * minutes)) imagineMonster(context);
+  if (!isOpeningGrace(context.state) && rng.chance(HALLUCINATION_CHANCE_PER_MINUTE * minutes)) imagineMonster(context);
 }
 
 function imagineMonster(context: SimContext): void {

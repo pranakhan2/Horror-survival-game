@@ -148,6 +148,16 @@ export const BRACE_LINE = 'You set your feet and tuck in your chin.';
 export const ACOLYTE_BRACE_LINE = 'The acolyte sets its feet and hums, waiting for you.';
 export const FEAR_OF_FIRE_LINE = 'shrinks from the fire.';
 
+/** Seen, or half seen, before the family home is found. */
+export const GLIMPSE_LINES: readonly string[] = [
+  'Something stands in the road ahead. When you look again it has gone.',
+  'A figure in Sunday clothes watches you from the edge of the fog, and steps back into it.',
+  'Ahead of you, somebody stops walking a moment after you do.',
+  'You see wet footprints on dry stone, going away. They are still filling.',
+  'Something withdraws, without hurry, as one makes room for a guest.',
+];
+export const HEMMED_IN_LINE = 'You cannot get at anything from here. You can stand guard, brace yourself, see to your things, or run.';
+
 export const SECOND_WIND_LINE = 'You find that you are still standing. Something in you has decided so.';
 
 /** Heard through a barred door as it weakens, strongest first. Each covers a quarter of its strength. */
