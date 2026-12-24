@@ -21,7 +21,7 @@ import { WieldedWeapon, isInAttackReach, isInWeaponReach, wieldedWeapon } from '
 
 /**
  * Takes one step, letting everyone entitled to react do so. Returns whether the
- * mover is still standing. The caller settles the fight if it is decided.
+ * mover is still standing (though perhaps not where it meant to be). The caller settles the fight if it is decided.
  */
 export function stepWithReactions(context: SimContext, who: CombatantRef, tile: GridPoint): boolean {
   const mover = moverOf(context.state, who)!;
@@ -29,6 +29,7 @@ export function stepWithReactions(context: SimContext, who: CombatantRef, tile: 
   if (who.type === 'monster') sufferPartingBlows(context, who.id, mover, tile);
   else sufferClaws(context, who, mover, tile);
   if (!isStanding(context.state, who)) return false;
+  if (mover.tile !== previous) return true; // knocked aside before the step could be taken
 
   stepOnto(mover, tile);
   if (who.type === 'player') onPlayerSteppedFrom(context, previous);

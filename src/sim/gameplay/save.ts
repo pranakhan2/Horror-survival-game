@@ -3,7 +3,7 @@
  * explored map, a byte array, needs encoding.
  */
 import { DEFAULT_DIFFICULTY, DIFFICULTY_LEVELS, DifficultyLevel } from '../difficulty';
-import type { CombatState, GameState } from '../types';
+import type { CombatState, GameState, PlayerState } from '../types';
 import { STARTING_PROGRESSION } from './newGame';
 
 const SAVE_VERSION: GameState['version'] = 1;
@@ -24,13 +24,14 @@ export function serialiseGameState(state: GameState): string {
 /** Decodes a saved game. Throws a readable error when the text is not one this version can load. */
 export function deserialiseGameState(json: string): GameState {
   const parsed = parseSave(json);
+  // Spread first, so whatever the save does contain wins over them.
+  const progressionDefaults: Partial<PlayerState> = { ...STARTING_PROGRESSION, perks: [] };
   return {
     ...parsed,
     difficulty: knownDifficulty(parsed.difficulty),
     explored: base64ToBytes(parsed.explored),
     fortifications: parsed.fortifications ?? {},
-    // Spread second, so whatever the save does contain wins over the defaults.
-    player: { ...STARTING_PROGRESSION, perks: [], ...parsed.player },
+    player: { ...progressionDefaults, ...parsed.player },
     combat: parsed.combat ? { ...noTacticsYet(), ...parsed.combat } : null,
   };
 }

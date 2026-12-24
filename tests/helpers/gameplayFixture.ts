@@ -6,6 +6,7 @@
 import { EventBus } from '../../src/core/events';
 import { GridPoint, Rect, tileIndex } from '../../src/core/grid';
 import { Rng } from '../../src/core/rng';
+import type { BackgroundId } from '../../src/content/ids';
 import type { DifficultyLevel } from '../../src/sim/difficulty';
 import type { GameEventMap } from '../../src/sim/events';
 import type { SimContext } from '../../src/sim/context';
@@ -112,15 +113,22 @@ const RECORDED_EVENTS: readonly (keyof GameEventMap)[] = [
   'itemAcquired', 'itemLost', 'itemUsed', 'itemCrafted', 'containerOpened', 'interactableUsed', 'codeLockPrompt',
   'combatStarted', 'combatEnded', 'turnStarted', 'attackResolved', 'monsterNoticedPlayer', 'monsterKilled',
   'monsterSpawned', 'hallucinationDispelled', 'survivorDied', 'playerCollapsed', 'gameEnded',
+  'barricadeBuilt', 'barricadeRemoved', 'barricadeBattered', 'barricadeBroken', 'experienceGained', 'levelGained', 'perkChosen',
 ];
 
-/** A new game on the fixture island at `islander` (multipliers of 1) unless told otherwise, populated by the gameplay system, with its events recorded. */
+/**
+ * A new game on the fixture island, populated by the gameplay system, with its events
+ * recorded. Unless told otherwise it is at `islander`, where every multiplier is 1, and
+ * the player was a mechanic, which changes nothing about fighting, health or sanity.
+ */
 export function createTestGame(
   seed = 'test', island = createFixtureIsland(), difficulty: DifficultyLevel = 'islander',
+  background: BackgroundId = 'mechanic',
 ): TestGame {
-  const state = createEmptyGameState(seed, island, difficulty);
+  const state = createEmptyGameState(seed, island, difficulty, background);
   const context: SimContext = { state, island, events: new EventBus<GameEventMap>(), rng: new Rng(state.rngState) };
   gameplaySystem.populate?.(context);
+  gameplaySystem.attach?.(context);
   const recorded: RecordedEvent[] = [];
   for (const name of RECORDED_EVENTS) {
     context.events.on(name, (payload) => recorded.push({ name, payload } as RecordedEvent));

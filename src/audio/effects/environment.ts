@@ -144,5 +144,5 @@ export const ENVIRONMENT_SOUNDS = {
   timberCreak: defineSound(timberCreak, { ...IN_THE_ROOM, level: 0.15 }),
   clockTick: defineSound((patch, startTime) => clockTick(patch, startTime, 1850), { ...IN_THE_ROOM, level: 0.25 }),
   clockTock: defineSound((patch, startTime) => clockTick(patch, startTime, 1480), { ...IN_THE_ROOM, level: 0.25 }),
-  whisperPhrase: defineSound(whisperPhrase, { bus: 'ambience', level: 1.4, reverb: 0.25 }),
+  whisperPhrase: defineSound(whisperPhrase, { bus: 'ambience', level: 1, reverb: 0.25 }),
 } as const;

@@ -9,7 +9,7 @@ export function randomBetween(minimum: number, maximum: number): number {
 }
 
 /** One element of a non-empty list, chosen at random. */
-export function randomChoice<Element>(choices: readonly [Element, ...Element[]]): Element {
+export function randomChoice<Choices extends readonly [unknown, ...unknown[]]>(choices: Choices): Choices[number] {
   return choices[Math.floor(Math.random() * choices.length)] ?? choices[0];
 }
 

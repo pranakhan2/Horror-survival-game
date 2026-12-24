@@ -142,6 +142,7 @@ export const CONDITION_LINES: Record<CombatCondition, readonly [of: string, ofPl
   afraid: ['recoils from it.', 'You cannot make yourself go closer.'],
 };
 export const SHOVE_FAILED_LINE = 'You put your shoulder to it, and it does not seem to notice.';
+export const SHOVE_BLOCKED_LINE = 'There is nowhere for it to go. It strikes what is behind it.';
 export const GUARD_LINE = 'You wait, and watch the way it must come.';
 export const BRACE_LINE = 'You set your feet and tuck in your chin.';
 export const ACOLYTE_BRACE_LINE = 'The acolyte sets its feet and hums, waiting for you.';

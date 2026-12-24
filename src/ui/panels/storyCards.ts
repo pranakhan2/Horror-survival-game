@@ -29,12 +29,11 @@ export function incidentCard(title: string, text: string): CardFactory {
   });
 }
 
-/** Decisions at an altar, a ramp or a shrine. `onOffered` is told which were shown. */
-export function storyChoiceCard(ui: UiContext, onOffered: (choiceIds: string[]) => void): CardFactory {
+/** Decisions at an altar, a ramp or a shrine, if any are open. */
+export function storyChoiceCard(ui: UiContext): CardFactory {
   return (close) => {
     const choices = ui.story.availableStoryChoices();
     if (choices.length === 0) return null;
-    onOffered(choices.map((choice) => choice.id));
     return {
       label: 'A decision', className: 'card--choice', isDismissible: true,
       content: element('div', { class: 'card__content' },

@@ -6,16 +6,18 @@ import { distance, sameTile } from '../../../core/grid';
 import { MONSTERS } from '../../../content/monsters';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
-import { findMonster, findSurvivor, hasLineOfSight, livingMonsters, nearestFreeTile, occupantOf } from '../../queries';
+import { findMonster, findSurvivor, livingMonsters, nearestFreeTile, occupantOf } from '../../queries';
 import { CombatantRef, MonsterState, PLAYER_ACTION_POINTS, SurvivorState } from '../../types';
 import { ActionResult, SUCCESS, refuse } from '../actionResult';
 import { resolveCollapse } from '../collapse';
 import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
+import { hasOpenLine, hasWindowLine } from '../sightLines';
 import { setGoalBeyondDoor, setSecondWindSpent } from '../scratchState';
 import { FEAR_OF_FIRE_LINE, MONSTER_REFERENCE, capitalised } from '../narration';
 import {
-  COMBAT_JOIN_RANGE_TILES, FOLLOWER_ACTION_POINTS, KINDS_AFRAID_OF_FIRE, LONE_GHOUL_FLEE_HEALTH_SHARE, MAX_COMBAT_ENEMIES, MONSTER_FLEE_CHANCE, MONSTER_FLEE_HEALTH_SHARE,
+  COMBAT_JOIN_RANGE_TILES, FOLLOWER_ACTION_POINTS, KINDS_AFRAID_OF_FIRE, LONE_GHOUL_FLEE_HEALTH_SHARE,
+  MAX_COMBAT_ENEMIES, MONSTER_FLEE_CHANCE, MONSTER_FLEE_HEALTH_SHARE,
   PLAYER_ENGAGE_RANGE_TILES, REINFORCEMENT_RANGE_TILES, STAGGERED_ACTION_POINT_LOSS, WITHDRAW_SECONDS,
 } from '../tuning';
 import { addCondition, hasCondition, isNearFire, removeCondition, setStance } from './conditions';
@@ -62,12 +64,12 @@ export function startCombat(
 
 /** The player chooses to start a fight with a monster they can see. */
 export function engageMonster(context: SimContext, monsterId: number): ActionResult {
-  const { state, island } = context;
+  const { state } = context;
   const monster = findMonster(state, monsterId);
   if (!monster || monster.mood === 'dead') return refuse('It is past fighting.');
   if (state.combat) return refuse('You are already fighting.');
   if (distance(state.player.tile, monster.tile) > PLAYER_ENGAGE_RANGE_TILES) return refuse('It is too far away.');
-  if (!hasLineOfSight(island, state.player.tile, monster.tile)) return refuse('You have no clear view of it.');
+  if (!hasOpenLine(context, state.player.tile, monster.tile) && !hasWindowLine(context, state.player.tile, monster.tile)) return refuse('You have no clear view of it.');
   return startCombat(context, [monsterId]);
 }
 
@@ -145,12 +147,12 @@ export function finishCombat(context: SimContext, outcome: 'victory' | 'fled' | 
 
 /** Monsters close by that are hunting the player or can plainly see them, nearest first. Sleepers are left to sleep. */
 function bystanders(context: SimContext, triggering: readonly MonsterState[]): MonsterState[] {
-  const { state, island } = context;
+  const { state } = context;
   const range = (monster: MonsterState): number => distance(monster.tile, state.player.tile);
   return livingMonsters(state)
     .filter((monster) => !triggering.includes(monster) && range(monster) <= joinRange(context))
     .filter((monster) => monster.mood === 'stalking'
-      || (monster.mood === 'roaming' && hasLineOfSight(island, monster.tile, state.player.tile)))
+      || (monster.mood === 'roaming' && hasOpenLine(context, monster.tile, state.player.tile)))
     .sort((a, b) => range(a) - range(b));
 }
 

@@ -177,7 +177,7 @@ describe('the player\'s turn', () => {
   it('attacks for the weapon\'s cost and passes by itself when points run out', () => {
     const { game, monster, begin } = fight('tide_horror');
     begin();
-    expect(attackableTargets(game.context)).toEqual([{ target: monsterRef(monster), tile: monster.tile, hitChance: 0.78 }]);
+    expect(attackableTargets(game.context)).toMatchObject([{ target: monsterRef(monster), tile: monster.tile, hitChance: 0.78 }]);
     expect(combatAttack(game.context, monsterRef(monster)).ok).toBe(true);
     expect(game.context.state.combat!.actionPointsLeft).toBe(3);
     expect(combatAttack(game.context, monsterRef(monster)).ok).toBe(true);

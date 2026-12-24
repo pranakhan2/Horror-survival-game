@@ -12,6 +12,8 @@ import { isBurning } from './conditions';
 
 /** Search limit for a monster's or follower's route across a battlefield. */
 const COMBAT_PATH_EXPANSIONS = 2500;
+/** Far enough to find the edge of any fire on the board. */
+const FIRE_ESCAPE_ACTION_POINTS = 4;
 
 /** Action points to step onto a tile. Marsh drags, except at things that live in it. */
 export function actionCostToEnter(context: SimContext, tile: GridPoint, isAtHomeInMarsh = false): number {
@@ -32,15 +34,20 @@ export function stepOnto(mover: Mover, tile: GridPoint): void {
   mover.tile = { ...tile };
 }
 
-interface ReachedTile {
+/** A tile within reach, linked to the one before it on the way. */
+export interface ReachedTile {
   tile: GridPoint;
   cost: number;
   previous: ReachedTile | null;
 }
 
-/** Every tile that can be reached with the given action points, with the cheapest way there. Never through fire. */
+/**
+ * Every tile that can be reached with the given action points, with the cheapest way there.
+ * The way never leads through fire, unless it starts in it.
+ */
 export function tilesWithinReach(context: SimContext, start: GridPoint, actionPoints: number): Map<number, ReachedTile> {
   const { size } = context.island;
+  const startsInFire = isBurning(context.state, start);
   const origin: ReachedTile = { tile: start, cost: 0, previous: null };
   const reached = new Map<number, ReachedTile>([[tileIndex(size, start.x, start.y), origin]]);
   // Costs are tiny integers, so visiting tiles in rings of equal cost is a complete Dijkstra search.
@@ -50,7 +57,7 @@ export function tilesWithinReach(context: SimContext, start: GridPoint, actionPo
       if (reached.get(tileIndex(size, current.tile.x, current.tile.y)) !== current) continue;
       for (const step of NEIGHBOUR_STEPS) {
         const tile = { x: current.tile.x + step.x, y: current.tile.y + step.y };
-        if (!canStep(context, current.tile, tile) || isBurning(context.state, tile)) continue;
+        if (!canStep(context, current.tile, tile) || (!startsInFire && isBurning(context.state, tile))) continue;
         const totalCost = cost + actionCostToEnter(context, tile);
         const index = tileIndex(size, tile.x, tile.y);
         if (totalCost > actionPoints || totalCost >= (reached.get(index)?.cost ?? Infinity)) continue;
@@ -68,6 +75,14 @@ export function stepsTo(destination: ReachedTile): GridPoint[] {
   const steps: GridPoint[] = [];
   for (let at: ReachedTile | null = destination; at?.previous; at = at.previous) steps.push(at.tile);
   return steps.reverse();
+}
+
+/** The first step of the shortest way out of the fire a creature is standing in; null when there is none. */
+export function nextStepOutOfFire(context: SimContext, from: GridPoint): GridPoint | null {
+  const wayOut = [...tilesWithinReach(context, from, FIRE_ESCAPE_ACTION_POINTS).values()]
+    .filter((reached) => !isBurning(context.state, reached.tile))
+    .sort((a, b) => a.cost - b.cost)[0];
+  return wayOut ? stepsTo(wayOut)[0] ?? null : null;
 }
 
 /** How a creature picks its way. */

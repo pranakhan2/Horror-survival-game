@@ -110,7 +110,7 @@ export const STORY_SOUNDS = {
   questStarted: defineSound(questStarted, { ...MARK, level: 0.15 }),
   questCompleted: defineSound(questCompleted, { ...MARK, level: 0.17 }),
   incident: defineSound(incident, { ...MARK, level: 0.32 }),
-  nightFell: defineSound(nightFell, { ...MARK, level: 0.2, reverb: 0.8 }),
+  nightFell: defineSound(nightFell, { ...MARK, level: 0.14, reverb: 0.8 }),
   dayBegan: defineSound(dayBegan, { ...MARK, level: 0.25, reverb: 0.6 }),
   heartbeat: defineSound(heartbeat, { level: 0.35, reverb: 0, bus: 'ambience' }),
   collapse: defineSound(collapse, { level: 0.7, reverb: 0, bus: 'foreground', priority: PRIORITY.essential }),

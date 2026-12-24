@@ -1,0 +1,115 @@
+/**
+ * Decides how each thing the game announces reaches the player: a line in the log,
+ * a banner, a brief notice, or a card that stops play.
+ */
+import type { ItemId } from '../content/ids';
+import type { MessageLog } from './hud/messageLog';
+import { codeLockCard } from './panels/codeLockCard';
+import { createContainerSheet } from './panels/containerSheet';
+import { journalEntryKey } from './panels/journalSheet';
+import { incidentCard, noteCard, storyChoiceCard } from './panels/storyCards';
+import type { UiContext } from './uiContext';
+import type { Toasts } from './widgets/toasts';
+import { stackInWords } from './wording';
+
+/** Told by the arrival sequence instead, at greater length. */
+const OPENING_INCIDENT = 'opening';
+const REREAD_NOTE_INCIDENT = 'note_reread';
+/** Marks cards that an ending makes pointless. */
+const INCIDENT_TAG = 'incident';
+
+const COLLAPSE_LINES = {
+  health: 'The ground comes up, quite gently. Somebody seems to be carrying you.',
+  sanity: 'There is a piece missing here. You will not go looking for it.',
+} as const;
+
+const COMBAT_END_BANNERS = {
+  victory: { title: 'It is over', tone: 'relief' }, fled: { title: 'You got away', tone: 'relief' }, defeat: { title: 'You go down', tone: 'danger' },
+} as const;
+
+export interface NarratorOptions {
+  ui: UiContext;
+  log: MessageLog;
+  toasts: Toasts;
+  /** Jolts the picture, as when something heavy strikes a door. */
+  shake: () => void;
+}
+
+/** Subscribes to everything worth telling. Returns a function that stops. */
+export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () => void {
+  const { game, panels, banner, curtain } = ui;
+  const { events, island, state } = game;
+  const noteGains = gatherGains((gains) => log.add(`In your pack: ${gains.map(stackInWords).join(', ')}`, 'note'));
+
+  /** The decisions last put before the player, so that the same ones are not pressed on him twice. */
+  let lastOffered = '';
+  const offerChoices = (): void => panels.queueCard((close) => {
+    const signature = ui.story.availableStoryChoices().map((choice) => choice.id).join();
+    if (signature === lastOffered) return null;
+    lastOffered = signature;
+    return storyChoiceCard(ui)(close);
+  });
+
+  const subscriptions = [
+    events.on('log', ({ text, tone }) => log.add(text, tone)),
+    events.on('itemAcquired', ({ item, quantity }) => noteGains(item, quantity)),
+    events.on('experienceGained', ({ amount, reason }) => log.add(`${reason}. +${Math.round(amount)} discovery`, 'note')),
+
+    events.on('siteDiscovered', ({ siteId }) => banner.show(island.sites[siteId]!.name, 'place')),
+    events.on('levelGained', ({ level }) => banner.show('You are learning', 'relief', `Level ${level}. There is a talent to choose.`)),
+
+    events.on('containerOpened', ({ interactableId }) => panels.openSheet(createContainerSheet(ui, interactableId))),
+    events.on('codeLockPrompt', ({ interactableId }) => panels.showCardNext(codeLockCard(ui, interactableId))),
+    events.on('noteRead', ({ title, text }) => {
+      const entry = [...state.journal].reverse().find((candidate) => candidate.title === title);
+      if (entry) ui.readingMarks.markRead(journalEntryKey(entry));
+      panels.queueCard(noteCard(title, text));
+    }),
+    events.on('interactableUsed', () => {
+      lastOffered = '';
+      offerChoices();
+    }),
+    events.on('incident', ({ id, title, text }) => {
+      if (id === OPENING_INCIDENT) return;
+      panels.queueCard(id === REREAD_NOTE_INCIDENT ? noteCard(title, text) : incidentCard(title, text), INCIDENT_TAG);
+      offerChoices();
+    }),
+
+    events.on('combatStarted', () => {
+      panels.closeSheet();
+      banner.show('Something has found you', 'danger');
+    }),
+    events.on('combatEnded', ({ outcome }) => {
+      const { title, tone } = COMBAT_END_BANNERS[outcome];
+      banner.show(title, tone);
+    }),
+    events.on('barricadeBattered', () => {
+      toasts.show('Something strikes the door.', 'heavy');
+      shake();
+    }),
+    events.on('barricadeBroken', () => {
+      toasts.show('The door gives way.', 'heavy');
+      shake();
+    }),
+    events.on('playerCollapsed', ({ cause }) => {
+      panels.closeSheet();
+      void curtain.play({ text: COLLAPSE_LINES[cause], holdMilliseconds: 3200, isSudden: true });
+    }),
+    events.on('gameEnded', () => panels.withdrawCards(INCIDENT_TAG)),
+  ];
+  return () => subscriptions.forEach((unsubscribe) => unsubscribe());
+}
+
+/** Collects everything gained in one moment, so that emptying a chest makes one line and not nine. */
+function gatherGains(tell: (gains: { item: ItemId; quantity: number }[]) => void): (item: ItemId, quantity: number) => void {
+  const gains = new Map<ItemId, number>();
+  return (item, quantity) => {
+    if (gains.size === 0) {
+      queueMicrotask(() => {
+        tell([...gains].map(([gained, total]) => ({ item: gained, quantity: total })));
+        gains.clear();
+      });
+    }
+    gains.set(item, (gains.get(item) ?? 0) + quantity);
+  };
+}

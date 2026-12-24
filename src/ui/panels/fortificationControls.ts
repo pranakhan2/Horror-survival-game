@@ -1,9 +1,9 @@
 /** Barring the door and boarding the windows of the building the player stands in. */
 import {
-  type FortificationOptions, barDoor, boardWindows, fortificationOptions, removeWindowBoards, unbarDoor,
-} from '../../app/gameplayExtras';
+  type ActionResult, barDoor, boardWindows, fortificationOptions, type FortificationOptions, isPlayerHome,
+  removeWindowBoards, unbarDoor,
+} from '../../sim/gameplay';
 import type { ItemId } from '../../content/ids';
-import { isPlayerHome } from '../../sim/gameplay';
 import { countItem } from '../../sim/inventory';
 import { element } from '../dom';
 import { icon } from '../icons';
@@ -18,7 +18,7 @@ export function fortificationControls(ui: UiContext, redraw: () => void): HTMLEl
   if (!options) return null;
   const owned = (item: ItemId): number =>
     countItem(context.state.player.inventory, item) + (isPlayerHome(context) ? countItem(context.state.base.stash, item) : 0);
-  const act = (result: Parameters<UiContext['attempt']>[0]): void => { ui.attempt(result); redraw(); };
+  const act = (result: ActionResult): void => { ui.attempt(result); redraw(); };
 
   const isBarred = options.doorStrength > 0;
   const isWhole = options.doorStrength >= options.maxDoorStrength;
@@ -28,23 +28,25 @@ export function fortificationControls(ui: UiContext, redraw: () => void): HTMLEl
         element('h4', { text: 'The door' }),
         element('p', { class: 'hint', text: describeDoor(options) }),
         isBarred && meter(options.doorStrength / options.maxDoorStrength, 'meter--wood'),
-        !isWhole && costList(options.doorCost, owned)),
+        !isWhole && costList(options.doorCost, owned),
+        !isWhole && refusalNote(options.canBarDoor)),
       element('div', { class: 'actions actions--stacked' },
         !isWhole && button({
-          label: isBarred ? 'Reinforce' : 'Bar the door', kind: options.canBarDoor ? 'primary' : 'plain',
-          disabled: !options.canBarDoor, onPress: () => act(barDoor(context)),
+          label: isBarred ? 'Reinforce' : 'Bar the door', kind: options.canBarDoor.ok ? 'primary' : 'plain',
+          disabled: !options.canBarDoor.ok, onPress: () => act(barDoor(context)),
         }),
         isBarred && button({ label: 'Unbar', kind: 'quiet', onPress: () => act(unbarDoor(context)) }))),
     element('section', { class: 'fortify__part' }, icon('window', 'icon fortify__icon'),
       element('div', { class: 'fortify__text' },
         element('h4', { text: 'The windows' }),
         element('p', { class: 'hint', text: options.windowsBoarded ? 'Boarded. Nothing can see in, and no light shows.' : 'Bare glass. A lamp in here can be seen from the road.' }),
-        !options.windowsBoarded && costList(options.windowsCost, owned)),
+        !options.windowsBoarded && costList(options.windowsCost, owned),
+        !options.windowsBoarded && refusalNote(options.canBoardWindows)),
       element('div', { class: 'actions actions--stacked' }, options.windowsBoarded
         ? button({ label: 'Take down', kind: 'quiet', onPress: () => act(removeWindowBoards(context)) })
         : button({
-          label: 'Board up', kind: options.canBoardWindows ? 'primary' : 'plain',
-          disabled: !options.canBoardWindows, onPress: () => act(boardWindows(context)),
+          label: 'Board up', kind: options.canBoardWindows.ok ? 'primary' : 'plain',
+          disabled: !options.canBoardWindows.ok, onPress: () => act(boardWindows(context)),
         }))));
 }
 
@@ -52,4 +54,8 @@ function describeDoor({ doorStrength, maxDoorStrength }: FortificationOptions): 
   if (doorStrength <= 0) return 'On the latch. It would not keep out anything that had made up its mind.';
   if (doorStrength >= maxDoorStrength) return 'Barred, and sound. Nothing comes in, and you do not go out, until you take it down.';
   return doorStrength > maxDoorStrength / 2 ? 'Barred. It has been leaned on.' : 'Barred, but splitting along the grain.';
+}
+
+function refusalNote(possibility: ActionResult): HTMLElement | null {
+  return possibility.ok ? null : element('p', { class: 'need', text: possibility.reason });
 }

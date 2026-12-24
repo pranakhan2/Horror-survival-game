@@ -1,6 +1,6 @@
 /** Words for things the game knows as ids and numbers. */
 import type { BuildingKind, ContainerKind, DeviceSpot, Interactable } from '../world/types';
-import type { DialogueView, SurvivorJob, SurvivorProfession, SurvivorState, SurvivorStatus } from '../sim/types';
+import type { SurvivorProfession, SurvivorState, SurvivorStatus } from '../sim/types';
 import { MINUTES_PER_DAY } from '../sim/types';
 import type { ItemStack } from '../content/defs';
 import { ITEMS } from '../content/items';
@@ -26,10 +26,6 @@ export const PROFESSION_NAMES: Record<SurvivorProfession, string> = {
   fisher: 'Fisherman', doctor: 'Doctor', mechanic: 'Mechanic', priest: 'Priest', farmer: 'Farmer', shopkeeper: 'Shopkeeper',
   teacher: 'Schoolteacher', constable: 'Constable', lighthouse_keeper: 'Lighthouse keeper', publican: 'Publican', drifter: 'Drifter',
   ex_cultist: 'Once of the Third Oath',
-};
-
-export const JOB_NAMES: Record<SurvivorJob, string> = {
-  idle: 'Rest', guard: 'Keep watch', scavenge: 'Search the houses', garden: 'Tend the garden', tinker: 'Mend and make', nurse: 'Nurse the others',
 };
 
 export const STATUS_NAMES: Record<SurvivorStatus, string> = {
@@ -90,13 +86,4 @@ export function percent(share: number): string {
 /** "Cloth ×2", or just the name for a single one. */
 export function stackInWords({ item, quantity }: ItemStack): string {
   return quantity === 1 ? ITEMS[item].name : `${ITEMS[item].name} ×${quantity}`;
-}
-
-export function capitalised(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Whether a conversation can only be ended. */
-export function isParting(view: DialogueView): boolean {
-  return view.options.length === 0;
 }

@@ -36,7 +36,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     description:
       'A sea-green robe, wet to the knee. Under a tiara of whitish gold the face is an ordinary neighbour\'s face, '
       + 'and it is still trying to finish the hymn.',
-    maxHealth: 64,
+    maxHealth: 62,
     actionPoints: 5,
     roamSpeed: 1.2,
     sightRange: 11,
@@ -79,7 +79,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
     description:
       'What you took for black water stands up. Eyes form in it, look, and are put away again. '
       + 'It says a word it has heard somewhere. It says it in your voice.',
-    maxHealth: 72,
+    maxHealth: 70,
     actionPoints: 6,
     roamSpeed: 0.7,
     sightRange: 6,

@@ -1,9 +1,9 @@
 /** The pack: what the player carries, what he can make of it, and, at home, the stash. */
 import type { ItemId } from '../../content/ids';
 import { ITEMS } from '../../content/items';
-import { inventoryCapacity } from '../../app/gameplayExtras';
 import {
-  availableRecipes, craft, dropItem, equipLight, equipWeapon, isPlayerHome, moveToStash, stashCapacity, takeFromStash, useItem,
+  availableRecipes, craft, dropItem, equipLight, equipWeapon, inventoryCapacity, isPlayerHome, moveToStash,
+  stashCapacity, takeFromStash, useItem,
 } from '../../sim/gameplay';
 import { countItem } from '../../sim/inventory';
 import { element, fillWith } from '../dom';
@@ -95,7 +95,7 @@ export function createPackSheet(ui: UiContext): Sheet {
         element('p', { class: 'recipe__output', text: `Makes ${stackInWords(recipe.output)}` }),
         costList(recipe.inputs, (item) => countItem(player.inventory, item)),
         // Shortages of materials already show in the cost; this names the tools and benches.
-        ...missing.filter((line) => line.startsWith('Needs')).map((line) => element('p', { class: 'recipe__need', text: line }))),
+        ...missing.filter((line) => line.startsWith('Needs')).map((line) => element('p', { class: 'need', text: line }))),
       button({ label: 'Make', kind: canCraft ? 'primary' : 'plain', disabled: !canCraft, onPress: () => act(ui.attempt(craft(context, recipe.id))) }));
     const possible = recipes.filter((recipe) => recipe.canCraft);
     const others = recipes.filter((recipe) => !recipe.canCraft);

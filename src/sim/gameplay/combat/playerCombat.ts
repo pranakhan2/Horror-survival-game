@@ -10,21 +10,23 @@ import { difficultyOf } from '../../difficulty';
 import { findMonster } from '../../queries';
 import type { CombatantRef, MonsterState } from '../../types';
 import { ActionResult, SUCCESS, refuse } from '../actionResult';
-import { onPlayerSteppedFrom } from '../discovery';
 import { useItem } from '../itemUse';
 import { playerHas, takePlayerItem } from '../playerItems';
 import { setHeadStart } from '../scratchState';
+import { hasPerk } from '../talents';
 import {
-  FLEE_ACTION_COST, FLEE_BASE_CHANCE, FLEE_HEAD_START_SECONDS, FLEE_MIN_CHANCE, FLEE_PENALTY_PER_EXTRA_ENEMY,
+  FLEET_FOOTED_FLEE_BONUS, FLEE_ACTION_COST, FLEE_BASE_CHANCE, FLEE_HEAD_START_SECONDS, FLEE_MIN_CHANCE, FLEE_PENALTY_PER_EXTRA_ENEMY,
   FLEE_PENALTY_WHEN_ADJACENT, MIN_SPLASH_THROW_DISTANCE, SAFE_FLEE_DISTANCE_TILES, STALK_MEMORY_SECONDS,
 } from '../tuning';
 import { GAME_MINUTES_PER_SECOND } from '../../types';
-import { WieldedWeapon, isInWeaponReach, isUncanny, playerHitChance, resolveWeaponAttack, wieldedWeapon } from './attacks';
+import { isUncanny, resolveWeaponAttack } from './attacks';
 import {
   advanceTurn, currentCombatant, finishCombat, isPlayerTurn, refuseUnlessAffordable, settleIfDecided, spendPlayerActionPoints,
 } from './combatFlow';
 import { PLAYER_REF, enemiesInFight, isInFight } from './combatants';
-import { stepOnto, stepsTo, tilesWithinReach } from './combatMovement';
+import { ReachedTile, actionCostToEnter, stepsTo, tilesWithinReach } from './combatMovement';
+import { OddsModifier, WieldedWeapon, aimedActionCost, isInWeaponReach, weaponOdds, wieldedWeapon } from './odds';
+import { monstersProvokedBy, stepWithReactions } from './reactions';
 
 /** Someone the player could attack right now. */
 export interface AttackOption {
@@ -32,28 +34,61 @@ export interface AttackOption {
   tile: GridPoint;
   /** 0..1, exactly what will be rolled against. */
   hitChance: number;
+  /** The same for `combatAimedAttack`. */
+  aimedHitChance: number;
+  /** Whether there are action points enough to aim. */
+  canAim: boolean;
+  flanked: boolean;
+  inCover: boolean;
+  /** Everything counted in `hitChance` beyond the weapon itself, ready to show as "Flanked +15%". */
+  modifiers: OddsModifier[];
+}
+
+/** A tile the player could walk to this turn. */
+export interface MovementOption {
+  tile: GridPoint;
+  cost: number;
+  /** Whether getting there gives an enemy a free attack. */
+  provokes: boolean;
 }
 
 /** Tiles the player can move to with the action points left this turn. Empty when it is not their turn. */
 export function reachableTiles(context: SimContext): GridPoint[] {
+  return tilesInReach(context).map((reached) => reached.tile);
+}
+
+/** The same tiles as `reachableTiles`, with what each costs and whether going there invites a blow. */
+export function movementOptions(context: SimContext): MovementOption[] {
+  return tilesInReach(context).map((reached) => ({
+    tile: reached.tile,
+    cost: reached.cost,
+    provokes: stepsTo(reached).some((step, index, steps) =>
+      monstersProvokedBy(context, PLAYER_REF, steps[index - 1] ?? context.state.player.tile, step).length > 0),
+  }));
+}
+
+function tilesInReach(context: SimContext): ReachedTile[] {
   const { combat, player } = context.state;
   if (!combat || !isPlayerTurn(context)) return [];
   return [...tilesWithinReach(context, player.tile, combat.actionPointsLeft).values()]
-    .map((reached) => reached.tile)
-    .filter((tile) => !sameTile(tile, player.tile));
+    .filter((reached) => !sameTile(reached.tile, player.tile));
 }
 
 /** Everyone the player could attack this moment with the weapon in hand. */
 export function attackableTargets(context: SimContext): AttackOption[] {
-  if (!context.state.combat) return [];
-  const weapon = wieldedWeapon(context.state.player.equippedWeapon);
+  const { combat, player } = context.state;
+  if (!combat) return [];
+  const weapon = wieldedWeapon(player.equippedWeapon);
+  const canAim = combat.actionPointsLeft >= aimedActionCost(context, weapon);
   return enemiesInFight(context.state)
     .filter((monster) => refuseAttack(context, monster, weapon) === null)
-    .map((monster) => ({
-      target: { type: 'monster', id: monster.id },
-      tile: { ...monster.tile },
-      hitChance: playerHitChance(context, weapon.stats, monster.tile),
-    }));
+    .map((monster) => {
+      const { hitChance, flanked, inCover, modifiers } = weaponOdds(context, PLAYER_REF, monster, weapon);
+      const aimedHitChance = weaponOdds(context, PLAYER_REF, monster, weapon, { aimed: true }).hitChance;
+      return {
+        target: { type: 'monster', id: monster.id }, tile: { ...monster.tile }, hitChance, aimedHitChance, canAim, flanked, inCover, modifiers,
+      };
+    });
 }
 
 /** Moves the player across the battlefield, one action point a tile (two in marsh). */
@@ -66,29 +101,44 @@ export function combatMove(context: SimContext, tile: GridPoint): ActionResult {
   const destination = tilesWithinReach(context, player.tile, combat.actionPointsLeft).get(tileIndex(context.island.size, tile.x, tile.y));
   if (!destination || !sameTile(destination.tile, tile)) return refuse('You cannot get that far this turn.');
 
+  let spent = 0;
   for (const step of stepsTo(destination)) {
-    const previous = player.tile;
-    stepOnto(player, step);
-    onPlayerSteppedFrom(context, previous);
+    spent += actionCostToEnter(context, step);
+    const isStanding = stepWithReactions(context, PLAYER_REF, step);
+    if (!isStanding || !sameTile(player.tile, step)) break; // struck down, or knocked off course
   }
-  spendPlayerActionPoints(context, destination.cost);
+  if (!settleIfDecided(context)) spendPlayerActionPoints(context, spent);
   return SUCCESS;
 }
 
 /** Attacks with the equipped weapon, or bare hands. */
 export function combatAttack(context: SimContext, target: CombatantRef): ActionResult {
+  return attackWithWeapon(context, target, false);
+}
+
+/** Takes an extra action point over the same attack, for a much better chance to hit and to hit hard. */
+export function combatAimedAttack(context: SimContext, target: CombatantRef): ActionResult {
+  return attackWithWeapon(context, target, true);
+}
+
+function attackWithWeapon(context: SimContext, target: CombatantRef, aimed: boolean): ActionResult {
   if (!context.state.combat) return refuse('There is no fight.');
-  const monster = target.type === 'monster' && isInFight(context.state, target) ? findMonster(context.state, target.id) : undefined;
+  const monster = enemyInFight(context, target);
   if (!monster) return refuse('That is not something to attack.');
   const weapon = wieldedWeapon(context.state.player.equippedWeapon);
-  const refusal = refuseAttack(context, monster, weapon);
+  const actionCost = aimed ? aimedActionCost(context, weapon) : weapon.stats.actionCost;
+  const refusal = refuseAttack(context, monster, weapon, actionCost);
   if (refusal) return refusal;
 
-  const hitChance = playerHitChance(context, weapon.stats, monster.tile);
   useUpAmmunition(context, weapon);
-  resolveWeaponAttack(context, PLAYER_REF, monster, weapon, hitChance);
-  if (!settleIfDecided(context)) spendPlayerActionPoints(context, weapon.stats.actionCost);
+  resolveWeaponAttack(context, PLAYER_REF, monster, weapon, { aimed });
+  if (!settleIfDecided(context)) spendPlayerActionPoints(context, actionCost);
   return SUCCESS;
+}
+
+/** The monster behind a reference, if it is taking part in the fight. */
+export function enemyInFight(context: SimContext, target: CombatantRef): MonsterState | undefined {
+  return target.type === 'monster' && isInFight(context.state, target) ? findMonster(context.state, target.id) : undefined;
 }
 
 /** Uses a consumable on the player's turn, at its action cost. */
@@ -111,7 +161,8 @@ export function fleeChance(context: SimContext): number {
   const isHeld = pursuers.some((monster) => chebyshevDistance(monster.tile, player.tile) === 1);
   const chance = FLEE_BASE_CHANCE
     - (pursuers.length - 1) * FLEE_PENALTY_PER_EXTRA_ENEMY
-    - (isHeld ? FLEE_PENALTY_WHEN_ADJACENT : 0);
+    - (isHeld ? FLEE_PENALTY_WHEN_ADJACENT : 0)
+    + (hasPerk(context.state, 'fleet_footed') ? FLEET_FOOTED_FLEE_BONUS : 0);
   return Math.min(1, Math.max(FLEE_MIN_CHANCE, chance + difficultyOf(context.state).fleeBonus));
 }
 
@@ -144,13 +195,16 @@ function breakAway(context: SimContext): void {
   finishCombat(context, 'fled');
 }
 
-function useUpAmmunition(context: SimContext, weapon: WieldedWeapon): void {
+/** Takes one round, or the thrown thing itself, from the pack. */
+export function useUpAmmunition(context: SimContext, weapon: WieldedWeapon): void {
   if (weapon.stats.ammo) takePlayerItem(context, weapon.stats.ammo, 1);
   if (weapon.stats.consumedOnUse && weapon.item) takePlayerItem(context, weapon.item, 1);
 }
 
 /** Why this attack cannot be made, or null when it can. */
-function refuseAttack(context: SimContext, monster: MonsterState, weapon: WieldedWeapon): ActionResult | null {
+function refuseAttack(
+  context: SimContext, monster: MonsterState, weapon: WieldedWeapon, actionCost = weapon.stats.actionCost,
+): ActionResult | null {
   const { player } = context.state;
   const { stats } = weapon;
   if (currentCombatant(context)?.type !== 'player') return refuse('It is not your turn.');
@@ -160,5 +214,5 @@ function refuseAttack(context: SimContext, monster: MonsterState, weapon: Wielde
   if (weapon.item === 'molotov' && distance(player.tile, monster.tile) < MIN_SPLASH_THROW_DISTANCE) {
     return refuse('Too close. You would burn with it.');
   }
-  return refuseUnlessAffordable(context, stats.actionCost);
+  return refuseUnlessAffordable(context, actionCost);
 }

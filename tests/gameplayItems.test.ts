@@ -167,7 +167,7 @@ describe('crafting', () => {
   });
 
   it('needs the right tool but does not use it up', () => {
-    const game = createTestGame();
+    const game = createTestGame('test', undefined, 'islander', 'drifter');
     carry(game, 'wire', 2);
     carry(game, 'scrap_metal', 1);
     expect(craft(game.context, 'lockpick_set').ok).toBe(false);

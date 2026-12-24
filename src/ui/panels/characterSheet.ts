@@ -1,5 +1,5 @@
 /** Who the nephew is, and what the island is making of him: background, level and perks. */
-import { BACKGROUNDS, PERKS, availablePerks, choosePerk, experienceProgress } from '../../app/gameplayExtras';
+import { BACKGROUNDS, PERKS, availablePerks, choosePerk, experienceProgress } from '../../sim/gameplay';
 import type { PerkDef } from '../../content/defs';
 import { element, fillWith } from '../dom';
 import type { UiContext } from '../uiContext';
@@ -18,26 +18,26 @@ export function createCharacterSheet(ui: UiContext): Sheet {
 
   const draw = (): void => {
     const background = BACKGROUNDS[player.background];
-    const progress = experienceProgress(state);
+    const { experience, neededForNextLevel: needed } = experienceProgress(state);
     fillWith(body,
       element('div', { class: 'stack' },
-        background && element('section', { class: 'background-note' },
+        element('section', { class: 'background-note' },
           element('h3', { text: background.name }), element('p', { class: 'prose', text: background.description }),
           element('p', { class: 'benefit', text: background.benefit })),
         element('section', { class: 'experience' },
           element('div', { class: 'section-heading' }, element('h3', { text: `Level ${player.level}` }),
-            element('span', { class: 'count', text: progress.needed > 0 ? `${Math.floor(progress.into)} of ${progress.needed}` : '' })),
-          meter(progress.needed > 0 ? progress.into / progress.needed : 1, 'meter--experience'),
+            element('span', { class: 'count', text: needed === null ? 'As far as it goes' : `${Math.floor(experience)} of ${needed}` })),
+          meter(needed === null ? 1 : experience / needed, 'meter--experience'),
           element('p', { class: 'hint', text: 'You learn by finding places, reading what was left, and helping people.' })),
         player.unspentPerkPoints > 0 && drawChooser(),
         sectionHeading('What you have become good at'),
         player.perks.length === 0
           ? element('p', { class: 'hint', text: 'Nothing yet that you had not brought with you.' })
-          : element('ul', { class: 'perks' }, ...player.perks.map((id) => PERKS[id]).filter(Boolean).map((perk) => element('li', { class: 'perk perk--owned' }, ...perkText(perk))))));
+          : element('ul', { class: 'perks' }, ...player.perks.map((id) => element('li', { class: 'perk perk--owned' }, ...perkText(PERKS[id]))))));
   };
 
   const drawChooser = (): HTMLElement => {
-    const offered = availablePerks(context);
+    const offered = availablePerks(context).filter((option) => option.canChoose).map((option) => option.perk);
     return element('section', { class: 'perk-chooser' },
       sectionHeading(player.unspentPerkPoints > 1 ? `Choose ${player.unspentPerkPoints} talents` : 'Choose a talent'),
       ...PERK_GROUPS.map(({ id, label }) => {

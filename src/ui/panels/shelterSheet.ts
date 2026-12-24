@@ -1,6 +1,5 @@
 /** Making a building safe for a few hours: its door, its windows, and sleep. */
-import { isShelterSecure } from '../../app/gameplayExtras';
-import { isPlayerHome } from '../../sim/gameplay';
+import { isPlayerHome, isShelterSecure } from '../../sim/gameplay';
 import { buildingAtTile } from '../../sim/queries';
 import { element, fillWith } from '../dom';
 import type { UiContext } from '../uiContext';

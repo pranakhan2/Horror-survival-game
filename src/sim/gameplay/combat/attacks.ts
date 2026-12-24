@@ -83,7 +83,8 @@ export function resolveGroundThrow(context: SimContext, attacker: CombatantRef, 
   const attackerMover = moverOf(context.state, attacker)!;
   attackerMover.facing = facingAngle(attackerMover.tile, tile);
   makeNoise(context, attackerMover.tile, weapon.stats.noise);
-  for (const victim of enemiesNear(context, tile, weapon)) {
+  const victims = weapon.stats.maxDamage > 0 ? enemiesNear(context, tile, weapon) : [];
+  for (const victim of victims) {
     const odds = weaponOdds(context, attacker, victim, weapon);
     strikeMonster(context, attacker, victim, weapon, { ...odds, damageMultiplier: odds.damageMultiplier * GROUND_THROW_DAMAGE_SHARE }, '');
   }
@@ -93,7 +94,20 @@ export function resolveGroundThrow(context: SimContext, attacker: CombatantRef, 
 /** A molotov burns wherever it breaks; a flare burns where it lands. */
 function spreadFire(context: SimContext, weapon: WieldedWeapon, tile: GridPoint): void {
   if (weapon.item === 'molotov') setGroundAlight(context, tile, weapon.stats.splashRadius ?? 0, MOLOTOV_FIRE_ROUNDS);
-  if (weapon.item === 'flare_gun') setGroundAlight(context, tile, 0, FLARE_FIRE_ROUNDS);
+  if (weapon.item !== 'flare_gun' && weapon.item !== 'flare') return;
+  setGroundAlight(context, tile, 0, FLARE_FIRE_ROUNDS);
+  if (weapon.item === 'flare') frightenNear(context, tile);
+}
+
+/** A flare on the ground clears a space around itself. */
+function frightenNear(context: SimContext, tile: GridPoint): void {
+  for (const monster of enemiesInFight(context.state)) {
+    if (chebyshevDistance(monster.tile, tile) <= 1 && isDrivenBackByFlares(monster)) inflict(context, monsterRef(monster), 'afraid');
+  }
+}
+
+function isDrivenBackByFlares(monster: MonsterState): boolean {
+  return monster.kind !== 'tide_horror' && monster.kind !== 'unraveled';
 }
 
 function monstersCaughtBy(context: SimContext, target: MonsterState, weapon: WieldedWeapon): MonsterState[] {
@@ -172,7 +186,7 @@ function applyWeaponCondition(context: SimContext, monster: MonsterState, weapon
 /** The Elder Sign drives back what does not belong; a flare drives back anything but the greatest. */
 function drivesBack(weapon: WieldedWeapon, monster: MonsterState): boolean {
   if (weapon.item === 'salt_ward') return isUncanny(monster);
-  return weapon.item === 'flare_gun' && monster.kind !== 'tide_horror' && monster.kind !== 'unraveled';
+  return weapon.item === 'flare_gun' && isDrivenBackByFlares(monster);
 }
 
 /** Puts a condition on someone and says so, unless they are proof against it. */

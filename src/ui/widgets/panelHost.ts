@@ -2,7 +2,7 @@
  * Where panels appear. There are two layers: one SHEET at a time (pack, map,
  * journal...), which the player opens and closes at will, and above it CARDS
  * (a letter, an incident, a decision), which queue and are shown one by one.
- * Play is paused while either is up.
+ * Play is paused while either is up. Queued cards can be held back during a fight.
  */
 import { element, prefersReducedMotion } from '../dom';
 import { button } from './button';
@@ -31,7 +31,12 @@ export interface Card {
 /** Builds a card when its turn comes; null when it is no longer wanted. */
 export type CardFactory = (close: () => void) => Card | null;
 
-interface QueuedCard { tag: string; create: CardFactory }
+interface QueuedCard {
+  tag: string;
+  create: CardFactory;
+  /** Shown even while cards are being held back. */
+  isUrgent: boolean;
+}
 
 const LEAVING_MILLISECONDS = 160;
 
@@ -42,6 +47,7 @@ export class PanelHost {
   private card: Card | null = null;
   private queue: QueuedCard[] = [];
   private isPumpScheduled = false;
+  private areCardsHeld = false;
 
   constructor(root: HTMLElement) {
     root.append(this.sheetLayer, this.cardLayer);
@@ -53,7 +59,7 @@ export class PanelHost {
   }
 
   get isShowingCard(): boolean {
-    return this.card !== null || this.queue.length > 0;
+    return this.card !== null || this.queue.some((queued) => this.mayShow(queued));
   }
 
   get openSheetId(): string | null {
@@ -90,13 +96,20 @@ export class PanelHost {
 
   /** Adds a card to the queue. `tag` lets a group of cards be withdrawn again. */
   queueCard(create: CardFactory, tag = ''): void {
-    this.queue.push({ tag, create });
+    this.queue.push({ tag, create, isUrgent: false });
     this.schedulePump();
   }
 
-  /** Shows a card at once, ahead of any that are waiting. */
+  /** Keeps queued cards waiting (during a fight), or lets them through again. */
+  holdCards(areHeld: boolean): void {
+    if (areHeld === this.areCardsHeld) return;
+    this.areCardsHeld = areHeld;
+    this.schedulePump();
+  }
+
+  /** Shows a card at once, ahead of any that are waiting or held back. */
   showCardNext(create: CardFactory, tag = ''): void {
-    this.queue.unshift({ tag, create });
+    this.queue.unshift({ tag, create, isUrgent: true });
     this.schedulePump();
   }
 
@@ -147,9 +160,16 @@ export class PanelHost {
     });
   }
 
+  private mayShow(queued: QueuedCard): boolean {
+    return queued.isUrgent || !this.areCardsHeld;
+  }
+
   private showNextCard(): void {
-    while (!this.card && this.queue.length > 0) {
-      const card = this.queue.shift()!.create(() => this.closeCard());
+    while (!this.card) {
+      const next = this.queue.findIndex((queued) => this.mayShow(queued));
+      if (next < 0) return;
+      const [queued] = this.queue.splice(next, 1);
+      const card = queued!.create(() => this.closeCard());
       if (!card) continue;
       this.card = card;
       const frame = element('section', {

@@ -4,14 +4,14 @@ import type { ItemId, StructureKind } from '../../content/ids';
 import { rectCentre } from '../../core/grid';
 import { isPlayerHome } from '../../sim/gameplay';
 import { countItem } from '../../sim/inventory';
-import type { SurvivorJob } from '../../sim/types';
+import { type BuildOption, JOB_LABELS } from '../../sim/story';
+import type { BuildingFortification, SurvivorJob } from '../../sim/types';
 import type { BuildPlot } from '../../world/types';
 import { element, fillWith } from '../dom';
 import type { UiContext } from '../uiContext';
-import type { BuildChoice } from '../storyPort';
 import { button, meter, sectionHeading, tabRow } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
-import { JOB_NAMES, conditionInWords } from '../wording';
+import { PROFESSION_NAMES, conditionInWords } from '../wording';
 import { fortificationControls } from './fortificationControls';
 import { costList } from './itemSlots';
 import { restControls } from './restControls';
@@ -27,7 +27,7 @@ export function createBaseSheet(ui: UiContext): Sheet {
   const body = element('div', { class: 'sheet__body scroll' });
   let tab: BaseTab = 'house';
   /** The structure being placed, while the player chooses its plot. */
-  let placing: BuildChoice | null = null;
+  let placing: BuildOption | null = null;
   let chosenPlot: BuildPlot | null = null;
 
   const owned = (item: ItemId): number => countItem(state.player.inventory, item) + countItem(state.base.stash, item);
@@ -47,48 +47,43 @@ export function createBaseSheet(ui: UiContext): Sheet {
     const isHome = isPlayerHome(context);
     return element('div', { class: 'stack' },
       element('div', { class: 'figures' },
-        figure('Defence', String(summary.defence)), figure('Beds', `${summary.residents.length} of ${summary.beds}`),
-        figure('Built', `${state.base.structures.length} of ${island.buildPlots.length}`)),
-      ...summary.notes.map((note) => element('p', { class: 'hint', text: note })),
+        figure('Defence', String(summary.defence)), figure('Beds', `${summary.beds.used} of ${summary.beds.total}`),
+        figure('Built', `${summary.structures.length} of ${island.buildPlots.length}`),
+        summary.residents.length > 0 && figure('Spirits', moraleInWords(summary.averageMorale))),
       sectionHeading('Rest'),
       isHome ? restControls(ui) : element('p', { class: 'hint', text: 'You will only sleep behind a door you know. Go inside first.' }),
       sectionHeading('Door and windows'),
-      (isHome ? fortificationControls(ui, draw) : null) ?? describeHomeFortification(),
-      state.base.structures.length > 0 && sectionHeading('In the yard'),
-      ...state.base.structures.map(({ kind, condition }) => element('div', { class: 'structure-row' },
-        element('span', { class: 'structure-row__name', text: STRUCTURES[kind].name }),
-        element('span', { class: 'hint', text: conditionInWords(condition) }), meter(condition / 100, 'meter--wood'),
-        condition < 100 && button({ label: 'Mend', onPress: () => { ui.attempt(ui.story.repairStructure(kind)); draw(); } }))));
-  };
-
-  const describeHomeFortification = (): HTMLElement => {
-    const fortification = state.fortifications[island.familyHomeBuildingId];
-    const door = fortification && fortification.doorStrength > 0 ? 'The door is barred.' : 'The door is on the latch.';
-    return element('p', { class: 'hint', text: `${door} ${fortification?.windowsBoarded ? 'The windows are boarded.' : 'The windows are bare.'}` });
+      (isHome ? fortificationControls(ui, draw) : null) ?? describeFortification(summary.fortification),
+      summary.structures.length > 0 && sectionHeading('In the yard'),
+      ...summary.structures.map(({ def, condition, repairCost }) => element('div', { class: 'structure-row' },
+        element('div', { class: 'structure-row__text' },
+          element('h4', { text: def.name }),
+          element('p', { class: 'hint', text: conditionInWords(condition) }), meter(condition / 100, 'meter--wood'),
+          condition < 100 && costList(repairCost, owned)),
+        condition < 100 && button({ label: 'Mend', onPress: () => { ui.attempt(ui.story.repairStructure(def.kind)); draw(); } }))));
   };
 
   // -- Building ---------------------------------------------------------------
 
   const drawBuildMenu = (): HTMLElement => {
-    const options = ui.story.buildOptions();
-    if (options.length === 0) return element('p', { class: 'hint', text: 'You cannot think what to build yet.' });
-    const describe = (option: BuildChoice): HTMLElement => {
-      const { def, canBuild, unmetRequirements } = option;
+    const describe = (option: BuildOption): HTMLElement => {
+      const { def, cost, canBuild, unmetRequirements } = option;
       return element('li', { class: `build-option${canBuild ? '' : ' is-unavailable'}` },
         element('div', { class: 'build-option__text' },
           element('h4', { text: def.name }), element('p', { class: 'build-option__benefit', text: def.benefit }),
           element('p', { class: 'prose prose--small', text: def.description }),
-          costList(def.cost, owned),
-          unmetRequirements.length > 0 && element('p', { class: 'recipe__need', text: `First: ${listStructures(unmetRequirements)}` })),
+          costList(cost, owned),
+          unmetRequirements.length > 0 && element('p', { class: 'need', text: `First: ${listStructures(unmetRequirements)}` })),
         button({ label: 'Build', kind: canBuild ? 'primary' : 'plain', disabled: !canBuild, onPress: () => { placing = option; draw(); } }));
     };
-    const waiting = options.filter((option) => !option.alreadyBuilt);
+    const waiting = ui.story.buildOptions().filter((option) => !option.alreadyBuilt);
+    if (waiting.length === 0) return element('p', { class: 'hint', text: 'Everything you can think of has been built.' });
     // What can be built now comes first, then what only wants materials, then the rest.
-    const rank = (option: BuildChoice): number => (option.canBuild ? 0 : option.unmetRequirements.length === 0 ? 1 : 2);
+    const rank = (option: BuildOption): number => (option.canBuild ? 0 : option.unmetRequirements.length === 0 ? 1 : 2);
     return element('ul', { class: 'build-options' }, ...waiting.sort((a, b) => rank(a) - rank(b)).map(describe));
   };
 
-  const drawPlots = ({ def }: BuildChoice): HTMLElement => {
+  const drawPlots = ({ def }: BuildOption): HTMLElement => {
     const isTaken = (plot: BuildPlot): boolean => state.base.structures.some((structure) => structure.plotId === plot.id);
     const choose = (plot: BuildPlot): void => { chosenPlot = plot; ui.highlightArea(tilesOfPlot(plot)); draw(); };
     const build = (): void => {
@@ -109,20 +104,43 @@ export function createBaseSheet(ui: UiContext): Sheet {
   // -- People -------------------------------------------------------------------
 
   const drawPeople = (): HTMLElement => {
-    const { residents, beds } = ui.story.baseSummary();
+    const { residents, beds, dailyProduction } = ui.story.baseSummary();
     if (residents.length === 0) {
-      return element('p', { class: 'hint', text: `No one but you, and ${beds} beds. There are others on the island; some of them might come, if they were asked by someone they trusted.` });
+      const empty = beds.total === 1 ? 'one bed' : `${beds.total} beds`;
+      return element('p', { class: 'hint', text: `No one but you, and ${empty}. There are others on the island; some of them might come, if they were asked by someone they trusted.` });
     }
-    return element('ul', { class: 'residents' }, ...residents.map(({ survivorId, name, job }) => element('li', { class: 'resident' },
-      element('h4', { text: name }),
-      element('div', { class: 'segments segments--wrap' }, ...JOBS.map((option) => element('button', {
-        class: `segment${option === job ? ' is-selected' : ''}`, attributes: { type: 'button', 'aria-pressed': String(option === job) },
-        onClick: () => { ui.attempt(ui.story.assignJob(survivorId, option)); draw(); },
-      }, JOB_NAMES[option]))))));
+    return element('div', { class: 'stack' },
+      element('ul', { class: 'residents' }, ...residents.map(({ survivor, isIll }) => element('li', { class: 'resident' },
+        element('div', { class: 'section-heading' }, element('h4', { text: survivor.name }),
+          element('span', { class: 'count', text: isIll ? 'Ill' : PROFESSION_NAMES[survivor.profession] })),
+        jobPicker(survivor.id, survivor.job)))),
+      dailyProduction.length > 0 && sectionHeading('What a day brings'),
+      ...dailyProduction.map((line) => element('p', { class: 'hint', text: line })));
   };
+
+  const jobPicker = (survivorId: number, current: SurvivorJob): HTMLElement =>
+    element('div', { class: 'segments segments--wrap' }, ...JOBS.map((job) => {
+      const node = element('button', {
+        class: `segment${job === current ? ' is-selected' : ''}`, attributes: { type: 'button', 'aria-pressed': String(job === current) },
+        onClick: () => { ui.attempt(ui.story.assignJob(survivorId, job)); draw(); },
+      }, JOB_LABELS[job]);
+      node.disabled = job !== current && ui.story.jobRefusal(survivorId, job) !== undefined;
+      return node;
+    }));
 
   draw();
   return { id: 'base', title: island.sites[island.landmarks.familyHome]?.name ?? 'The house', className: 'sheet--side', toolbar, body, onClose: stopPlacing };
+}
+
+function moraleInWords(morale: number): string {
+  if (morale >= 70) return 'Good';
+  if (morale >= 45) return 'Steady';
+  return morale >= 25 ? 'Low' : 'Failing';
+}
+
+function describeFortification({ doorStrength, windowsBoarded }: BuildingFortification): HTMLElement {
+  const door = doorStrength > 0 ? 'The door is barred.' : 'The door is on the latch.';
+  return element('p', { class: 'hint', text: `${door} ${windowsBoarded ? 'The windows are boarded.' : 'The windows are bare.'}` });
 }
 
 function figure(label: string, value: string): HTMLElement {

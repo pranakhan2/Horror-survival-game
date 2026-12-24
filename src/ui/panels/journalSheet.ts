@@ -1,5 +1,5 @@
 /** The journal: quests, things read, people met and creatures seen. This is where the story is kept. */
-import type { JournalEntry, QuestObjective, QuestState, SurvivorState } from '../../sim/types';
+import type { JournalEntry, QuestState, SurvivorState } from '../../sim/types';
 import { ITEMS } from '../../content/items';
 import { element, fillWith, paragraphs } from '../dom';
 import { icon } from '../icons';
@@ -88,7 +88,7 @@ function questGroups(ui: UiContext): IndexGroup[] {
   const newestFirst = [...ui.game.state.quests].reverse();
   const toEntry = (quest: QuestState): IndexEntry => ({
     key: `quest:${quest.id}`, title: quest.title, isFaded: quest.status !== 'active',
-    subtitle: quest.status === 'active' ? nextObjective(quest)?.description : quest.status === 'completed' ? 'Done' : 'Lost',
+    subtitle: quest.status === 'active' ? ui.story.currentObjective(quest)?.description : quest.status === 'completed' ? 'Done' : 'Lost',
     createPage: () => questPage(ui, quest),
   });
   const active = newestFirst.filter((quest) => quest.status === 'active');
@@ -97,11 +97,6 @@ function questGroups(ui: UiContext): IndexGroup[] {
     { heading: 'What was asked', entries: active.filter((quest) => !quest.isMainStory).map(toEntry) },
     { heading: 'Behind you', entries: newestFirst.filter((quest) => quest.status !== 'active').map(toEntry) },
   ];
-}
-
-/** The first thing still to do in a quest, among those the player knows of. */
-export function nextObjective(quest: QuestState): QuestObjective | undefined {
-  return quest.objectives.find((objective) => !objective.done && !objective.hidden);
 }
 
 function questPage(ui: UiContext, quest: QuestState): HTMLElement {

@@ -37,7 +37,25 @@ export { HOME_BREACHED_FLAG, isPlayerHome } from './homeBase';
 export { startCombat, engageMonster, currentCombatant, isPlayerTurn } from './combat/combatFlow';
 export type { StartCombatOptions } from './combat/combatFlow';
 export {
-  combatMove, combatAttack, combatUseItem, endTurn, attemptFlee, fleeChance, reachableTiles, attackableTargets,
+  combatMove, combatAttack, combatAimedAttack, combatUseItem, endTurn, attemptFlee, fleeChance,
+  reachableTiles, movementOptions, attackableTargets,
 } from './combat/playerCombat';
-export type { AttackOption } from './combat/playerCombat';
+export type { AttackOption, MovementOption } from './combat/playerCombat';
+export { combatGuard, combatBrace, combatShove, combatThrow, shoveChance, throwableTiles } from './combat/tactics';
+export type { OddsModifier } from './combat/odds';
+export { combatSummary } from './combat/combatSummary';
+export type { CombatantSummary, HealthWord } from './combat/combatSummary';
 export { stepCombat } from './combat/combatAi';
+
+// Making a shelter
+export {
+  fortificationOptions, barDoor, unbarDoor, boardWindows, removeWindowBoards, isShelterSecure, isFullyFortified,
+} from './fortifications';
+export type { FortificationOptions } from './fortifications';
+
+// Growing used to the place
+export { BACKGROUNDS } from '../../content/backgrounds';
+export { PERKS } from '../../content/perks';
+export { availablePerks, choosePerk, experienceProgress } from './progression';
+export type { PerkOption, ExperienceProgress } from './progression';
+export { hasPerk, inventoryCapacity, restBonus, woodCostMultiplier } from './talents';

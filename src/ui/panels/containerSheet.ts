@@ -1,6 +1,5 @@
 /** Searching something: what is inside it, beside what the player is carrying. */
-import { inventoryCapacity } from '../../app/gameplayExtras';
-import { putIntoContainer, takeAllFromContainer, takeFromContainer } from '../../sim/gameplay';
+import { inventoryCapacity, putIntoContainer, takeAllFromContainer, takeFromContainer } from '../../sim/gameplay';
 import { element, fillWith } from '../dom';
 import type { UiContext } from '../uiContext';
 import { button, sectionHeading } from '../widgets/button';

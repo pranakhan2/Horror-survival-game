@@ -1,10 +1,28 @@
-/**
- * Connects the interface's `StoryPort` to the story system. For now it hands back a
- * placeholder; the integrator replaces the body of `createStoryPort`.
- */
-import { type StoryPort, createPlaceholderStoryPort } from '../ui/storyPort';
+/** Connects the interface's `StoryPort` to the story system for one game. */
+import { findSurvivor } from '../sim/queries';
+import {
+  assignJob, availableStoryChoices, baseSummary, buildOptions, buildStructure, chooseDialogueOption, chooseStoryChoice,
+  currentObjective, getDialogue, jobRefusal, repairStructure, rest,
+} from '../sim/story';
+import type { StoryPort } from '../ui/storyPort';
 import type { Game } from './game';
 
-export function createStoryPort(_game: Game): StoryPort {
-  return createPlaceholderStoryPort();
+export function createStoryPort({ context }: Game): StoryPort {
+  return {
+    getDialogue: (survivorId) => getDialogue(context, survivorId),
+    chooseDialogueOption: (survivorId, optionId) => chooseDialogueOption(context, survivorId, optionId),
+    buildOptions: () => buildOptions(context),
+    buildStructure: (kind, plotId) => buildStructure(context, kind, plotId),
+    repairStructure: (kind) => repairStructure(context, kind),
+    rest: (hours) => rest(context, hours),
+    baseSummary: () => baseSummary(context),
+    jobRefusal: (survivorId, job) => {
+      const survivor = findSurvivor(context.state, survivorId);
+      return survivor ? jobRefusal(context, survivor, job) : 'There is no such person.';
+    },
+    assignJob: (survivorId, job) => assignJob(context, survivorId, job),
+    availableStoryChoices: () => availableStoryChoices(context),
+    chooseStoryChoice: (id) => chooseStoryChoice(context, id),
+    currentObjective,
+  };
 }

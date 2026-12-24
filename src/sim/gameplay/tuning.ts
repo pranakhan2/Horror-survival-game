@@ -229,7 +229,7 @@ export const WEAPON_CONDITIONS: Partial<Record<ItemId, { condition: CombatCondit
 };
 /** What a monster's attack may do besides harm, by attack name. `shoved` pushes the victim back a tile. */
 export const ATTACK_CONDITIONS: Record<string, { condition: CombatCondition | 'shoved'; chance: number }> = {
-  'Engulfing limb': { condition: 'staggered', chance: 0.3 },
+  'Engulfing limb': { condition: 'staggered', chance: 0.2 },
   'Raking claws': { condition: 'shoved', chance: 0.35 },
   'Ghoul\'s bite': { condition: 'bleeding', chance: 0.12 },
 };
@@ -253,7 +253,7 @@ export const KINDS_THAT_CROSS_FIRE: readonly MonsterKind[] = ['whisperer', 'tide
 export const LONE_GHOUL_FLEE_HEALTH_SHARE = 0.6;
 /** An acolyte this badly hurt may set itself to take a blow instead of wasting the end of its turn. */
 export const ACOLYTE_BRACE_HEALTH_SHARE = 0.5;
-export const ACOLYTE_BRACE_CHANCE = 0.35;
+export const ACOLYTE_BRACE_CHANCE = 0.25;
 
 // -- Fortifications ---------------------------------------------------------------------------
 
