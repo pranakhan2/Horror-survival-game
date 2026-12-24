@@ -1,0 +1,132 @@
+/**
+ * Flattens a model from the library into as few draw calls as possible.
+ *
+ * A house may arrive as forty small meshes in ten colours. Nothing about it moves,
+ * so its plain painted parts are merged into one geometry with the colours baked
+ * into the vertices; only glass, glows and see-through surfaces stay separate.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { SurfaceFeatures } from './atmosphere';
+import type { SurfaceMaterials } from './surfaceMaterials';
+import { isEmissive, isPlainSurface, materialsOf } from './surfaceMaterials';
+
+/** One draw call's worth of a baked model, in the model's own space. */
+export interface BakedPart {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  castShadow: boolean;
+}
+
+export interface BakeOptions {
+  /** Return false to leave a mesh out (for example a chest lid that must move on its own). */
+  include?: (mesh: THREE.Mesh) => boolean;
+}
+
+/** Bakes every visible mesh below `root` (ignoring the root's own placement). */
+export function bakeModel(
+  root: THREE.Object3D, materials: SurfaceMaterials, features: SurfaceFeatures, options: BakeOptions = {},
+): BakedPart[] {
+  root.updateMatrixWorld(true);
+  const toRootSpace = root.matrixWorld.clone().invert();
+  const groups = new Map<THREE.Material, { geometries: THREE.BufferGeometry[]; castShadow: boolean }>();
+
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || !object.visible) return;
+    if (options.include && !options.include(object)) return;
+    const transform = toRootSpace.clone().multiply(object.matrixWorld);
+    materialsOf(object).forEach((source, materialIndex) => {
+      const geometry = extractFaces(object, materialIndex);
+      if (!geometry) return;
+      const isPlain = isPlainSurface(source);
+      const material = isPlain
+        ? materials.paintedSurface(features, source.side)
+        : materials.adoptCopy(source, features);
+      const baseColour = isPlain ? source.color : WHITE;
+      const usesVertexColours = source instanceof THREE.MeshStandardMaterial && source.vertexColors;
+      bakeColours(geometry, baseColour, usesVertexColours);
+      geometry.applyMatrix4(transform);
+      if (transform.determinant() < 0) flipWinding(geometry);
+      const group = groups.get(material) ?? { geometries: [], castShadow: false };
+      group.geometries.push(geometry);
+      group.castShadow ||= !source.transparent && !isEmissive(source);
+      groups.set(material, group);
+    });
+  });
+
+  return [...groups].map(([material, group]) => {
+    const geometry = mergeGeometries(group.geometries);
+    for (const piece of group.geometries) piece.dispose();
+    return { geometry, material, castShadow: group.castShadow };
+  });
+}
+
+/** Wraps baked parts as a group of ordinary meshes. */
+export function bakedGroup(parts: readonly BakedPart[]): THREE.Group {
+  const group = new THREE.Group();
+  for (const part of parts) {
+    const mesh = new THREE.Mesh(part.geometry, part.material);
+    mesh.castShadow = part.castShadow;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
+const WHITE = new THREE.Color(1, 1, 1);
+
+/** A non-indexed copy holding only position, normal and colour for the faces that use one material slot. */
+function extractFaces(mesh: THREE.Mesh, materialIndex: number): THREE.BufferGeometry | null {
+  const source = mesh.geometry as THREE.BufferGeometry;
+  const flat = source.index ? source.toNonIndexed() : source;
+  let start = 0;
+  let count = flat.getAttribute('position').count;
+  if (Array.isArray(mesh.material) && source.groups.length > 0) {
+    const group = source.groups.find((candidate) => candidate.materialIndex === materialIndex);
+    if (!group) return null;
+    ({ start, count } = group);
+  }
+  const geometry = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) {
+    const attribute = flat.getAttribute(name);
+    if (!attribute) continue;
+    const values = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      values[i * 3] = attribute.getX(start + i);
+      values[i * 3 + 1] = attribute.getY(start + i);
+      values[i * 3 + 2] = attribute.getZ(start + i);
+    }
+    geometry.setAttribute(name, new THREE.BufferAttribute(values, 3));
+  }
+  if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+  if (flat !== source) flat.dispose();
+  return geometry;
+}
+
+/** Writes the material colour into the vertices, multiplied by any colours already there. */
+function bakeColours(geometry: THREE.BufferGeometry, base: THREE.Color, usesVertexColours: boolean): void {
+  const count = geometry.getAttribute('position').count;
+  const existing = usesVertexColours ? geometry.getAttribute('color') : undefined;
+  const colours = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    colours[i * 3] = base.r * (existing ? existing.getX(i) : 1);
+    colours[i * 3 + 1] = base.g * (existing ? existing.getY(i) : 1);
+    colours[i * 3 + 2] = base.b * (existing ? existing.getZ(i) : 1);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+}
+
+/** Mirrored parts come out inside-out; swapping two corners of each triangle puts them right. */
+function flipWinding(geometry: THREE.BufferGeometry): void {
+  for (const name of ['position', 'normal', 'color']) {
+    const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
+    const values = attribute.array;
+    for (let i = 0; i < values.length; i += 9) {
+      for (let axis = 0; axis < 3; axis++) {
+        const swapped = values[i + axis]!;
+        values[i + axis] = values[i + 3 + axis]!;
+        values[i + 3 + axis] = swapped;
+      }
+    }
+  }
+}

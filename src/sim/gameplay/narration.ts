@@ -1,0 +1,121 @@
+/**
+ * The gameplay systems' written voice: what monsters look like arriving, how blows
+ * read in the log, and what the player hears when sanity runs low.
+ * Tone and vocabulary follow docs/LORE.md: losing sanity is also remembering.
+ */
+import type { MonsterKind } from '../../content/ids';
+
+/** How each monster is named in the middle of a sentence. */
+export const MONSTER_REFERENCE: Record<MonsterKind, string> = {
+  fogwalker: 'the changed one',
+  thrall: 'the acolyte',
+  gaunt_hound: 'the ghoul',
+  mire_lurker: 'the shoggoth-spawn',
+  whisperer: 'the Colour',
+  tide_horror: 'the Deep One',
+  unraveled: 'the Unravelled',
+};
+
+/** The log line when a monster first becomes aware of the player. */
+export const NOTICE_LINES: Record<MonsterKind, string> = {
+  fogwalker: 'A figure in Sunday clothes turns its head. Its neck opens and closes.',
+  thrall: 'Someone in a green robe stops singing.',
+  gaunt_hound: 'Something meeps among the stones, and is answered.',
+  mire_lurker: 'The black water beside you stands up.',
+  whisperer: 'The fog ahead takes on a colour you have no word for. It has begun to look at you.',
+  tide_horror: 'Unblinking eyes, a long way off the ground, settle on you.',
+  unraveled: 'Bright globes touch and part in the air. A voice inside them says your family\'s name.',
+};
+
+/** Completed by "N damage." when a monster's blow lands on the player. Keyed by attack name. */
+export const ATTACK_HIT_LINES: Record<string, string> = {
+  'Webbed grasp': 'A cold webbed hand closes on your sleeve, then your throat.',
+  'Gutting knife': 'The acolyte cuts at you the way one cleans a fish.',
+  'Broken hymn': 'The acolyte sings a line of the hymn at you. You nearly know the next.',
+  'Ghoul\'s bite': 'The ghoul\'s jaws find your forearm.',
+  'Engulfing limb': 'A limb that was not there a moment ago folds over you.',
+  'Tekeli-li': '"Tekeli-li," it says, in your mother\'s voice.',
+  'Draining touch': 'The Colour passes through your hand. The skin is grey where it went.',
+  'Raking claws': 'The Deep One rakes you aside, without anger.',
+  'Opening hand': 'He reaches for you from a direction you cannot point to.',
+  'Iridescent globes': 'The globes drift through you. For a moment you are in several places.',
+};
+
+/** When a monster's blow misses the player. Keyed by attack name. */
+export const ATTACK_MISS_LINES: Record<string, string> = {
+  'Webbed grasp': 'Webbed fingers slide off your coat.',
+  'Gutting knife': 'The knife goes past your ribs.',
+  'Broken hymn': 'The acolyte loses the tune.',
+  'Ghoul\'s bite': 'Teeth meet on nothing, close by your ear.',
+  'Engulfing limb': 'The limb falls where you were standing.',
+  'Tekeli-li': 'It tries a word, and gets it wrong.',
+  'Draining touch': 'The Colour gutters past you. The grass there goes to ash.',
+  'Raking claws': 'Claws take a long curl of wood out of the world beside you.',
+  'Opening hand': 'His hand closes on the place you just left.',
+  'Iridescent globes': 'The globes swell, touch, and drift wide.',
+};
+
+/** How each monster ends. */
+export const DEATH_LINES: Record<MonsterKind, string> = {
+  fogwalker: 'The changed one sits down slowly, and stops trying to breathe.',
+  thrall: 'The acolyte folds. The tiara rolls a little way and lies glinting.',
+  gaunt_hound: 'The ghoul drops, and looks at once like something long dead.',
+  mire_lurker: 'All its eyes open together. Then it is only water.',
+  whisperer: 'The Colour streams upward, very fast, and the fog closes after it.',
+  tide_horror: 'The Deep One falls. It looks at the sea the whole time.',
+  unraveled: 'The globes go out one after another. A man in a wet robe says thank you, and is not there.',
+};
+
+/** When a monster breaks away from a fight. */
+export const MONSTER_ESCAPE_LINE = 'It drags itself off into the fog. You let it.';
+
+/** When a hallucination is struck or arrives. */
+export const DISPEL_LINES: readonly string[] = [
+  'There is nothing there. There is a coat on a branch, and then there is no coat.',
+  'The night-gaunt folds its wings over its blank face, and is a gap in the fog.',
+  'Your uncle steps back out of the doorway. There is no doorway.',
+  'The figure in yellowed lace bows to you. You are alone.',
+];
+
+/** When a hallucination first appears at the edge of sight. */
+export const HALLUCINATION_LINES: readonly string[] = [
+  'At the edge of the light something horned and faceless settles, without a sound.',
+  'Your uncle is standing in a doorway. You had not noticed a doorway.',
+  'A woman in yellowed Innsmouth lace is watching you. She looks pleased.',
+  'Something is walking exactly when you walk.',
+];
+
+/** Low-sanity whispers. They drift from unease towards recognition. */
+export const WHISPERS: readonly string[] = [
+  'The tide is going out. You can feel it from here, like a hand leaving yours.',
+  'You have not blinked for some time.',
+  'Someone is humming. When you stop to listen, it stops in your own throat.',
+  'It smells of low water. It smells of home.',
+  'The fog is not hiding anything. The fog is being polite.',
+  'You know this road. You were carried along it, wrapped in something wet.',
+  'Your mother used to check your neck when she thought you were asleep.',
+  'The bell under the water rings twice. It is only calling us to supper.',
+  'You count your fingers. It takes longer than it should.',
+  'There are lights below Devil Reef. We always leave a light on.',
+  'Something faceless is keeping pace at the edge of the light. It has never once hurt you.',
+  'Father Dagon. Mother Hydra. You had forgotten there was a second verse.',
+  'The stairs go down a long way. We swam them when we were small.',
+  'Your shadow has let its wings hang loose.',
+  'How dry it is. How did we ever bear it?',
+  'A telephone rings in an empty house. It is for you. It has been ringing since 1928.',
+  'You remember a garden, and the anemones closing one by one at your touch.',
+  'The faces in the photograph have turned to look at the photographer.',
+  'It is quite beautiful, the fog, once you stop looking through it.',
+  'They are not calling you back. They are only wondering what kept you.',
+  'You catch yourself breathing in time with the waves.',
+  'There is a city. You are late.',
+  'Uncle was wrong about us. He was so frightened, at the end, of being loved.',
+  'The stars are very nearly where we left them.',
+  'You taste salt. You have been smiling.',
+  'Nothing out there hates you. Nothing out there has noticed. Try to find that restful.',
+];
+
+/** Upper-cases the first letter, for starting a sentence with a monster's reference. */
+export function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

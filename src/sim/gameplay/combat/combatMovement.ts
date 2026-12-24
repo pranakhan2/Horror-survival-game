@@ -1,0 +1,105 @@
+/**
+ * Moving on the grid during a fight, where every tile costs action points:
+ * who can step where, and what is within reach this turn.
+ */
+import { GridPoint, NEIGHBOUR_STEPS, chebyshevDistance, facingAngle, sameTile, tileIndex } from '../../../core/grid';
+import { Terrain } from '../../../world/types';
+import type { SimContext } from '../../context';
+import { findWalkingPath, isWalkable, occupantOf } from '../../queries';
+import type { Mover } from '../../types';
+import { MARSH_ACTION_COST } from '../tuning';
+
+/** Search limit for a monster's or follower's route across a battlefield. */
+const COMBAT_PATH_EXPANSIONS = 2500;
+
+/** Action points to step onto a tile. Marsh drags, except at things that live in it. */
+export function actionCostToEnter(context: SimContext, tile: GridPoint, isAtHomeInMarsh = false): number {
+  const terrain = context.island.terrain[tileIndex(context.island.size, tile.x, tile.y)];
+  return terrain === Terrain.Marsh && !isAtHomeInMarsh ? MARSH_ACTION_COST : 1;
+}
+
+/** Whether a creature may step between neighbouring tiles: free ground, and no cutting blocked corners. */
+export function canStep(context: SimContext, from: GridPoint, to: GridPoint): boolean {
+  if (!isWalkable(context, to.x, to.y) || occupantOf(context.state, to)) return false;
+  const isDiagonal = from.x !== to.x && from.y !== to.y;
+  return !isDiagonal || (isWalkable(context, to.x, from.y) && isWalkable(context, from.x, to.y));
+}
+
+/** Puts a creature on a neighbouring tile, facing the way it went. */
+export function stepOnto(mover: Mover, tile: GridPoint): void {
+  mover.facing = facingAngle(mover.tile, tile);
+  mover.tile = { ...tile };
+}
+
+interface ReachedTile {
+  tile: GridPoint;
+  cost: number;
+  previous: ReachedTile | null;
+}
+
+/** Every tile that can be reached with the given action points, with the cheapest way there. */
+export function tilesWithinReach(context: SimContext, start: GridPoint, actionPoints: number): Map<number, ReachedTile> {
+  const { size } = context.island;
+  const origin: ReachedTile = { tile: start, cost: 0, previous: null };
+  const reached = new Map<number, ReachedTile>([[tileIndex(size, start.x, start.y), origin]]);
+  // Costs are tiny integers, so visiting tiles in rings of equal cost is a complete Dijkstra search.
+  const rings: ReachedTile[][] = [[origin]];
+  for (let cost = 0; cost <= actionPoints; cost++) {
+    for (const current of rings[cost] ?? []) {
+      if (reached.get(tileIndex(size, current.tile.x, current.tile.y)) !== current) continue;
+      for (const step of NEIGHBOUR_STEPS) {
+        const tile = { x: current.tile.x + step.x, y: current.tile.y + step.y };
+        if (!canStep(context, current.tile, tile)) continue;
+        const totalCost = cost + actionCostToEnter(context, tile);
+        const index = tileIndex(size, tile.x, tile.y);
+        if (totalCost > actionPoints || totalCost >= (reached.get(index)?.cost ?? Infinity)) continue;
+        const next: ReachedTile = { tile, cost: totalCost, previous: current };
+        reached.set(index, next);
+        (rings[totalCost] ??= []).push(next);
+      }
+    }
+  }
+  return reached;
+}
+
+/** The steps leading to a reached tile, first step first. */
+export function stepsTo(destination: ReachedTile): GridPoint[] {
+  const steps: GridPoint[] = [];
+  for (let at: ReachedTile | null = destination; at?.previous; at = at.previous) steps.push(at.tile);
+  return steps.reverse();
+}
+
+/** The next tile on the way to `goal`, going around others where possible; null when there is no useful step. */
+export function nextStepTowards(context: SimContext, from: GridPoint, goal: GridPoint, stopWithin = 1): GridPoint | null {
+  const search = { stopWithin, maxExpansions: COMBAT_PATH_EXPANSIONS };
+  const path = findWalkingPath(context, from, goal, { ...search, avoidOccupied: true })
+    ?? findWalkingPath(context, from, goal, search); // everyone is in the way: queue up behind them
+  const next = path?.[0];
+  return next && canStep(context, from, next) ? next : null;
+}
+
+/** The neighbouring tile that gains the most distance from every threat; null when cornered. */
+export function nextStepAwayFrom(context: SimContext, from: GridPoint, threats: readonly GridPoint[]): GridPoint | null {
+  const nearestThreat = (tile: GridPoint): number => Math.min(...threats.map((threat) => Math.hypot(threat.x - tile.x, threat.y - tile.y)));
+  let best: GridPoint | null = null;
+  let bestDistance = nearestThreat(from);
+  for (const step of NEIGHBOUR_STEPS) {
+    const tile = { x: from.x + step.x, y: from.y + step.y };
+    if (nearestThreat(tile) <= bestDistance || !canStep(context, from, tile)) continue;
+    best = tile;
+    bestDistance = nearestThreat(tile);
+  }
+  return best;
+}
+
+/** The tile on the far side of `target` from an attacker already beside it, if free: where a second ghoul wants to be. */
+export function flankingTile(context: SimContext, target: GridPoint, packmates: readonly GridPoint[]): GridPoint | null {
+  for (const packmate of packmates) {
+    if (chebyshevDistance(packmate, target) !== 1) continue;
+    const opposite = { x: target.x * 2 - packmate.x, y: target.y * 2 - packmate.y };
+    if (!sameTile(opposite, packmate) && isWalkable(context, opposite.x, opposite.y) && !occupantOf(context.state, opposite)) {
+      return opposite;
+    }
+  }
+  return null;
+}

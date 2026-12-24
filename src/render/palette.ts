@@ -88,13 +88,30 @@ export const PALETTE = {
   funeralSuit: 0x2a2c33,
   overcoat: 0x3b3a3d,
   shirtWhite: 0xc9c7bf,
-  cultRobe: 0x4a3437,
-  cultRobeDark: 0x2e2427,
-  bossRobe: 0x3a3042,
-  drownedSkin: 0x82938f,
+  cultRobe: 0x44685c,     // the Third Oath's sea-green
+  cultRobeDark: 0x2a443d,
+  hierophantRobe: 0x2f4f58,
+  innsmouthGold: 0xcfc598, // whitish gold, not quite any earthly alloy
+  sundayDress: [0x7d7f8c, 0x8d7a72, 0x6e7d74, 0x4a4c55],
+  denim: 0x46546a,
+  clapboardWhite: 0xc4c3b8,
+  shingleGrey: 0x7b7a72,
 
   // Fire
   ember: 0xff7a35,
+
+  // Creatures of the deep and of outside
+  changedSkin: 0x8c9f90,   // the Innsmouth look: grey-green, dry and scaling
+  ghoulHide: 0x6d675c,     // rubbery, mould-caked
+  deepOneScale: 0x4b6a5a,
+  deepOneScaleDark: 0x2c4540,
+  deepOneBelly: 0xb4bba4,
+  unblinkingEye: 0xd8d29a,
+  slime: [0x101a1c, 0x16282a, 0x221f33, 0x14302a],
+  slimeSheen: 0x3f5f68,
+  /** Hues the Colour out of Space drifts between; none of them occurs elsewhere on the island. */
+  outsideHues: [0xe05cc0, 0x9be06a, 0xb48cff, 0xf0a0c8],
+  yogSothothGlobes: [0x8fd8d0, 0xc79ae0, 0xe0d3a0, 0x86a8e8],
 
   // Creatures
   monsterFlesh: 0x56666a,   // drowned grey
@@ -126,3 +143,15 @@ export const TERRAIN_COLOURS: Record<Terrain, number> = {
   [Terrain.Planks]: 0x6b5d4f,
   [Terrain.Floor]: 0x5c5046,
 };
+
+/** Secondary ground tints the terrain mesh drifts towards, so large areas never look flat. */
+export const GROUND_TINTS = {
+  grassDry: 0x77734f,
+  grassDamp: 0x46584a,
+  forestNeedles: 0x4f4637,
+  marshPool: 0x35403a,
+  rockPale: 0x84867f,
+  rockDark: 0x43474a,
+  shingle: 0x7d7b72,
+  furrow: 0x453b2f,
+} as const;

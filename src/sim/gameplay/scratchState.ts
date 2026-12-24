@@ -1,0 +1,78 @@
+/**
+ * Small pieces of gameplay bookkeeping that have no field of their own in
+ * `GameState`. They live in `state.flags` (so they are saved) under a common
+ * prefix, and are only ever touched through these functions.
+ */
+import type { GridPoint } from '../../core/grid';
+import { tileIndex } from '../../core/grid';
+import type { ItemId } from '../../content/ids';
+import type { GameState } from '../types';
+
+const LAST_CLOCK = 'gameplay.lastClockMinute';
+const GOAL_BEYOND_DOOR = 'gameplay.goalBeyondDoor';
+const HEAD_START_UNTIL = 'gameplay.headStartUntilMinute';
+const FUEL_LEFT = 'gameplay.fuelLeft.';
+const LAST_USED = 'gameplay.lastUsed.';
+const RECOILING = 'gameplay.recoiling.';
+
+function readNumber(state: GameState, key: string): number | null {
+  const value = state.flags[key];
+  return typeof value === 'number' ? value : null;
+}
+
+/** The clock as the day/night watcher last saw it; the current time on the very first look. */
+export function lastSeenClock(state: GameState): number {
+  return readNumber(state, LAST_CLOCK) ?? state.clockMinutes;
+}
+
+export function rememberClock(state: GameState): void {
+  state.flags[LAST_CLOCK] = state.clockMinutes;
+}
+
+/** Where the player means to go once the locked door in the way has been dealt with. */
+export function goalBeyondDoor(state: GameState, mapSize: number): GridPoint | null {
+  const index = readNumber(state, GOAL_BEYOND_DOOR);
+  return index === null ? null : { x: index % mapSize, y: Math.floor(index / mapSize) };
+}
+
+export function setGoalBeyondDoor(state: GameState, mapSize: number, goal: GridPoint | null): void {
+  if (goal) state.flags[GOAL_BEYOND_DOOR] = tileIndex(mapSize, goal.x, goal.y);
+  else delete state.flags[GOAL_BEYOND_DOOR];
+}
+
+/** Until this clock minute, monsters the player has just fled from hang back. */
+export function setHeadStart(state: GameState, untilMinute: number): void {
+  state.flags[HEAD_START_UNTIL] = untilMinute;
+}
+
+export function hasHeadStart(state: GameState): boolean {
+  return state.clockMinutes < (readNumber(state, HEAD_START_UNTIL) ?? 0);
+}
+
+/** Fuel left in a light that is not currently equipped. */
+export function storedFuel(state: GameState, light: ItemId): number {
+  return readNumber(state, FUEL_LEFT + light) ?? 0;
+}
+
+export function storeFuel(state: GameState, light: ItemId, minutes: number): void {
+  state.flags[FUEL_LEFT + light] = minutes;
+}
+
+/** Clock minute at which a reusable item last helped, or null. */
+export function lastUsedMinute(state: GameState, item: ItemId): number | null {
+  return readNumber(state, LAST_USED + item);
+}
+
+export function rememberUse(state: GameState, item: ItemId): void {
+  state.flags[LAST_USED + item] = state.clockMinutes;
+}
+
+/** A recoiling monster spends its next combat turn backing away instead of attacking. */
+export function isRecoiling(state: GameState, monsterId: number): boolean {
+  return state.flags[RECOILING + monsterId] === true;
+}
+
+export function setRecoiling(state: GameState, monsterId: number, recoiling: boolean): void {
+  if (recoiling) state.flags[RECOILING + monsterId] = true;
+  else delete state.flags[RECOILING + monsterId];
+}

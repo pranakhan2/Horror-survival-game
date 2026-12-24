@@ -1,0 +1,232 @@
+/**
+ * Checks a finished island against everything the game relies on. Generation uses it to
+ * reject a bad attempt; the tests use it to prove that the rules hold.
+ */
+import { GridPoint, distance, tileIndex } from '../core/grid';
+import type { ItemId, LootTableId } from '../content/ids';
+import { ContainerSpot, DeviceSpot, IslandData, SiteKind, Terrain } from '../world/types';
+import { doorstep } from './buildings';
+import { distanceToRect, forEachTile } from './draft';
+import { BUILD_PLOT_COUNT, RUNE_STONE_COUNT } from './layouts';
+import { SAFE_RADIUS_AROUND_HOME, SAFE_RADIUS_AROUND_START } from './population';
+import { findReachableTiles, hasReachableNeighbour } from './repair';
+import { JOURNAL_PAGE_COUNT, RITUAL_FRAGMENT_COUNT } from './secrets';
+
+/** Deep water every map edge must have, in tiles. */
+const REQUIRED_OCEAN_MARGIN = 6;
+
+interface CountRange {
+  minimum: number;
+  maximum: number;
+}
+
+const CONTAINER_RANGE: CountRange = { minimum: 90, maximum: 140 };
+const NOTE_RANGE: CountRange = { minimum: 18, maximum: 30 };
+const MONSTER_RANGE: CountRange = { minimum: 45, maximum: 70 };
+const SURVIVOR_RANGE: CountRange = { minimum: 7, maximum: 10 };
+const HOUSE_RANGE: CountRange = { minimum: 6, maximum: 10 };
+const OPTIONAL_SITE_RANGE: CountRange = { minimum: 5, maximum: 8 };
+const SAFE_RANGE: CountRange = { minimum: 2, maximum: 3 };
+const LANDMARK_COUNT = 9;
+
+const DEVICE_COUNTS: Partial<Record<DeviceSpot['kind'], number>> = {
+  generator: 2, radio_transmitter: 1, lighthouse_lamp: 1, rune_stone: RUNE_STONE_COUNT, ritual_altar: 1, uncle_desk: 1,
+  ferry_ramp: 1, grave: 1,
+};
+
+/** Minimum and maximum of each story item across all containers. */
+const GUARANTEED_COUNTS: Partial<Record<ItemId, CountRange>> = {
+  ritual_fragment: { minimum: RITUAL_FRAGMENT_COUNT, maximum: RITUAL_FRAGMENT_COUNT },
+  journal_page: { minimum: JOURNAL_PAGE_COUNT, maximum: JOURNAL_PAGE_COUNT },
+  church_key: { minimum: 1, maximum: 1 },
+  lighthouse_key: { minimum: 1, maximum: 1 },
+  cellar_key: { minimum: 1, maximum: 1 },
+  radio_part: { minimum: 1, maximum: 1 },
+  fuse: { minimum: 2, maximum: 4 },
+  fuel_can: { minimum: 2, maximum: 4 },
+};
+
+/** Lists every broken rule in plain words. An empty list means the island is playable. */
+export function findIslandProblems(island: IslandData): string[] {
+  const reachable = findReachableTiles(island.blocked, island.size, island.playerStart);
+  return [
+    ...checkMapEdge(island),
+    ...checkCounts(island),
+    ...checkLandmarks(island),
+    ...checkBuildings(island),
+    ...checkReachability(island, reachable),
+    ...checkSpawns(island, reachable),
+    ...checkStoryItems(island),
+    ...checkSafes(island),
+  ];
+}
+
+function containersOf(island: IslandData): ContainerSpot[] {
+  return island.interactables.filter((spot): spot is ContainerSpot => spot.type === 'container');
+}
+
+function checkRange(label: string, count: number, range: CountRange): string[] {
+  const isInRange = count >= range.minimum && count <= range.maximum;
+  return isInRange ? [] : [`${label}: ${count} is outside ${range.minimum}..${range.maximum}`];
+}
+
+function checkMapEdge(island: IslandData): string[] {
+  for (let y = 0; y < island.size; y++) {
+    for (let x = 0; x < island.size; x++) {
+      const edgeDistance = Math.min(x, y, island.size - 1 - x, island.size - 1 - y);
+      if (edgeDistance < REQUIRED_OCEAN_MARGIN && island.terrain[tileIndex(island.size, x, y)] !== Terrain.DeepWater) {
+        return [`map edge is not deep water at ${x},${y}`];
+      }
+    }
+  }
+  return [];
+}
+
+function checkCounts(island: IslandData): string[] {
+  const villageHouses = island.buildings.filter((building) =>
+    building.kind === 'house' && building.siteId === island.landmarks.village);
+  const problems = [
+    ...checkRange('containers', containersOf(island).length, CONTAINER_RANGE),
+    ...checkRange('notes', island.interactables.filter((spot) => spot.type === 'note').length, NOTE_RANGE),
+    ...checkRange('monsters', island.monsterSpawns.length, MONSTER_RANGE),
+    ...checkRange('survivors', island.survivorSpawns.length, SURVIVOR_RANGE),
+    ...checkRange('village houses', villageHouses.length, HOUSE_RANGE),
+    ...checkRange('optional sites', island.sites.length - LANDMARK_COUNT, OPTIONAL_SITE_RANGE),
+    ...checkRange('build plots', island.buildPlots.length, { minimum: BUILD_PLOT_COUNT, maximum: BUILD_PLOT_COUNT }),
+  ];
+  for (const [kind, expected] of Object.entries(DEVICE_COUNTS)) {
+    const count = island.interactables.filter((spot) => spot.type === 'device' && spot.kind === kind).length;
+    if (count !== expected) problems.push(`device ${kind}: found ${count}, expected ${expected}`);
+  }
+  return problems;
+}
+
+function checkLandmarks(island: IslandData): string[] {
+  const { landmarks } = island;
+  const expected: [number, SiteKind][] = [
+    [landmarks.ferryDock, 'ferry_dock'], [landmarks.village, 'village'], [landmarks.familyHome, 'family_home'],
+    [landmarks.church, 'church'], [landmarks.cemetery, 'cemetery'], [landmarks.lighthouse, 'lighthouse'],
+    [landmarks.ritualSite, 'ritual_site'], [landmarks.standingStones, 'standing_stones'], [landmarks.radioTower, 'radio_tower'],
+  ];
+  const wrong = expected.filter(([siteId, kind]) => island.sites[siteId]?.kind !== kind).map(([, kind]) => `landmark ${kind} is missing`);
+  const requiredBuildings = ['shop', 'tavern', 'church', 'crypt', 'lighthouse', 'radio_station', 'ferry_office'] as const;
+  const missing = requiredBuildings.filter((kind) => !island.buildings.some((building) => building.kind === kind));
+  if (island.buildings[island.familyHomeBuildingId]?.kind !== 'family_home') wrong.push('family home building is missing');
+  return [...wrong, ...missing.map((kind) => `building ${kind} is missing`)];
+}
+
+function checkBuildings(island: IslandData): string[] {
+  const problems: string[] = [];
+  for (const building of island.buildings) {
+    const { x: left, y: top, w, h } = building.footprint;
+    forEachTile(building.footprint, (x, y) => {
+      const tile = tileIndex(island.size, x, y);
+      const isDoor = x === building.door.x && y === building.door.y;
+      const isRing = x === left || y === top || x === left + w - 1 || y === top + h - 1;
+      if (island.buildingAt[tile] !== building.id) problems.push(`building ${building.id} does not own ${x},${y}`);
+      if (isDoor && island.blocked[tile] === 1) problems.push(`door of building ${building.id} is blocked`);
+      if (isRing && !isDoor && island.blocked[tile] === 0) problems.push(`wall of building ${building.id} is open at ${x},${y}`);
+      if (!isRing && island.terrain[tile] !== Terrain.Floor) problems.push(`building ${building.id} lacks floor at ${x},${y}`);
+    });
+    if (w < 5 || h < 5) problems.push(`building ${building.id} is too small`);
+  }
+  return problems;
+}
+
+function checkReachability(island: IslandData, reachable: Uint8Array): string[] {
+  const problems: string[] = [];
+  const canStandAt = (tile: GridPoint): boolean => reachable[tileIndex(island.size, tile.x, tile.y)] === 1;
+  for (const building of island.buildings) {
+    if (!canStandAt(building.door) || !canStandAt(doorstep(building))) problems.push(`door of building ${building.id} is unreachable`);
+  }
+  for (const spot of island.interactables) {
+    if (island.blocked[tileIndex(island.size, spot.tile.x, spot.tile.y)] === 0) problems.push(`interactable ${spot.id} does not block its tile`);
+    if (!hasReachableNeighbour(reachable, island.size, spot.tile)) problems.push(`interactable ${spot.id} (${spot.type}) is unreachable`);
+  }
+  for (const plot of island.buildPlots) {
+    forEachTile({ ...plot.tile, w: 2, h: 2 }, (x, y) => {
+      if (!canStandAt({ x, y })) problems.push(`build plot ${plot.id} is not walkable at ${x},${y}`);
+    });
+  }
+  for (const site of island.sites) {
+    const isReached = island.siteAt.some((siteId, tile) => siteId === site.id && reachable[tile] === 1);
+    if (!isReached) problems.push(`site ${site.kind} is unreachable`);
+  }
+  return problems;
+}
+
+function checkSpawns(island: IslandData, reachable: Uint8Array): string[] {
+  const problems: string[] = [];
+  const home = island.buildings[island.familyHomeBuildingId];
+  for (const spawn of [...island.monsterSpawns, ...island.survivorSpawns]) {
+    if (reachable[tileIndex(island.size, spawn.tile.x, spawn.tile.y)] === 0) problems.push(`spawn at ${spawn.tile.x},${spawn.tile.y} is unreachable`);
+  }
+  for (const { kind, tile } of island.monsterSpawns) {
+    if (distance(tile, island.playerStart) < SAFE_RADIUS_AROUND_START) problems.push(`${kind} is too close to the dock`);
+    if (home && distanceToRect(home.footprint, tile) < SAFE_RADIUS_AROUND_HOME) problems.push(`${kind} is too close to the family home`);
+  }
+  const { ritualSite, village } = island.landmarks;
+  const leaders = island.monsterSpawns.filter((spawn) => spawn.kind === 'unraveled');
+  if (leaders.length !== 1 || leaders[0]!.siteId !== ritualSite) problems.push('there must be one unraveled, at the ritual site');
+  if (!island.survivorSpawns.some((spawn) => spawn.siteId === village)) problems.push('no survivor in the village');
+  if (island.survivorSpawns.some((spawn) => spawn.siteId === ritualSite)) problems.push('a survivor is at the ritual site');
+  return problems;
+}
+
+function checkStoryItems(island: IslandData): string[] {
+  const problems: string[] = [];
+  const containers = containersOf(island);
+  for (const [item, range] of Object.entries(GUARANTEED_COUNTS)) {
+    const count = containers.flatMap((spot) => spot.guaranteed)
+      .filter((entry) => entry.item === item)
+      .reduce((total, entry) => total + entry.quantity, 0);
+    problems.push(...checkRange(item, count, range));
+  }
+  const fragmentSites = containers
+    .filter((spot) => spot.guaranteed.some((entry) => entry.item === 'ritual_fragment'))
+    .map((spot) => spot.siteId);
+  if (new Set(fragmentSites).size !== fragmentSites.length) problems.push('two ritual fragments share a site');
+  const { ritualSite, familyHome } = island.landmarks;
+  if (fragmentSites.includes(ritualSite) || fragmentSites.includes(familyHome)) problems.push('a ritual fragment is in a forbidden site');
+  return [...problems, ...findUnobtainableItems(island)];
+}
+
+/**
+ * Plays the key hunt through: starting with only the family home key and never forcing a
+ * lock, can every guaranteed item be collected?
+ */
+function findUnobtainableItems(island: IslandData): string[] {
+  const heldKeys = new Set<ItemId>(['family_home_key']);
+  let waiting = containersOf(island).filter((spot) => spot.guaranteed.length > 0);
+  for (;;) {
+    const reachable = findReachableTiles(blockLockedDoors(island, heldKeys), island.size, island.playerStart);
+    const obtainable = waiting.filter((spot) => {
+      const isLockOpenable = spot.lock === null || (spot.lock.type === 'key' && heldKeys.has(spot.lock.item));
+      return isLockOpenable && hasReachableNeighbour(reachable, island.size, spot.tile);
+    });
+    if (obtainable.length === 0) break;
+    for (const spot of obtainable) spot.guaranteed.forEach((entry) => heldKeys.add(entry.item));
+    waiting = waiting.filter((spot) => !obtainable.includes(spot));
+  }
+  return waiting.flatMap((spot) => spot.guaranteed.map((entry) => `${entry.item} in container ${spot.id} can never be obtained`));
+}
+
+function blockLockedDoors(island: IslandData, heldKeys: ReadonlySet<ItemId>): Uint8Array {
+  const blocked = island.blocked.slice();
+  for (const { door, keyItem } of island.buildings) {
+    if (keyItem !== null && !heldKeys.has(keyItem)) blocked[tileIndex(island.size, door.x, door.y)] = 1;
+  }
+  return blocked;
+}
+
+function checkSafes(island: IslandData): string[] {
+  const safeLootTable: LootTableId = 'safe_valuables';
+  const safes = containersOf(island).filter((spot) => spot.lock?.type === 'code');
+  const problems = checkRange('safes', safes.length, SAFE_RANGE);
+  for (const safe of safes) {
+    const clue = safe.lock?.type === 'code' ? island.interactables[safe.lock.clueNoteId] : undefined;
+    if (clue?.type !== 'note' || clue.revealsCodeFor !== safe.id) problems.push(`safe ${safe.id} has no clue`);
+    if (safe.kind !== 'safe' || safe.lootTable !== safeLootTable) problems.push(`safe ${safe.id} is not a proper safe`);
+  }
+  return problems;
+}

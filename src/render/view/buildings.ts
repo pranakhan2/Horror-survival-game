@@ -1,0 +1,102 @@
+/**
+ * Houses, barns, the church and the rest. Walls and roof are baked separately so
+ * that stepping inside opens the building up: the roof dissolves and the walls
+ * nearest the camera drop to waist height (see the cutaway in atmosphere.ts).
+ */
+import * as THREE from 'three';
+import type { Building, IslandData } from '../../world/types';
+import { PALETTE } from '../palette';
+import type { ModelLibrary } from '../api';
+import type { Atmosphere } from './atmosphere';
+import { bakeModel, bakedGroup } from './bakeModel';
+import type { HeightField } from './heightField';
+import type { LampSpot } from './lampGlow';
+import type { SurfaceMaterials } from './surfaceMaterials';
+
+/** Time for a roof to dissolve or return, in seconds. */
+const ROOF_FADE_SECONDS = 0.35;
+/** Window light is moved this far out from the wall so it falls on the ground outside, in tiles. */
+const WINDOW_LIGHT_OFFSET = 0.55;
+
+export class Buildings {
+  readonly group = new THREE.Group();
+  /** Lit windows and doorways, for the lamp system. */
+  readonly lampSpots: LampSpot[] = [];
+
+  private readonly roofs = new Map<number, THREE.Object3D>();
+  /** The building currently opened up, or closing again. */
+  private openBuildingId: number | null = null;
+  private openness = 0;
+
+  constructor(
+    private readonly island: IslandData,
+    models: ModelLibrary,
+    private readonly ground: HeightField,
+    materials: SurfaceMaterials,
+    private readonly atmosphere: Atmosphere,
+  ) {
+    for (const building of island.buildings) {
+      const model = models.createBuilding(building);
+      const floor = ground.floorElevation(building);
+      const place = (object: THREE.Object3D): void => {
+        object.position.set(building.footprint.x, floor, building.footprint.y);
+        this.group.add(object);
+      };
+      place(bakedGroup(bakeModel(model.body, materials, { isWall: true })));
+      if (model.roof) {
+        const roof = bakedGroup(bakeModel(model.roof, materials, { isRoof: true }));
+        this.roofs.set(building.id, roof);
+        place(roof);
+      }
+      if (!building.ruined) {
+        for (const point of model.lightPoints) this.lampSpots.push(windowLamp(building, point, floor));
+      }
+    }
+  }
+
+  update(insideBuildingId: number | null, deltaSeconds: number): void {
+    const step = deltaSeconds / ROOF_FADE_SECONDS;
+    if (insideBuildingId !== this.openBuildingId && this.openness > 0) {
+      this.openness = Math.max(0, this.openness - step);
+    }
+    if (this.openness === 0 && insideBuildingId !== this.openBuildingId) this.switchTo(insideBuildingId);
+    if (insideBuildingId !== null && insideBuildingId === this.openBuildingId) {
+      this.openness = Math.min(1, this.openness + step);
+    }
+    this.atmosphere.uniforms.atmosphereCutawayLevel.value.y = this.openness;
+    if (this.openBuildingId !== null) {
+      const roof = this.roofs.get(this.openBuildingId);
+      if (roof) roof.visible = this.openness < 1;
+    }
+  }
+
+  dispose(): void {
+    this.group.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose(); });
+  }
+
+  private switchTo(buildingId: number | null): void {
+    this.openBuildingId = buildingId;
+    if (buildingId === null) return;
+    const building = this.island.buildings[buildingId]!;
+    const { x, y, w, h } = building.footprint;
+    this.atmosphere.uniforms.atmosphereCutaway.value.set(x, y, x + w, y + h);
+    this.atmosphere.uniforms.atmosphereCutawayLevel.value.x = this.ground.floorElevation(building);
+  }
+}
+
+/** A lamp for one window, nudged outwards so that it lights the yard rather than the wall. */
+function windowLamp(building: Building, localPoint: THREE.Vector3, floor: number): LampSpot {
+  const { x, y, w, h } = building.footprint;
+  const fromCentre = new THREE.Vector3(localPoint.x - w / 2, 0, localPoint.z - h / 2);
+  // Push out through whichever wall the point is closest to.
+  const leansEastWest = Math.abs(fromCentre.x) / w > Math.abs(fromCentre.z) / h;
+  const outward = leansEastWest
+    ? new THREE.Vector3(Math.sign(fromCentre.x) || 1, 0, 0)
+    : new THREE.Vector3(0, 0, Math.sign(fromCentre.z) || 1);
+  return {
+    position: new THREE.Vector3(x + localPoint.x, floor + localPoint.y, y + localPoint.z).addScaledVector(outward, WINDOW_LIGHT_OFFSET),
+    colour: new THREE.Color(PALETTE.lamplight),
+    buildingId: null,
+    size: building.kind === 'lighthouse' && localPoint.y > 5 ? 'beacon' : 'window',
+  };
+}

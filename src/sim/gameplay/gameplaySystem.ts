@@ -1,0 +1,40 @@
+/**
+ * Gameplay's per-frame update: time, light, walking, sanity and monsters, in that
+ * order. All of it pauses during a fight, which is driven by player intents and
+ * `stepCombat` instead.
+ */
+import type { SimContext, SimSystem } from '../context';
+import { advanceClock, announceDawnsAndDusks } from './clock';
+import { discoverNearbySites } from './discovery';
+import { burnLight } from './light';
+import { updateMonsters } from './monsterBehaviour';
+import { populateGameplay } from './newGame';
+import { checkForEnding } from './playerCondition';
+import { updatePlayerMovement } from './playerMovement';
+import { updateSanity } from './sanity';
+import { MAX_STEP_SECONDS } from './tuning';
+
+/** Movement, items, light, sanity, monsters and combat. Register it with the game's list of systems. */
+export const gameplaySystem: SimSystem = {
+  populate: populateGameplay,
+  update(context, seconds) {
+    let secondsLeft = seconds;
+    while (secondsLeft > 0 && !context.state.combat && !checkForEnding(context)) {
+      const step = Math.min(secondsLeft, MAX_STEP_SECONDS);
+      exploreFor(context, step);
+      secondsLeft -= step;
+    }
+    context.state.rngState = context.rng.state;
+  },
+};
+
+function exploreFor(context: SimContext, seconds: number): void {
+  const minutes = advanceClock(context, seconds);
+  announceDawnsAndDusks(context);
+  burnLight(context, minutes);
+  discoverNearbySites(context);
+  updatePlayerMovement(context, seconds);
+  updateSanity(context, minutes);
+  updateMonsters(context, seconds);
+  checkForEnding(context);
+}

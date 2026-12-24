@@ -57,11 +57,27 @@ function isLockedDoor(context: SimContext, x: number, y: number): boolean {
   );
 }
 
-/** True when the terrain allows standing here: in bounds, not blocked, and not behind a locked door. */
+/** Build plots are 2x2 tiles; a structure standing on one fills all four. */
+const BUILD_PLOT_SIZE = 2;
+
+/** Whether a structure the player has built stands on this tile. */
+function isBuiltOn(context: SimContext, x: number, y: number): boolean {
+  return context.state.base.structures.some((structure) => {
+    const plot = context.island.buildPlots.find((candidate) => candidate.id === structure.plotId);
+    return (
+      plot !== undefined &&
+      x >= plot.tile.x && x < plot.tile.x + BUILD_PLOT_SIZE &&
+      y >= plot.tile.y && y < plot.tile.y + BUILD_PLOT_SIZE
+    );
+  });
+}
+
+/** True when a creature may stand here: in bounds, not blocked, not built on, and not behind a locked door. */
 export function isWalkable(context: SimContext, x: number, y: number): boolean {
   const { island } = context;
   if (!inBounds(island.size, x, y)) return false;
   if (island.blocked[tileIndex(island.size, x, y)]) return false;
+  if (isBuiltOn(context, x, y)) return false;
   return !isLockedDoor(context, x, y);
 }
 
