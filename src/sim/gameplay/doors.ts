@@ -48,7 +48,7 @@ function chooseUnlockMethod(context: SimContext, building: Building): { apply: (
 /** Slow and quiet. Shared with pickable containers. */
 export function pickLock(context: SimContext): void {
   passGameTime(context, PICK_LOCK_MINUTES);
-  context.events.emit('log', { text: 'A few minutes' patience, and the lock gives without a sound.', tone: 'good' });
+  context.events.emit('log', { text: 'A few patient minutes, and the lock gives without a sound.', tone: 'good' });
 }
 
 /** Quick to decide on, loud to do. Shared with pickable containers. */

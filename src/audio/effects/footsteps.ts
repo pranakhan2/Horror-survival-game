@@ -87,11 +87,11 @@ function floor(patch: Patch, startTime: number): void {
 }
 
 export const FOOTSTEP_SOUNDS = {
-  footstepGrass: footstep(grass, 0.16),
-  footstepRoad: footstep(road, 0.14),
-  footstepWood: footstep(wood, 0.16),
-  footstepSand: footstep(sand, 0.16),
-  footstepMarsh: footstep(marsh, 0.2),
-  footstepStone: footstep(stone, 0.14),
-  footstepFloor: footstep(floor, 0.16),
+  footstepGrass: footstep(grass, 0.65),
+  footstepRoad: footstep(road, 0.55),
+  footstepWood: footstep(wood, 0.65),
+  footstepSand: footstep(sand, 0.65),
+  footstepMarsh: footstep(marsh, 0.5),
+  footstepStone: footstep(stone, 0.5),
+  footstepFloor: footstep(floor, 0.45),
 } as const;

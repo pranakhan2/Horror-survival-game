@@ -4,6 +4,7 @@
  * Tone and vocabulary follow docs/LORE.md: losing sanity is also remembering.
  */
 import type { MonsterKind } from '../../content/ids';
+import type { CombatCondition } from '../types';
 
 /** How each monster is named in the middle of a sentence. */
 export const MONSTER_REFERENCE: Record<MonsterKind, string> = {
@@ -132,6 +133,19 @@ export const WHISPERS: readonly string[] = [
   'You taste salt. You have been smiling.',
   'Nothing out there hates you. Nothing out there has noticed. Try to find that restful.',
 ];
+
+/** How conditions read in the log: of anyone else, after their name; and of the player. */
+export const CONDITION_LINES: Record<CombatCondition, readonly [of: string, ofPlayer: string]> = {
+  bleeding: ['is bleeding.', 'You are bleeding.'],
+  burning: ['is on fire.', 'You are on fire.'],
+  staggered: ['staggers.', 'You are knocked off balance.'],
+  afraid: ['recoils from it.', 'You cannot make yourself go closer.'],
+};
+export const SHOVE_FAILED_LINE = 'You put your shoulder to it, and it does not seem to notice.';
+export const GUARD_LINE = 'You wait, and watch the way it must come.';
+export const BRACE_LINE = 'You set your feet and tuck in your chin.';
+export const ACOLYTE_BRACE_LINE = 'The acolyte sets its feet and hums, waiting for you.';
+export const FEAR_OF_FIRE_LINE = 'shrinks from the fire.';
 
 export const SECOND_WIND_LINE = 'You find that you are still standing. Something in you has decided so.';
 

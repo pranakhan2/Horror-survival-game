@@ -54,7 +54,7 @@ const LAST_SOUND = { bus: 'foreground', priority: PRIORITY.essential } as const;
 
 export const ENDING_SOUNDS = {
   sealCloses: defineSound(sealCloses, { ...LAST_SOUND, level: 0.4, reverb: 0.5 }),
-  ferryDeparts: defineSound(ferryDeparts, { ...LAST_SOUND, level: 0.4, reverb: 0.15 }),
+  ferryDeparts: defineSound(ferryDeparts, { ...LAST_SOUND, level: 0.25, reverb: 0.15 }),
   choirResolves: defineSound(choirResolves, { ...LAST_SOUND, level: 0.5, reverb: 0.6 }),
   finalRinging: defineSound(finalRinging, { ...LAST_SOUND, level: 0.08, reverb: 0 }),
 } as const;

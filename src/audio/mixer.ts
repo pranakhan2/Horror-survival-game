@@ -1,7 +1,7 @@
 /**
  * The mixing desk: where every sound goes on its way to the speaker.
  *
- *   outdoors -> muffling --+
+ *   outdoors -> walls -----+
  *   ambience --------------+-> ambience volume --+
  *   effects  ----------------> effects volume  --+-> ducking --+
  *   (reverb of all of them) ---------------------+             |
@@ -30,9 +30,10 @@ export interface Bus {
 const VOLUME_GLIDE_SECONDS = 0.05;
 const REVERB_RETURN_LEVEL = 1.6;
 
-/** Walls take away everything but the low end. */
+/** Walls take away everything but the low end, and some of that too. */
 const OPEN_AIR_CUTOFF_HERTZ = 16000;
 const INDOOR_CUTOFF_HERTZ = 420;
+const INDOOR_LEVEL = 0.6;
 const MUFFLING_GLIDE_SECONDS = 0.35;
 
 /** Low sanity bends the pitch of the whole world by sliding a very short delay back and forth. */
@@ -64,6 +65,7 @@ export class Mixer {
   private readonly ambienceVolumes: readonly GlidingParameter[];
   private readonly effectsVolumes: readonly GlidingParameter[];
   private readonly mufflers: readonly GlidingParameter[];
+  private readonly wallLevels: readonly GlidingParameter[];
   private readonly wobbleDepth: GlidingParameter;
 
   constructor(private readonly context: BaseAudioContext) {
@@ -87,8 +89,9 @@ export class Mixer {
     const ambience = this.busInto(this.duckGain, reverb);
     const effects = this.busInto(this.duckGain, reverb);
     const foreground = this.busInto(wobble, reverb);
-    const outdoorMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, ambience.dry);
-    const outdoorReverbMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, ambience.reverb);
+    const walls = [this.gain(1, ambience.dry), this.gain(1, ambience.reverb)] as const;
+    const outdoorMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, walls[0]);
+    const outdoorReverbMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, walls[1]);
     this.buses = { outdoors: { dry: outdoorMuffler, reverb: outdoorReverbMuffler }, ambience, effects, foreground };
 
     const volume = (node: GainNode): GlidingParameter => new GlidingParameter(node.gain, VOLUME_GLIDE_SECONDS, 1);
@@ -98,6 +101,7 @@ export class Mixer {
     this.mufflers = [outdoorMuffler, outdoorReverbMuffler].map(
       (filter) => new GlidingParameter(filter.frequency, MUFFLING_GLIDE_SECONDS, OPEN_AIR_CUTOFF_HERTZ),
     );
+    this.wallLevels = walls.map((wall) => new GlidingParameter(wall.gain, MUFFLING_GLIDE_SECONDS, 1));
     this.wobbleDepth = new GlidingParameter(wobbleDepth.gain, WOBBLE_GLIDE_SECONDS, 0);
   }
 
@@ -115,7 +119,9 @@ export class Mixer {
   /** Puts walls between the player and the weather, or takes them away. */
   setIndoors(indoors: boolean): void {
     const cutoff = indoors ? INDOOR_CUTOFF_HERTZ : OPEN_AIR_CUTOFF_HERTZ;
-    for (const muffler of this.mufflers) muffler.glideTo(cutoff, this.context.currentTime);
+    const now = this.context.currentTime;
+    for (const muffler of this.mufflers) muffler.glideTo(cutoff, now);
+    for (const level of this.wallLevels) level.glideTo(indoors ? INDOOR_LEVEL : 1, now);
   }
 
   /** @param amount 0 is a steady world, 1 is one whose pitch sways like a deck */

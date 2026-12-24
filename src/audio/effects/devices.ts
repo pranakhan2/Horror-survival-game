@@ -77,9 +77,9 @@ function mechanism(patch: Patch, startTime: number): void {
 const MACHINE = { reverb: 0.25, priority: PRIORITY.important } as const;
 
 export const DEVICE_SOUNDS = {
-  generatorStarts: defineSound(generatorStarts, { ...MACHINE, level: 0.45 }),
-  runeTone: defineSound(runeTone, { ...MACHINE, level: 0.3, reverb: 0.9 }),
+  generatorStarts: defineSound(generatorStarts, { ...MACHINE, level: 0.3 }),
+  runeTone: defineSound(runeTone, { ...MACHINE, level: 0.14, reverb: 0.9 }),
   lampLit: defineSound(lampLit, { ...MACHINE, level: 0.4, reverb: 0.4 }),
-  radioWakes: defineSound(radioWakes, { ...MACHINE, level: 0.35, reverb: 0.1 }),
+  radioWakes: defineSound(radioWakes, { ...MACHINE, level: 0.45, reverb: 0.1 }),
   mechanism: defineSound(mechanism, { ...MACHINE, level: 0.4 }),
 } as const;

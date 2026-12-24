@@ -16,9 +16,9 @@ const TONES = [
 /** An interval of three whole tones, long avoided in church music; it comes up only near the ring. */
 const TRITONE_RATIO = 2.84;
 
-const DAY_LEVEL = 0.05;
-const NIGHT_ADDS = 0.09;
-const RITUAL_ADDS = 0.17;
+const DAY_LEVEL = 0.032;
+const NIGHT_ADDS = 0.045;
+const RITUAL_ADDS = 0.12;
 const DAY_BRIGHTNESS_HERTZ = 130;
 const DARK_BRIGHTNESS_HERTZ = 330;
 /** By night, and closer still to the ring, the pitch sinks by up to a major third. */

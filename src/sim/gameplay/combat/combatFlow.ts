@@ -12,11 +12,14 @@ import { ActionResult, SUCCESS, refuse } from '../actionResult';
 import { resolveCollapse } from '../collapse';
 import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
-import { setGoalBeyondDoor, setRecoiling } from '../scratchState';
+import { setGoalBeyondDoor, setSecondWindSpent } from '../scratchState';
+import { FEAR_OF_FIRE_LINE, MONSTER_REFERENCE, capitalised } from '../narration';
 import {
-  COMBAT_JOIN_RANGE_TILES, FOLLOWER_ACTION_POINTS, MAX_COMBAT_ENEMIES, MONSTER_FLEE_CHANCE, MONSTER_FLEE_HEALTH_SHARE,
-  PLAYER_ENGAGE_RANGE_TILES, REINFORCEMENT_RANGE_TILES, WITHDRAW_SECONDS,
+  COMBAT_JOIN_RANGE_TILES, FOLLOWER_ACTION_POINTS, KINDS_AFRAID_OF_FIRE, LONE_GHOUL_FLEE_HEALTH_SHARE, MAX_COMBAT_ENEMIES, MONSTER_FLEE_CHANCE, MONSTER_FLEE_HEALTH_SHARE,
+  PLAYER_ENGAGE_RANGE_TILES, REINFORCEMENT_RANGE_TILES, STAGGERED_ACTION_POINT_LOSS, WITHDRAW_SECONDS,
 } from '../tuning';
+import { addCondition, hasCondition, isNearFire, removeCondition, setStance } from './conditions';
+import { tickConditions } from './hazards';
 import { PLAYER_REF, enemiesInFight, isInFight, monsterActionPoints, removeFromOrder } from './combatants';
 
 /** Kinds that care whether they live. The rest keep coming. */
@@ -49,6 +52,7 @@ export function startCombat(
   settleBeforeFight(context, enemies, ally);
   state.combat = {
     round: 1, order: initialOrder(enemies, ally, options.ambushed ?? false), turnIndex: 0, actionPointsLeft: 0,
+    stances: [], conditions: [], burningTiles: [],
   };
   events.emit('log', { text: options.ambushed ? 'It was waiting for you.' : 'There is no more road between you and it.', tone: 'bad' });
   events.emit('combatStarted', { enemies: enemies.map((monster) => monster.id) });
@@ -103,8 +107,10 @@ export function advanceTurn(context: SimContext): void {
   if (!combat) return;
   combat.turnIndex += 1;
   if (combat.turnIndex >= combat.order.length) {
-    combat.turnIndex = 0;
     combat.round += 1;
+    tickConditions(context); // while nobody is acting, so the dead can leave the order safely
+    if (settleIfDecided(context)) return;
+    combat.turnIndex = 0;
     bringReinforcements(context);
   }
   beginTurn(context);
@@ -127,7 +133,7 @@ export function settleIfDecided(context: SimContext): boolean {
 /** Returns to exploration. Survivors on both sides keep whatever mood the fight left them in. */
 export function finishCombat(context: SimContext, outcome: 'victory' | 'fled' | 'defeat'): void {
   const { state, events } = context;
-  for (const monster of state.monsters) setRecoiling(state, monster.id, false);
+  setSecondWindSpent(state, false);
   state.combat = null;
   if (outcome === 'victory') events.emit('log', { text: 'It is quiet again. You had forgotten to breathe.', tone: 'good' });
   events.emit('combatEnded', { outcome });
@@ -209,7 +215,12 @@ function beginTurn(context: SimContext): void {
   const { state, events } = context;
   const combatant = currentCombatant(context);
   if (!state.combat || !combatant) return;
+  setStance(state, combatant, null);
   state.combat.actionPointsLeft = actionPointsFor(context, combatant);
+  if (hasCondition(state, combatant, 'staggered')) {
+    state.combat.actionPointsLeft = Math.max(1, state.combat.actionPointsLeft - STAGGERED_ACTION_POINT_LOSS);
+    removeCondition(state, combatant, 'staggered');
+  }
   if (combatant.type === 'monster') loseNerve(context, combatant.id);
   events.emit('turnStarted', { combatant });
 }
@@ -224,9 +235,26 @@ function actionPointsFor(context: SimContext, combatant: CombatantRef): number {
 /** Badly hurt lesser things sometimes decide to run. */
 function loseNerve(context: SimContext, monsterId: number): void {
   const monster = findMonster(context.state, monsterId);
-  if (!monster || monster.isHallucination || !KINDS_THAT_MAY_RUN.includes(monster.kind)) return;
-  const isBadlyHurt = monster.health <= MONSTERS[monster.kind].maxHealth * MONSTER_FLEE_HEALTH_SHARE;
+  if (!monster || monster.isHallucination) return;
+  shrinkFromFire(context, monster);
+  if (!KINDS_THAT_MAY_RUN.includes(monster.kind)) return;
+  const isBadlyHurt = monster.health <= MONSTERS[monster.kind].maxHealth * fleeHealthShare(context, monster);
   if (isBadlyHurt && context.rng.chance(MONSTER_FLEE_CHANCE)) monster.mood = 'fleeing';
+}
+
+/** Ghouls are brave in company. */
+function fleeHealthShare(context: SimContext, monster: MonsterState): number {
+  const isLoneGhoul = monster.kind === 'gaunt_hound'
+    && !enemiesInFight(context.state).some((other) => other !== monster && other.kind === monster.kind);
+  return isLoneGhoul ? LONE_GHOUL_FLEE_HEALTH_SHARE : MONSTER_FLEE_HEALTH_SHARE;
+}
+
+/** Things that were wet too long will not stay beside a flame. */
+function shrinkFromFire(context: SimContext, monster: MonsterState): void {
+  const { state, events } = context;
+  if (!KINDS_AFRAID_OF_FIRE.includes(monster.kind) || !isNearFire(state, monster.tile)) return;
+  addCondition(state, { type: 'monster', id: monster.id }, 'afraid');
+  events.emit('log', { text: `${capitalised(MONSTER_REFERENCE[monster.kind])} ${FEAR_OF_FIRE_LINE}`, tone: 'good' });
 }
 
 /** Monsters hunting the player from outside the fight close in between rounds, and join on arrival. */

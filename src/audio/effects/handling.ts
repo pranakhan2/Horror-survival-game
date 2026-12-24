@@ -96,11 +96,11 @@ function structureBuilt(patch: Patch, startTime: number): void {
 }
 
 export const HANDLING_SOUNDS = {
-  itemAcquired: defineSound(itemAcquired, { level: 0.3, shortestGapSeconds: 0.09 }),
+  itemAcquired: defineSound(itemAcquired, { level: 0.9, shortestGapSeconds: 0.09 }),
   containerOpened: defineSound(containerOpened, { level: 0.35 }),
-  doorUnlocked: defineSound(doorUnlocked, { level: 0.35, reverb: 0.2 }),
-  noteRead: defineSound(noteRead, { level: 0.25, reverb: 0.05 }),
-  itemCrafted: defineSound(itemCrafted, { level: 0.35 }),
-  itemUsed: defineSound(itemUsed, { level: 0.3 }),
-  structureBuilt: defineSound(structureBuilt, { level: 0.4, reverb: 0.35 }),
+  doorUnlocked: defineSound(doorUnlocked, { level: 0.25, reverb: 0.2 }),
+  noteRead: defineSound(noteRead, { level: 0.9, reverb: 0.05 }),
+  itemCrafted: defineSound(itemCrafted, { level: 0.3 }),
+  itemUsed: defineSound(itemUsed, { level: 0.95 }),
+  structureBuilt: defineSound(structureBuilt, { level: 0.3, reverb: 0.35 }),
 } as const;

@@ -135,14 +135,14 @@ const FAR_AWAY = { bus: 'outdoors', reverb: 0.9, priority: PRIORITY.incidental }
 const IN_THE_ROOM = { bus: 'ambience', reverb: 0.15, priority: PRIORITY.incidental } as const;
 
 export const ENVIRONMENT_SOUNDS = {
-  fogHorn: defineSound(fogHorn, { ...FAR_AWAY, level: 0.12 }),
+  fogHorn: defineSound(fogHorn, { ...FAR_AWAY, level: 0.07 }),
   bellBuoy: defineSound(bellBuoy, { ...FAR_AWAY, level: 0.06 }),
-  distantKnock: defineSound(distantKnock, { ...FAR_AWAY, level: 0.2 }),
+  distantKnock: defineSound(distantKnock, { ...FAR_AWAY, level: 0.13 }),
   farCry: defineSound(farCry, { ...FAR_AWAY, level: 0.07 }),
   wetDragging: defineSound(wetDragging, { ...FAR_AWAY, level: 0.15, reverb: 0.6 }),
   marshBubble: defineSound(marshBubble, { ...FAR_AWAY, level: 0.1, reverb: 0.15 }),
   timberCreak: defineSound(timberCreak, { ...IN_THE_ROOM, level: 0.15 }),
-  clockTick: defineSound((patch, startTime) => clockTick(patch, startTime, 1850), { ...IN_THE_ROOM, level: 0.05 }),
-  clockTock: defineSound((patch, startTime) => clockTick(patch, startTime, 1480), { ...IN_THE_ROOM, level: 0.05 }),
-  whisperPhrase: defineSound(whisperPhrase, { bus: 'ambience', level: 0.3, reverb: 0.25 }),
+  clockTick: defineSound((patch, startTime) => clockTick(patch, startTime, 1850), { ...IN_THE_ROOM, level: 0.25 }),
+  clockTock: defineSound((patch, startTime) => clockTick(patch, startTime, 1480), { ...IN_THE_ROOM, level: 0.25 }),
+  whisperPhrase: defineSound(whisperPhrase, { bus: 'ambience', level: 1.4, reverb: 0.25 }),
 } as const;

@@ -1,0 +1,171 @@
+/** The island map: pinch, drag or scroll to look about; tap a place you know to walk there. */
+import { GestureRecogniser } from '../../app/input/gestures';
+import type { GridPoint } from '../../core/grid';
+import { Game } from '../../game/game';
+import type { Site } from '../../world/types';
+import { element, fillWith } from '../dom';
+import type { UiContext } from '../uiContext';
+import { button } from '../widgets/button';
+import type { Sheet } from '../widgets/panelHost';
+import { paintChart } from './cartography';
+import { drawCompass, drawHomeMark, drawLabel, drawPersonMark, drawPlayerArrow, drawQuestMark } from './mapMarks';
+import { paintUnexplored } from './unexplored';
+
+/** Zoom limit, relative to the whole island just fitting. */
+const MOST_ZOOM = 6;
+const ZOOM_STEP = 1.5;
+/** How near a tap must land to a place, in CSS pixels. */
+const TAP_REACH = 38;
+/** How much of the island shows when the map opens, in tiles. */
+const OPENING_VIEW_TILES = 95;
+
+/** Painting the chart takes a moment, so the last island's is kept. */
+let paintedChart: { seed: string; chart: HTMLCanvasElement } | null = null;
+
+function chartOf(ui: UiContext): HTMLCanvasElement {
+  const { island } = ui.game;
+  if (paintedChart?.seed !== island.seed) paintedChart = { seed: island.seed, chart: paintChart(island) };
+  return paintedChart.chart;
+}
+
+export function createMapSheet(ui: UiContext): Sheet {
+  const { state, island } = ui.game;
+  const chart = chartOf(ui);
+  const unexplored = paintUnexplored(state.explored, island.size);
+  const playerPlace = Game.positionOf(state.player);
+  const known = island.sites.filter((site) => state.discoveredSites.includes(site.id));
+  const questSites = new Set(state.quests.filter((quest) => quest.status === 'active').map((quest) => quest.markerSiteId));
+
+  /** Tile at the middle of the canvas, and CSS pixels per tile (0 until the canvas has a size). */
+  const camera = { x: playerPlace.x, y: playerPlace.y, scale: 0 };
+  let selected: Site | null = null;
+  let isDrawQueued = false;
+
+  const canvas = element('canvas', { class: 'map__canvas' });
+  const surface = element('div', { class: 'map__surface' }, canvas);
+  const placeCard = element('div', { class: 'map__place' });
+  const body = element('div', { class: 'sheet__body map' }, surface,
+    element('div', { class: 'map__cartouche' }, element('span', { text: island.name }), element('small', { text: 'from my own observation' })),
+    element('div', { class: 'map__zoom' },
+      button({ label: '+', class: 'map__zoom-button', onPress: () => zoom(ZOOM_STEP) }),
+      button({ label: '−', class: 'map__zoom-button', onPress: () => zoom(1 / ZOOM_STEP) })),
+    placeCard);
+
+  const toScreen = ({ x, y }: GridPoint): GridPoint => ({
+    x: (x - camera.x) * camera.scale + canvas.clientWidth / 2, y: (y - camera.y) * camera.scale + canvas.clientHeight / 2,
+  });
+  const limitScale = (scale: number): number => {
+    const fitting = Math.min(canvas.clientWidth, canvas.clientHeight) / island.size;
+    return Math.min(fitting * MOST_ZOOM, Math.max(fitting, scale));
+  };
+  const limitCentre = (value: number, visiblePixels: number): number => {
+    const half = Math.min(island.size / 2, visiblePixels / 2 / camera.scale);
+    return Math.min(island.size - half, Math.max(half, value));
+  };
+
+  const requestDraw = (): void => {
+    if (isDrawQueued) return;
+    isDrawQueued = true;
+    requestAnimationFrame(() => { isDrawQueued = false; draw(); });
+  };
+
+  /** Zooms about a point on the canvas, so what is under the fingers stays there. */
+  const zoom = (factor: number, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2): void => {
+    const before = camera.scale;
+    camera.scale = limitScale(before * factor);
+    const shift = 1 / before - 1 / camera.scale;
+    camera.x += (x - canvas.clientWidth / 2) * shift;
+    camera.y += (y - canvas.clientHeight / 2) * shift;
+    requestDraw();
+  };
+
+  const draw = (): void => {
+    const { clientWidth: width, clientHeight: height } = canvas;
+    if (width === 0 || height === 0) return;
+    if (camera.scale === 0) camera.scale = Math.min(width, height) / OPENING_VIEW_TILES;
+    camera.scale = limitScale(camera.scale);
+    camera.x = limitCentre(camera.x, width);
+    camera.y = limitCentre(camera.y, height);
+
+    const pen = preparedPen(canvas);
+    pen.fillStyle = 'rgb(203, 192, 163)';
+    pen.fillRect(0, 0, width, height);
+    const corner = toScreen({ x: 0, y: 0 });
+    const extent = island.size * camera.scale;
+    pen.drawImage(chart, corner.x, corner.y, extent, extent);
+    pen.drawImage(unexplored, corner.x, corner.y, extent, extent);
+    drawMarks(pen);
+    drawCompass(pen, width - 52, 58);
+  };
+
+  const drawMarks = (pen: CanvasRenderingContext2D): void => {
+    for (const survivor of state.survivors) {
+      if (!['resident', 'follower', 'met'].includes(survivor.status)) continue;
+      drawPersonMark(pen, toScreen({ x: survivor.tile.x + 0.5, y: survivor.tile.y + 0.5 }));
+    }
+    for (const site of known) {
+      const place = toScreen(site.centre);
+      const isHome = site.id === island.landmarks.familyHome;
+      if (isHome) drawHomeMark(pen, place);
+      const isMarked = isHome || questSites.has(site.id);
+      drawLabel(pen, { x: place.x, y: place.y + (isMarked ? 19 : 0) }, site.name, site.id === selected?.id);
+    }
+    // A quest may point somewhere the player has only heard of, so its mark shows even on blank paper.
+    for (const siteId of questSites) {
+      const site = siteId === null ? undefined : island.sites[siteId];
+      if (!site) continue;
+      const place = toScreen(site.centre);
+      drawQuestMark(pen, site.id === island.landmarks.familyHome ? { x: place.x, y: place.y - 20 } : place);
+    }
+    drawPlayerArrow(pen, toScreen(playerPlace), state.player.facing);
+  };
+
+  const select = (site: Site | null): void => {
+    selected = site;
+    fillWith(placeCard, site && element('div', { class: 'map__place-card' },
+      element('span', { class: 'map__place-name', text: site.name }),
+      button({ label: 'Walk here', kind: 'primary', onPress: () => { ui.panels.closeSheet(); ui.walkTo(site.centre); } }),
+      button({ label: 'Not now', icon: 'close', iconOnly: true, kind: 'quiet', onPress: () => select(null) })));
+    requestDraw();
+  };
+
+  const selectNearest = (x: number, y: number): void => {
+    const within = known
+      .map((site) => ({ site, miss: Math.hypot(toScreen(site.centre).x - x, toScreen(site.centre).y - y) }))
+      .filter(({ miss, site }) => miss < Math.max(TAP_REACH, site.radius * camera.scale * 0.7))
+      .sort((a, b) => a.miss - b.miss);
+    select(within[0]?.site ?? null);
+  };
+
+  const gestures = new GestureRecogniser(surface, {
+    onTap: selectNearest,
+    onDrag: (deltaX, deltaY) => {
+      camera.x -= deltaX / camera.scale;
+      camera.y -= deltaY / camera.scale;
+      requestDraw();
+    },
+    onPinch: zoom,
+    onWheel: zoom,
+  });
+  const resizeObserver = new ResizeObserver(requestDraw);
+  resizeObserver.observe(canvas);
+  return {
+    id: 'map', title: 'Map', className: 'sheet--map sheet--paper', body,
+    onClose: () => { gestures.dispose(); resizeObserver.disconnect(); },
+  };
+}
+
+/** Matches the canvas to its size on screen and returns a pen that works in CSS pixels. */
+function preparedPen(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const density = Math.min(window.devicePixelRatio, 2);
+  const width = Math.round(canvas.clientWidth * density);
+  const height = Math.round(canvas.clientHeight * density);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const pen = canvas.getContext('2d')!;
+  pen.setTransform(density, 0, 0, density, 0, 0);
+  pen.imageSmoothingQuality = 'high';
+  return pen;
+}

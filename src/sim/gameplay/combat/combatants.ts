@@ -33,6 +33,12 @@ export function allyInFight(state: GameState): SurvivorState | undefined {
   return ref?.type === 'survivor' ? findSurvivor(state, ref.id) : undefined;
 }
 
+/** Whether someone is still on their feet and still in the fight. */
+export function isStanding(state: GameState, ref: CombatantRef): boolean {
+  if (ref.type === 'player') return state.combat !== null && state.player.health > 0 && state.player.sanity > 0;
+  return isInFight(state, ref);
+}
+
 /** Everyone a monster might attack. */
 export function partyInFight(state: GameState): { ref: CombatantRef; tile: GridPoint }[] {
   const party: { ref: CombatantRef; tile: GridPoint }[] = [{ ref: PLAYER_REF, tile: state.player.tile }];
@@ -52,6 +58,8 @@ export function isInFight(state: GameState, ref: CombatantRef): boolean {
 export function removeFromOrder(state: GameState, ref: CombatantRef): void {
   const { combat } = state;
   if (!combat) return;
+  combat.stances = combat.stances.filter((entry) => !sameCombatant(entry.who, ref));
+  combat.conditions = combat.conditions.filter((entry) => !sameCombatant(entry.who, ref));
   const index = combat.order.findIndex((candidate) => sameCombatant(candidate, ref));
   if (index < 0) return;
   combat.order.splice(index, 1);

@@ -5,9 +5,10 @@
 import { GridPoint, NEIGHBOUR_STEPS, chebyshevDistance, facingAngle, sameTile, tileIndex } from '../../../core/grid';
 import { Terrain } from '../../../world/types';
 import type { SimContext } from '../../context';
-import { findWalkingPath, isWalkable, occupantOf } from '../../queries';
+import { findWalkingPath, isWalkable, occupantOf, walkCost } from '../../queries';
 import type { Mover } from '../../types';
 import { MARSH_ACTION_COST } from '../tuning';
+import { isBurning } from './conditions';
 
 /** Search limit for a monster's or follower's route across a battlefield. */
 const COMBAT_PATH_EXPANSIONS = 2500;
@@ -37,7 +38,7 @@ interface ReachedTile {
   previous: ReachedTile | null;
 }
 
-/** Every tile that can be reached with the given action points, with the cheapest way there. */
+/** Every tile that can be reached with the given action points, with the cheapest way there. Never through fire. */
 export function tilesWithinReach(context: SimContext, start: GridPoint, actionPoints: number): Map<number, ReachedTile> {
   const { size } = context.island;
   const origin: ReachedTile = { tile: start, cost: 0, previous: null };
@@ -49,7 +50,7 @@ export function tilesWithinReach(context: SimContext, start: GridPoint, actionPo
       if (reached.get(tileIndex(size, current.tile.x, current.tile.y)) !== current) continue;
       for (const step of NEIGHBOUR_STEPS) {
         const tile = { x: current.tile.x + step.x, y: current.tile.y + step.y };
-        if (!canStep(context, current.tile, tile)) continue;
+        if (!canStep(context, current.tile, tile) || isBurning(context.state, tile)) continue;
         const totalCost = cost + actionCostToEnter(context, tile);
         const index = tileIndex(size, tile.x, tile.y);
         if (totalCost > actionPoints || totalCost >= (reached.get(index)?.cost ?? Infinity)) continue;
@@ -69,23 +70,44 @@ export function stepsTo(destination: ReachedTile): GridPoint[] {
   return steps.reverse();
 }
 
+/** How a creature picks its way. */
+export interface StepOptions {
+  /** Stop this many steps short of the goal. */
+  stopWithin?: number;
+  /** Whether it will walk through burning ground rather than go round, or wait. */
+  crossesFire?: boolean;
+}
+
 /** The next tile on the way to `goal`, going around others where possible; null when there is no useful step. */
-export function nextStepTowards(context: SimContext, from: GridPoint, goal: GridPoint, stopWithin = 1): GridPoint | null {
-  const search = { stopWithin, maxExpansions: COMBAT_PATH_EXPANSIONS };
-  const path = findWalkingPath(context, from, goal, { ...search, avoidOccupied: true })
-    ?? findWalkingPath(context, from, goal, search); // everyone is in the way: queue up behind them
+export function nextStepTowards(
+  context: SimContext, from: GridPoint, goal: GridPoint, { stopWithin = 1, crossesFire = false }: StepOptions = {},
+): GridPoint | null {
+  const pathThrough = (canPassOthers: boolean): GridPoint[] | null => findWalkingPath(context, from, goal, {
+    stopWithin,
+    maxExpansions: COMBAT_PATH_EXPANSIONS,
+    costOf: (x, y) => {
+      if (!crossesFire && isBurning(context.state, { x, y })) return Infinity;
+      const isGoal = x === goal.x && y === goal.y;
+      if (!canPassOthers && !isGoal && occupantOf(context.state, { x, y })) return Infinity;
+      return walkCost(context, x, y);
+    },
+  });
+  const path = pathThrough(false) ?? pathThrough(true); // everyone is in the way: queue up behind them
   const next = path?.[0];
   return next && canStep(context, from, next) ? next : null;
 }
 
 /** The neighbouring tile that gains the most distance from every threat; null when cornered. */
-export function nextStepAwayFrom(context: SimContext, from: GridPoint, threats: readonly GridPoint[]): GridPoint | null {
+export function nextStepAwayFrom(
+  context: SimContext, from: GridPoint, threats: readonly GridPoint[], crossesFire = false,
+): GridPoint | null {
   const nearestThreat = (tile: GridPoint): number => Math.min(...threats.map((threat) => Math.hypot(threat.x - tile.x, threat.y - tile.y)));
   let best: GridPoint | null = null;
   let bestDistance = nearestThreat(from);
   for (const step of NEIGHBOUR_STEPS) {
     const tile = { x: from.x + step.x, y: from.y + step.y };
     if (nearestThreat(tile) <= bestDistance || !canStep(context, from, tile)) continue;
+    if (!crossesFire && isBurning(context.state, tile)) continue;
     best = tile;
     bestDistance = nearestThreat(tile);
   }
