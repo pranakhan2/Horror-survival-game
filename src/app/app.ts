@@ -45,7 +45,7 @@ export class App {
     await this.showLoading();
     deleteStoredGame();
     ReadingMarks.clear();
-    this.play(() => Game.startNew(seed, difficulty, background), true);
+    await this.play(() => Game.startNew(seed, difficulty, background), true);
   }
 
   private async continueGame(): Promise<void> {
@@ -55,7 +55,7 @@ export class App {
       this.showTitle({ status: 'unreadable' });
       return;
     }
-    this.play(() => game, false);
+    await this.play(() => game, false);
   }
 
   /** Opens a game from its saved text, in place of any being played. Refuses if the text cannot be read. */
@@ -65,9 +65,10 @@ export class App {
     } catch (error) {
       return { ok: false, reason: error instanceof Error ? error.message : 'This is not a saved game.' };
     }
-    void this.showLoading().then(() => {
+    void this.showLoading().then(async () => {
       this.session?.dispose();
-      this.play(() => Game.resume(save), false);
+      this.session = null;
+      await this.play(() => Game.resume(save), false);
     });
     return { ok: true };
   }
@@ -78,10 +79,13 @@ export class App {
     await nextPaint();
   }
 
-  private play(openGame: () => Game, isNew: boolean): void {
+  /** Making the island and building the scene each take seconds; the pause between them lets the loading screen move on. */
+  private async play(openGame: () => Game, isNew: boolean): Promise<void> {
     try {
+      const game = openGame();
+      await nextPaint();
       this.session = new GameSession({
-        game: openGame(), isNew, sceneRoot: this.sceneRoot, interfaceRoot: this.interfaceRoot, settings: this.settings,
+        game, isNew, sceneRoot: this.sceneRoot, interfaceRoot: this.interfaceRoot, settings: this.settings,
         onLeave: () => this.leaveGame(),
         onLoad: (save) => this.openSave(save),
       });
