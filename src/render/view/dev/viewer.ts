@@ -2,7 +2,7 @@
  * Development page for looking at the world view on its own (viewer.html).
  *
  * URL parameters: hour, sanity, x, y, zoom, yaw (quarter turns), combat=1,
- * inside=<building id>, lamp=<radius>, quality=high|medium|low, seed, real=1 (use the
+ * inside=<building id>, fortified=1, structures=1, active=1 (everything switched on or opened), lamp=<radius>, quality=high|medium|low, seed, real=1 (use the
  * real island generator and model library), paused=1 (advance only via `__viewer.step`).
  * Drag pans, wheel or pinch zooms, Q and E turn, click logs what was hit.
  */
@@ -161,6 +161,9 @@ if (parameters.get('active') === '1') {
   for (const item of island.interactables) view.setInteractableState(item.id, item.type === 'device' ? { activated: true } : { opened: true });
 }
 if (conditions.inCombat) showCombatHighlights(view, island, Math.floor(standingAt.x), Math.floor(standingAt.y));
+if (parameters.get('fortified') === '1') {
+  for (const building of island.buildings) view.setBuildingFortification(building.id, { doorBarred: true, windowsBoarded: true });
+}
 attachControls(canvas, view);
 window.addEventListener('resize', () => view.resize(canvas.clientWidth, canvas.clientHeight));
 

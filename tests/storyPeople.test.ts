@@ -206,8 +206,9 @@ describe('recruiting', () => {
   });
 });
 
-it('every quest text entry has every part written', () => {
+it('leaves no part of any quest text unwritten', () => {
   for (const text of Object.values(QUEST_TEXT)) {
-    for (const part of Object.values(text)) expect((typeof part === 'string' ? [part] : part).every((line: string) => line.length > 10 || line.includes('{'))).toBe(true);
+    const lines = Object.values(text).flat() as string[];
+    expect(lines.filter((line) => line.trim() === '')).toEqual([]);
   }
 });

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="The Third Oath" />
+    <meta name="theme-color" content="#0b1216" />
+    <meta name="description" content="A slow-burn exploration of a fogbound island, October 1978." />
+    <title>The Third Oath</title>
+    <!-- Painted before the stylesheets arrive, so the page never flashes white. -->
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1216; }
+    </style>
+  </head>
+  <body>
+    <!-- The 3D scene: the game places its canvas here. -->
+    <div id="scene"></div>
+    <!-- Everything drawn over it. -->
+    <div id="interface"></div>
+    <noscript>This game needs JavaScript.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

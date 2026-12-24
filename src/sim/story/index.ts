@@ -20,7 +20,7 @@ export type { StoryChoice } from './choices';
 export { buildOptions, buildStructure, repairStructure, repairCost, baseDefence, baseSummary } from './base/building';
 export type { BuildOption, BaseSummary } from './base/building';
 export { assignJob, jobRefusal, JOB_LABELS } from './base/jobs';
-export { restAtBase } from './base/rest';
+export { rest, restAtBase } from './base/rest';
 export type { RestResult } from './base/rest';
 
 // Reading

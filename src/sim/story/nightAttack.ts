@@ -7,12 +7,14 @@ import { STRUCTURES } from '../../content/structures';
 import type { Rng } from '../../core/rng';
 import { rectCentre } from '../../core/grid';
 import { ATTACK_AFTERMATH, NIGHT_ATTACK_TEXT } from '../../content/text/baseText';
+import { DOOR_AFTERMATH } from '../../content/text/shelterText';
 import type { StoryCard } from '../../content/text/storyText';
 import type { SimContext } from '../context';
 import { spawnMonster } from '../gameplay/monsters';
 import { difficultyOf } from '../difficulty';
-import { dayNumber, livingMonsters } from '../queries';
+import { dayNumber, isDoorBarred, livingMonsters } from '../queries';
 import { DUSK_MINUTE, MINUTES_PER_DAY } from '../types';
+import { batterDoor } from './base/barricade';
 import { baseDefence } from './base/building';
 import { listStacks } from './base/jobs';
 import { announce, changeHouseholdMorale, killSurvivor } from './effects';
@@ -23,7 +25,7 @@ import { familyHome, isPlayerAtBase, randomTileAround } from './places';
 import { raiseTension } from './tension';
 import { household } from './survivors';
 import {
-  ATTACKERS, ATTACKER_SPAWN_DISTANCE, ATTACK_CHANCE, ATTACK_DELAY_MINUTES, ATTACK_STRENGTH, MORALE, QUIET_DAYS, TENSION,
+  ATTACKERS, ATTACKER_SPAWN_DISTANCE, ATTACK_CHANCE, ATTACK_DELAY_MINUTES, ATTACK_STRENGTH, DOOR_DAMAGE_PER_POINT, MORALE, QUIET_DAYS, TENSION,
 } from './tuning';
 
 export type AttackOutcome = 'repelled' | 'damaged' | 'robbed' | 'terrible';
@@ -91,8 +93,11 @@ export function judgeAttack(strength: number, defence: number): AttackOutcome {
 
 /** The player is away: works out what they will come home to. */
 function settleOnPaper(ctx: SimContext, strength: number): void {
-  const outcome = judgeAttack(strength, baseDefence(ctx));
-  const aftermath: string[] = [];
+  const defence = baseDefence(ctx);
+  const door = meetTheDoor(ctx, strength - defence);
+  // While the bar holds, nothing behind it comes to harm.
+  const outcome = door === 'held' ? 'repelled' : judgeAttack(strength, defence);
+  const aftermath: string[] = door === 'unbarred' ? [] : [DOOR_AFTERMATH[door]];
   if (outcome !== 'repelled') aftermath.push(...damageStructures(ctx, outcome === 'damaged' ? 1 : 2));
   if (outcome === 'robbed' || outcome === 'terrible') aftermath.push(...robStash(ctx), ...woundResidents(ctx, outcome === 'terrible' ? 2 : 1));
   const card = ctx.rng.pick<StoryCard>(NIGHT_ATTACK_TEXT[outcome]);
@@ -103,6 +108,13 @@ function settleOnPaper(ctx: SimContext, strength: number): void {
   announce(ctx, 'night_attack', card.title, text);
   // Last, so that the report comes before the notice of a death.
   if (outcome === 'terrible') maybeKillSomeone(ctx);
+}
+
+/** A barred front door takes the brunt of whatever outmatches the house. */
+function meetTheDoor(ctx: SimContext, excess: number): 'held' | 'broken' | 'unbarred' {
+  const home = ctx.island.familyHomeBuildingId;
+  if (excess <= 0 || !isDoorBarred(ctx.state, home)) return 'unbarred';
+  return batterDoor(ctx, home, excess * DOOR_DAMAGE_PER_POINT) ? 'held' : 'broken';
 }
 
 function damageStructures(ctx: SimContext, count: number): string[] {
@@ -153,8 +165,9 @@ function sendAttackers(ctx: SimContext, strength: number): void {
     const tile = randomTileAround(ctx, rng, centre, ATTACKER_SPAWN_DISTANCE);
     if (tile) spawnMonster(ctx, chooseAttacker(rng, dayNumber(state), wards), tile, { mood: 'stalking', siteId: island.landmarks.familyHome });
   }
-  if (excess > BREACH_MARGIN) state.flags[FLAGS.homeBreached] = true;
-  if (excess > ROBBED_MARGIN) damageStructures(ctx, 1);
+  const door = meetTheDoor(ctx, excess);
+  if (excess > BREACH_MARGIN && door !== 'held') state.flags[FLAGS.homeBreached] = true;
+  if (excess > ROBBED_MARGIN && door !== 'held') damageStructures(ctx, 1);
   const slots = worldSlots(ctx);
   const card = rng.pick(NIGHT_ATTACK_TEXT.playerHome);
   state.storyteller.history.push('night_attack:player_home');

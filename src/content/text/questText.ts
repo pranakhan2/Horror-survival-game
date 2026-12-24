@@ -23,7 +23,7 @@ export interface QuestText {
 export const QUEST_TEMPLATE_IDS = [
   'fetch_medicine', 'missing_alive', 'missing_dead', 'clear_site', 'old_home_keepsake', 'sealed_letter',
   'scout_site', 'gather_materials', 'cleanse_shrine', 'escort', 'constables_revolver', 'light_in_window',
-  'raise_structure', 'hunt_creatures', 'sit_up', 'visit_grave',
+  'raise_structure', 'hunt_creatures', 'sit_up', 'visit_grave', 'boarded_house', 'boards_for_windows',
 ] as const;
 export type QuestTemplateId = (typeof QUEST_TEMPLATE_IDS)[number];
 
@@ -268,6 +268,36 @@ export const QUEST_TEXT: Record<QuestTemplateId, QuestText> = {
     done: "Passed on {giver}'s apologies to my uncle, who took them well. The earth is settled, and there is grass coming. I did not know until I had seen it that I had been afraid to.",
     failed: "{giver} will have to make {his} own apologies to my uncle. I suppose that {he} may be better placed to, now.",
   },
+  boarded_house: {
+    titles: ["The boarded house", "Four knocks"],
+    description: [
+      "There is a house at {site}, {where}, with planks across every window, and {giver} is certain that {other} is still inside. {otherHe} boarded {otherHis} own windows the first night, and has not been seen to come out since. {giver} goes by, and knocks, and has had no answer; but the planks have been mended.",
+    ],
+    offer: [
+      "You'll have passed it. At {site}, {where}, all planked up. That's {other}'s work, nobody else drives a nail so crooked. I've stood outside and called. I think {otherHe} hears me and thinks I'm one of them doing me. You've a voice that nothing here has learned yet. Would you go in, and talk to {otherHim}?",
+    ],
+    accept: "Four knocks, mind, and then say something dull. Say something about the price of coal. They can do voices, but they can't do dull.",
+    decline: "No. I suppose that a boarded window's as good as a sign. I'll go by again on Sunday.",
+    remind: "There was a new plank up yesterday, at {site}. So {otherHe}'s in there, and {otherHe}'s got nails. That's two things to be glad of.",
+    thanks: ["Alive! And cross, I'll bet. {otherHe} never could stand being called on. Oh, that's done me more good than a dinner."],
+    done: "{other} was behind the boards at {site}, sitting in the dark with a hammer. {otherHe} had not believed in the knocking, or the calling. {otherHe} believed in me, {otherHe} said, because I had tripped on the step and sworn.",
+    failed: "I did not get anyone to open the boarded house at {site}. I hear that the planks are down now, and stacked by the door, very neatly, largest at the bottom.",
+  },
+  boards_for_windows: {
+    titles: ["Boards for the windows", "Before it gets dark"],
+    description: [
+      "{giver} means to board up the windows, at {site}, and has nothing to do it with. {He} wants wood and nails. {He} has been hanging blankets, and something has taken to coming up and standing on the other side of the blankets.",
+    ],
+    offer: [
+      "I want to board these windows. I've a hammer, and there it stops. I've had blankets up, and last night one of them breathed in. If you should come across some planks, and nails enough to hold them, I'd be able to turn my back on that wall.",
+    ],
+    accept: "Bless you. Don't trouble if they're not straight. I'm not going to be admiring them.",
+    decline: "Well, wood's wanted everywhere. I'll nail the blankets. No, I haven't any nails. I'll hold them, then.",
+    remind: "Planks, and nails. It's still coming up to the window. It's learned to stand so that there's no shadow.",
+    thanks: ["There. Look at that. Not a chink. Do you know, that's the first time since it happened I haven't been able to see the sea? I could kiss you."],
+    done: "The windows are boarded, at {site}, crookedly and very thoroughly. {giver} drove in the last nail and stood with a hand flat on the wood. From the other side, after a moment, something else did the same.",
+    failed: "{giver} never got the boards. There are blankets in the windows still. They are hung on the outside.",
+  },
 };
 
 /** How a survivor who has nothing to ask puts it. */
@@ -281,6 +311,7 @@ export const NOTHING_NEEDED = [
 export const OBJECTIVE_TEXT = {
   searchAt: "Search the {container} at {site}",
   deliver: "Take {item} to {other}",
+  boarded: "Get inside the boarded house at {site}, and speak to {other}",
   bringTo: "Bring {item} to {giver}",
   report: "Go back and tell {giver}",
   find: "Find {other}, near {site}",

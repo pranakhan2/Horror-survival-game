@@ -10,16 +10,17 @@ import type { ItemId, MonsterKind, StructureKind } from '../../../content/ids';
 import { ITEMS } from '../../../content/items';
 import { STRUCTURES } from '../../../content/structures';
 import { OBJECTIVE_TEXT, QUEST_TEMPLATE_IDS, QUEST_TEXT, QuestTemplateId } from '../../../content/text/questText';
-import type { ContainerSpot } from '../../../world/types';
+import { GridPoint, distance, rectCentre, rectContains } from '../../../core/grid';
+import type { Building, ContainerSpot } from '../../../world/types';
 import { countItem } from '../../inventory';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
-import { livingMonsters } from '../../queries';
+import { isDoorBarred, livingMonsters, nearestFreeTile } from '../../queries';
 import { DAWN_MINUTE, MINUTES_PER_DAY, PLAYER_INVENTORY_SLOTS, QuestObjective, QuestState, SurvivorState } from '../../types';
 import { describeStack, giveItems, stowInContainer } from '../effects';
 import { flagFor } from '../flags';
 import { Slots, capitalise, fill, firstName, otherPersonSlots, personSlots, siteName, worldSlots } from '../phrases';
-import { devicesOfKind, freeContainers, siteById, standingTileAt, whereabouts } from '../places';
+import { devicesOfKind, freeContainers, isAtSite, isBehindLockedDoor, siteById, standingTileAt, whereabouts } from '../places';
 import { createSurvivor, hasRoomForAnother, isIll, livesAtHouse } from '../survivors';
 import { MEDICINE_DEADLINE_MINUTES } from '../tuning';
 import { QuestDraft, objective } from './engine';
@@ -79,11 +80,7 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
           report(giver),
         ],
         reward: { trust: 25, sanity: 8, items: [{ item: 'tea_tin', quantity: 1 }] },
-        begin(context, quest) {
-          const person: SurvivorState = { ...imagined, id: context.state.nextEntityId++, status: 'missing' };
-          context.state.survivors.push(person);
-          quest.objectives[0]!.targetId = person.id;
-        },
+        begin: (context, quest) => { bringIntoBeing(context, quest, imagined, 'missing'); },
       };
     },
   },
@@ -194,7 +191,8 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     plan(ctx, giver, rng) {
       if (ctx.state.player.followerId !== null || livesAtHouse(giver)) return null;
       const { church, cemetery, village, ferryDock } = ctx.island.landmarks;
-      const destinations = [church, cemetery, village, ferryDock].filter((id) => id !== giver.homeSiteId);
+      const destinations = [church, cemetery, village, ferryDock].filter((id) => id !== giver.homeSiteId && !isAtSite(ctx, id));
+      if (destinations.length === 0) return null;
       const siteId = rng.pick(destinations);
       const site = siteName(siteById(ctx, siteId));
       return {
@@ -280,6 +278,39 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
         siteId: siteOf(ctx, giver),
         steps: [objective('survive_until', OBJECTIVE_TEXT.survive, { targetId: morning }), report(giver)],
         reward: { trust: 16, sanity: 10, items: [{ item: 'tea_tin', quantity: 1 }] },
+      };
+    },
+  },
+  boarded_house: {
+    weight: 4,
+    plan(ctx, giver, rng) {
+      if (!hasRoomForAnother(ctx) || hasHappened(ctx, 'boarded_house')) return null;
+      const house = rng.shuffled(ctx.island.buildings.filter((b) => mayHideSomeone(ctx, b, giver)))[0];
+      if (!house) return null;
+      const imagined = { ...imaginePerson(ctx, rng, house.siteId), tile: roomInside(ctx, house)! };
+      const slots = otherPersonSlots(imagined);
+      const site = siteName(siteById(ctx, house.siteId));
+      return {
+        siteId: house.siteId, slots,
+        steps: [objective('talk_to', fill(OBJECTIVE_TEXT.boarded, { ...slots, site }), { targetId: imagined.id }), report(giver)],
+        reward: { trust: 25, sanity: 8, items: [{ item: 'nails', quantity: 10 }] },
+        begin(context, quest) {
+          bringIntoBeing(context, quest, imagined, 'stranger');
+          // The windows are covered, but the door is on the latch: a barred one could not be opened from outside.
+          boardWindows(context, house.id);
+        },
+      };
+    },
+  },
+  boards_for_windows: {
+    weight: 4,
+    plan(ctx, giver) {
+      const siteId = siteOf(ctx, giver);
+      const house = houseOf(ctx, giver);
+      if (!house || ctx.state.fortifications[house.id]?.windowsBoarded) return null;
+      return {
+        siteId, steps: [bring(giver, 'scrap_wood', 6), bring(giver, 'nails', 6)].map((step, index) => ({ ...step, hidden: index > 0 })),
+        reward: { trust: 18, sanity: 5, items: [{ item: 'canned_food', quantity: 3 }] },
       };
     },
   },
@@ -410,6 +441,43 @@ function isPresent(survivor: SurvivorState): boolean {
 
 function siteOf(ctx: SimContext, survivor: SurvivorState): number {
   return livesAtHouse(survivor) ? ctx.island.landmarks.familyHome : survivor.homeSiteId;
+}
+
+/** The building someone lives in, if they have a roof at all: the house, or the one nearest them at their own site. */
+export function houseOf(ctx: SimContext, survivor: SurvivorState): Building | undefined {
+  if (livesAtHouse(survivor)) return ctx.island.buildings[ctx.island.familyHomeBuildingId];
+  return ctx.island.buildings.filter((b) => b.siteId === survivor.homeSiteId)
+    .sort((a, b) => distance(a.door, survivor.tile) - distance(b.door, survivor.tile))[0];
+}
+
+/** Boards a building's windows, as an islander would, without the player's help. */
+export function boardWindows(ctx: SimContext, buildingId: number): void {
+  const fortification = (ctx.state.fortifications[buildingId] ??= { doorStrength: 0, windowsBoarded: false });
+  if (fortification.windowsBoarded) return;
+  fortification.windowsBoarded = true;
+  ctx.events.emit('barricadeBuilt', { buildingId, part: 'windows' });
+}
+
+/** A free tile indoors, or null. */
+function roomInside(ctx: SimContext, building: Building): GridPoint | null {
+  const tile = nearestFreeTile(ctx, rectCentre(building.footprint), 3);
+  return tile && rectContains(building.footprint, tile.x, tile.y) ? tile : null;
+}
+
+/** A house where somebody could have shut themselves in without the player having noticed. */
+function mayHideSomeone(ctx: SimContext, building: Building, giver: SurvivorState): boolean {
+  const { familyHome, ritualSite } = ctx.island.landmarks;
+  return !building.ruined && ![familyHome, ritualSite, giver.homeSiteId].includes(building.siteId)
+    && !isBehindLockedDoor(ctx, building.id) && !isDoorBarred(ctx.state, building.id)
+    && !rectContains(building.footprint, ctx.state.player.tile.x, ctx.state.player.tile.y)
+    && roomInside(ctx, building) !== null;
+}
+
+/** Makes real a person who was only imagined when the quest was drafted, and points the first step at them. */
+function bringIntoBeing(ctx: SimContext, quest: QuestState, imagined: SurvivorState, status: 'missing' | 'stranger'): void {
+  const person: SurvivorState = { ...imagined, id: ctx.state.nextEntityId++, status };
+  ctx.state.survivors.push(person);
+  quest.objectives[0]!.targetId = person.id;
 }
 
 function hasPackSpace(ctx: SimContext): boolean {

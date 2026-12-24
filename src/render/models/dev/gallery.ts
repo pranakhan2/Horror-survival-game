@@ -8,6 +8,7 @@
  *   anim=idle|walk|...     pose creatures (default idle); anim=sheet shows several frames side by side
  *   time=1.2               freeze time in seconds (default: run in real time)
  *   roof=off               hide roofs to see interiors
+ *   barred=1               bar the doors and board the windows
  *   night=1                night light with lamps
  *   zoom=1.5  turn=0.8     closer camera; camera heading in radians
  *   spread=1.4             more room between exhibits
@@ -52,6 +53,8 @@ const cameraHeading = Number(parameters.get('turn') ?? Math.PI / 4);
 const only = parameters.get('only')?.split(',') ?? null;
 const spread = Number(parameters.get('spread') ?? 1);
 const library = createModelLibrary();
+/** Camera elevation above the ground. */
+const VIEW_ANGLE = THREE.MathUtils.degToRad(48);
 
 const ANIMATIONS: readonly AnimationName[] = ['idle', 'walk', 'attack', 'hurt', 'die', 'dormant'];
 /** Moments shown by anim=sheet. */
@@ -94,6 +97,10 @@ function exhibitBuilding(building: Building, label: string): Exhibit {
   centred.position.set(-building.footprint.w / 2, 0, -building.footprint.h / 2);
   centred.add(model.body);
   if (model.roof && parameters.get('roof') !== 'off') centred.add(model.roof);
+  if (parameters.get('barred') === '1') {
+    if (model.doorBarricade) centred.add(model.doorBarricade);
+    if (model.windowBoards) centred.add(model.windowBoards);
+  }
   for (const point of isNight ? model.lightPoints : []) {
     const light = new THREE.PointLight(PALETTE.lamplight, 1.2, 4);
     light.position.copy(point);
@@ -228,7 +235,6 @@ function layOut(): { width: number; depth: number } {
 }
 
 const layout = layOut();
-const VIEW_ANGLE = THREE.MathUtils.degToRad(48);
 const aspect = innerWidth / innerHeight;
 const viewWidth = Math.max(layout.width * 1.04, layout.depth * Math.sin(VIEW_ANGLE) * aspect * 1.12) / zoom;
 const camera = new THREE.OrthographicCamera(-viewWidth / 2, viewWidth / 2, viewWidth / aspect / 2, -viewWidth / aspect / 2, 0.1, 400);

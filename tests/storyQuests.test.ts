@@ -31,6 +31,8 @@ function takeNextStep(game: StoryGame, quest: QuestState): void {
     case 'reach_site': return goToSite(game, target);
     case 'acquire_item': return give(game, { item: step.item!, quantity: step.count });
     case 'deliver_item': {
+      const held = state.player.inventory.find((stack) => stack.item === step.item)?.quantity ?? 0;
+      if (held < step.count) give(game, { item: step.item!, quantity: step.count - held });
       expect(getDialogue(ctx, target).options.some((o) => o.id === `deliver:${quest.id}` && !o.disabledReason)).toBe(true);
       chooseDialogueOption(ctx, target, `deliver:${quest.id}`);
       return;

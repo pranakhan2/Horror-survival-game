@@ -123,7 +123,7 @@ function createBuilding(building: Building): BuildingModel {
       lightPoints.push(pane.position.clone());
     }
   }
-  if (building.ruined) return { body, roof: null, lightPoints };
+  if (building.ruined) return { body, roof: null, lightPoints, doorBarricade: null, windowBoards: null };
 
   const roof = new THREE.Group();
   const rise = Math.min(w, h) * 0.42;
@@ -133,7 +133,16 @@ function createBuilding(building: Building): BuildingModel {
     slab.rotation.x = side * Math.atan2(rise, h / 2 + 0.3);
     roof.add(slab);
   }
-  return { body, roof, lightPoints };
+  const doorBarricade = group(
+    box(1.1, 0.16, 0.12, PALETTE.woodPale, door.x + 0.5, 0.35, h - 0.45),
+    box(1.1, 0.16, 0.12, PALETTE.woodPale, door.x + 0.5, 0.8, h - 0.45),
+    box(0.7, 0.5, 0.45, PALETTE.woodDark, door.x + 0.5, undefined, h - 0.75),
+  );
+  const windowBoards = group(...lightPoints.flatMap((point) => [-0.16, 0.12].map((offset) => {
+    const isSouth = point.z > h - 0.5;
+    return box(isSouth ? 0.85 : 0.08, 0.2, isSouth ? 0.08 : 0.85, PALETTE.woodPale, point.x, point.y + offset, point.z);
+  })));
+  return { body, roof, lightPoints, doorBarricade, windowBoards };
 }
 
 function createCar(): THREE.Object3D {

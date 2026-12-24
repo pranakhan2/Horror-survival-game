@@ -7,6 +7,7 @@ import {
   HYMN_ORDER_ANSWERS, MOOD_ANSWERS, NOTICE_CONFESSIONS, NOTICE_DENIALS, NOTICE_EVASIONS, NO_FRAGMENT_LEADS,
   NO_MORE_SITES, RING_ORDER_ANSWERS, SELF_ANSWERS, SITE_DESCRIPTIONS, UNCLE_BY_REPUTATION, UNCLE_MEMORIES,
 } from '../../../content/text/dialogueTopics';
+import { NIGHT_ADVICE } from '../../../content/text/shelterText';
 import { distance } from '../../../core/grid';
 import type { Rng } from '../../../core/rng';
 import type { Site } from '../../../world/types';
@@ -47,6 +48,7 @@ export const TOPICS: readonly Topic[] = [
     id: 'night', label: 'What happened here?', once: true,
     answer: (ctx, survivor, rng) => fill(rng.pick(FOG_ACCOUNTS[survivor.profession]), worldSlots(ctx)),
   },
+  { id: 'boards', label: 'How do you get through the nights?', once: true, answer: (_ctx, _survivor, rng) => rng.pick(NIGHT_ADVICE) },
   {
     id: 'island', label: 'Is there anywhere I should look?', once: false,
     available: (_, survivor) => !survivor.toldTopics.includes('island:done'),

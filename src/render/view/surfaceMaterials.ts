@@ -45,6 +45,7 @@ export function isPlainSurface(material: THREE.Material): material is THREE.Mesh
 export class SurfaceMaterials {
   private readonly vertexColoured = new Map<string, THREE.MeshStandardMaterial>();
   private readonly adopted = new Map<string, THREE.Material>();
+  private readonly litGlasses = new Set<THREE.Material>();
   private readonly warmGlows: WarmGlow[] = [];
 
   constructor(private readonly atmosphere: Atmosphere) {}
@@ -85,7 +86,12 @@ export class SurfaceMaterials {
     glass.emissiveIntensity = LIT_WINDOW_INTENSITY;
     this.prepare(glass, features);
     this.adopted.set(key, glass);
+    this.litGlasses.add(glass);
     return glass;
+  }
+
+  isLitGlass(material: THREE.Material | THREE.Material[]): boolean {
+    return !Array.isArray(material) && this.litGlasses.has(material);
   }
 
   /** A dimmer version of a baked material, for containers already searched. */

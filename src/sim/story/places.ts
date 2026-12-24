@@ -77,7 +77,7 @@ export function allContainers(ctx: SimContext): ContainerSpot[] {
 }
 
 /** Whether a door bars the way into the building a thing stands in. */
-function isBehindLockedDoor(ctx: SimContext, buildingId: number | null): boolean {
+export function isBehindLockedDoor(ctx: SimContext, buildingId: number | null): boolean {
   if (buildingId === null) return false;
   return ctx.island.buildings[buildingId]!.keyItem !== null && !ctx.state.unlockedBuildings.includes(buildingId);
 }

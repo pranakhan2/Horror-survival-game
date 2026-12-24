@@ -23,6 +23,8 @@ export const FLAGS = {
   noticeSender: 'noticeSender',
   noticeConfessed: 'noticeConfessed',
   pagesFound: 'pagesFound',
+  /** boolean: someone has told the player to board the windows before dark. */
+  boardingAdvised: 'boardingAdvised',
   openingShown: 'openingShown',
   activeDevice: 'activeDevice',
   nextIncidentAt: 'nextIncidentAt',

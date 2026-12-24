@@ -111,6 +111,7 @@ function furnish(island: IslandData): void {
   container('village', 'cupboard', -3, -1, { buildingId: shop.id, tile: { x: 22, y: 48 } });
   container('village', 'desk', -1, -1, { buildingId: shop.id, tile: { x: 24, y: 48 } });
   container('farm', 'cupboard', 0, 0, { buildingId: barn.id, tile: { x: 39, y: 78 } });
+  for (let x = 47; x <= 52; x++) container('family_home', 'locker', 0, 0, { buildingId: 0, tile: { x, y: 47 } });
   container('village', 'medicine_cabinet', 4, 4, { lootTable: 'medical' });
   container('cemetery', 'corpse', -4, 3);
   container('shipwreck', 'corpse', -4, 0);
@@ -138,6 +139,8 @@ export function startStoryGame(seed: string, difficulty: DifficultyLevel = 'isla
   const island = makeStoryIsland(seed);
   const state = createEmptyGameState(seed, island);
   state.difficulty = difficulty;
+  state.fortifications = {};
+  Object.assign(state.player, { background: 'reporter', level: 1, experience: 0, unspentPerkPoints: 0, perks: [] });
   const ctx: SimContext = { state, island, events: new EventBus<GameEventMap>(), rng: new Rng(`${seed}:play`) };
   for (const [kind, site] of [['fogwalker', 'village'], ['fogwalker', 'village'], ['fogwalker', 'cemetery'], ['gaunt_hound', 'cemetery'], ['gaunt_hound', 'cemetery'], ['gaunt_hound', 'cemetery']] as const) {
     const { centre, id } = island.sites[siteId(site)]!;

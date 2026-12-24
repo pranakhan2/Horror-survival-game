@@ -11,6 +11,7 @@
  *     door    a pivot at the hinge; `rotation.y` = `userData.openAngle` or `userData.closedAngle`
  *     tower   lighthouse only: hide or fade it while the player is inside
  *   roof      hidden while the player is inside
+ *   doorBarricade, windowBoards   separate objects, for the view to add and toggle
  */
 import * as THREE from 'three';
 import { mixSeeds, Rng } from '../../../core/rng';
@@ -20,6 +21,7 @@ import type { BuildingModel } from '../../api';
 import { PALETTE } from '../../palette';
 import { mixColours, Sculptor, shadeColour, type Vec2, type Vec3 } from '../geometry';
 import { ELDER_SIGN, sculptSign } from '../signs';
+import { sculptDoorBarricade, sculptWindowBoards } from './barricades';
 import { gableProfile, gambrelProfile, ridgeHeight, sculptChimney, sculptGableEnd, sculptPitchedRoof, type RoofCovering, type RoofLook } from './roofs';
 import { DOOR_HEIGHT, DOOR_WIDTH, sculptDoorway, sculptWall, sculptWindow, WALL_THICKNESS, type WallLook, type WallOpening } from './walls';
 
@@ -137,6 +139,8 @@ interface Site {
   isRuined: boolean;
   door: { side: Direction; offset: number };
   lightPoints: THREE.Vector3[];
+  /** Every opening cut so far, filled in as the walls go up. */
+  openings: { side: Direction; opening: WallOpening }[];
 }
 
 /** Where a wall's local frame sits: x along the wall, +Z outdoors. */
@@ -174,17 +178,17 @@ export function createBuildingModel(building: Building): BuildingModel {
     kind: building.kind, rng, style, isRuined,
     wallLook: { ...style, isBroken: isRuined },
     width: building.footprint.w, depth: building.footprint.h,
-    door: locateDoor(building), lightPoints: [],
+    door: locateDoor(building), lightPoints: [], openings: [],
   };
 
   const body = new THREE.Group();
   body.name = 'body';
-  const addPart = (name: string, sculpt: (sculptor: Sculptor) => void, parent: THREE.Object3D = body): THREE.Group => {
+  const addPart = (name: string, sculpt: (sculptor: Sculptor) => void, parent: THREE.Object3D | null = body): THREE.Group => {
     const sculptor = new Sculptor(rng.fork(name));
     sculpt(sculptor);
     const part = sculptor.build({ groundShade: 0.62, groundShadeHeight: 0.6 });
     part.name = name;
-    parent.add(part);
+    parent?.add(part);
     return part;
   };
 
@@ -197,11 +201,20 @@ export function createBuildingModel(building: Building): BuildingModel {
   });
   if (!isRuined) body.add(createDoorLeaf(site, building.keyItem !== null));
 
-  if (isRuined) return { body, roof: null, lightPoints: [] };
+  if (isRuined) return { body, roof: null, lightPoints: [], doorBarricade: null, windowBoards: null };
   const roof = new THREE.Group();
   roof.name = 'roof';
   addPart('covering', (sculptor) => sculptRoof(sculptor, site), roof);
-  return { body, roof, lightPoints: site.lightPoints };
+  const doorBarricade = addPart('doorBarricade', (sculptor) => forEachOpening(sculptor, site, 'door', sculptDoorBarricade), null);
+  const windowBoards = addPart('windowBoards', (sculptor) => forEachOpening(sculptor, site, 'window', sculptWindowBoards), null);
+  return { body, roof, lightPoints: site.lightPoints, doorBarricade, windowBoards };
+}
+
+/** Runs a sculpt in the wall frame of every opening of one type. */
+function forEachOpening(sculptor: Sculptor, site: Site, type: WallOpening['type'], sculpt: (sculptor: Sculptor, opening: WallOpening) => void): void {
+  for (const { side, opening } of site.openings) {
+    if (opening.type === type) sculptor.within(wallFrame(site, side), () => sculpt(sculptor, opening));
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -226,7 +239,7 @@ function sculptFloor(sculptor: Sculptor, site: Site): void {
       const near = inner + (row * span) / rows;
       const far = inner + ((row + 1) * span) / rows - 0.012;
       const y = 0.02;
-      sculptor.facet([[left, y, far], [left + length - 0.012, y, far], [left + length - 0.012, y, near], [left, y, near]], shadeColour(style.floorColour, rng.range(1.15, 1.45)));
+      sculptor.facet([[left, y, far], [left + length - 0.012, y, far], [left + length - 0.012, y, near], [left, y, near]], shadeColour(style.floorColour, site.isRuined ? rng.range(0.85, 1.05) : rng.range(1.15, 1.45)));
     }
   }
 }
@@ -267,6 +280,7 @@ function planShopFront(site: Site, length: number): WallOpening[] {
 function sculptBuildingWall(sculptor: Sculptor, site: Site, side: Direction): void {
   const frame = wallFrame(site, side);
   const openings = planOpenings(site, side, frame.length);
+  site.openings.push(...openings.map((opening) => ({ side, opening })));
   sculptor.within(frame, () => {
     sculptWall(sculptor, frame.length, openings, site.wallLook);
     if (site.style.cladding === 'log') sculptLogEnds(sculptor, site, frame.length);

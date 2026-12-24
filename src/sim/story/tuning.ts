@@ -140,7 +140,7 @@ export const JOIN_THE_FOG_SANITY = 25;
 export const WE_VOICE_SANITY = 30;
 export const SANITY = {
   study: -6, runeRight: 20, runeWrong: -12, grave: 25, lampLit: 12, radio: 10, shrineCleansed: 8,
-  offeringTaken: -14, loreHeard: -1, page: -2, homecoming: 5, lightInWindow: -7,
+  offeringTaken: -14, loreHeard: -1, page: -2, homecoming: 5, lightInWindow: -7, doorTried: -4,
 };
 /** How near the player must stand to a device to be offered its choices. */
 export const DEVICE_REACH = 2;
@@ -153,3 +153,20 @@ export const STRANGER_AT_DOOR_TRUST = 15;
 export const LARGER_PARTIES_FROM_DAY = 6;
 /** How long nothing at all happens after the player has blacked out and been brought home. */
 export const QUIET_AFTER_COLLAPSE_MINUTES = 4 * MINUTES_PER_HOUR;
+
+// --- Barricades and shelters -----------------------------------------------------
+/** Must agree with the strength gameplay gives a sound door barricade. */
+export const FULL_DOOR_STRENGTH = 100;
+/** Defence from a door barricade at full strength (a carpenter's stronger one adds in proportion). */
+export const BARRED_DOOR_DEFENCE = 6;
+export const BOARDED_WINDOWS_DEFENCE = 4;
+/** Barricade strength lost for each point by which attackers outmatch the house. */
+export const DOOR_DAMAGE_PER_POINT = 6;
+export const HOME_DOOR_REPAIR = 40;
+/** A night on the floor of a strange house, against one in a bed. */
+export const SHELTER_RECOVERY = 0.6;
+/** Chance, for a rest that takes in some of the night, that something tries the door. */
+export const DOOR_TRIED_CHANCE = { showingLight: 0.5, boarded: 0.25 };
+export const DOOR_TRIED_DAMAGE = { min: 15, max: 45 };
+/** Extra trust, once, from someone who finds they have a trade in common with the player. */
+export const KINSHIP_TRUST = 8;

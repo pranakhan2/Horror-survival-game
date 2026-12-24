@@ -22,6 +22,7 @@ const HALO_REACH = 34;
 /** Painted light pool: triangles per edge, and height above the ground to avoid flicker. */
 const POOL_GRID = 7;
 const POOL_LIFT = 0.05;
+const POOL_VERTICES = (POOL_GRID + 1) ** 2;
 
 type LampSize = 'candle' | 'lamp' | 'window' | 'beacon';
 
@@ -50,6 +51,8 @@ export interface LampSpot {
   size: LampSize;
   /** Burns at full strength even by day (running generators, runes). */
   alwaysLit?: boolean;
+  /** Set when this is light falling from a building's window, so boarding it up can put it out. */
+  windowOfBuilding?: number;
 }
 
 /** Finds where a model glows and in what colour; falls back to a lamplight point near its top. */
@@ -143,17 +146,27 @@ export class LampGlow {
   readonly pools: THREE.Mesh;
   private readonly spots: LampSpot[];
   private readonly extraSpots = new Map<string, LampSpot>();
+  private readonly darkenedBuildings = new Set<number>();
   private readonly poolStrength = { value: 0 };
 
   constructor(spots: readonly LampSpot[], ground: HeightField, atmosphere: Atmosphere) {
     this.spots = [...spots];
     this.pools = this.buildPools(ground, atmosphere);
+    this.paintPools();
   }
 
   /** Adds (or with null removes) a lamp that can change during play, such as a generator. */
   setExtraSpot(key: string, spot: LampSpot | null): void {
     if (spot) this.extraSpots.set(key, spot);
     else this.extraSpots.delete(key);
+  }
+
+  /** Blocks or restores the light falling from one building's windows. */
+  setWindowsDark(buildingId: number, isDark: boolean): void {
+    if (isDark === this.darkenedBuildings.has(buildingId)) return;
+    if (isDark) this.darkenedBuildings.add(buildingId);
+    else this.darkenedBuildings.delete(buildingId);
+    this.paintPools();
   }
 
   update(
@@ -163,6 +176,7 @@ export class LampGlow {
     this.poolStrength.value = lampStrength;
     const showSpot = (spot: LampSpot, index: number): void => {
       if (spot.buildingId !== null && spot.buildingId !== insideBuildingId) return;
+      if (this.isDarkened(spot)) return;
       const distance = Math.hypot(spot.position.x - focus.x, spot.position.z - focus.z);
       if (distance > HALO_REACH) return;
       const look = LAMP_LOOKS[spot.size];
@@ -180,10 +194,27 @@ export class LampGlow {
     (this.pools.material as THREE.Material).dispose();
   }
 
+  private isDarkened(spot: LampSpot): boolean {
+    return spot.windowOfBuilding !== undefined && this.darkenedBuildings.has(spot.windowOfBuilding);
+  }
+
+  /** Writes each pool's colour into its vertices: black where the window has been boarded. */
+  private paintPools(): void {
+    const colours = this.pools.geometry.getAttribute('poolColour') as THREE.BufferAttribute;
+    let vertex = 0;
+    for (const spot of this.spots) {
+      if (spot.buildingId !== null) continue;
+      const strength = this.isDarkened(spot) ? 0 : LAMP_LOOKS[spot.size].poolAlpha;
+      for (let i = 0; i < POOL_VERTICES; i++) {
+        colours.setXYZ(vertex++, spot.colour.r * strength, spot.colour.g * strength, spot.colour.b * strength);
+      }
+    }
+    colours.needsUpdate = true;
+  }
+
   /** One mesh holding a small draped patch per outdoor lamp, brightest in the middle. */
   private buildPools(ground: HeightField, atmosphere: Atmosphere): THREE.Mesh {
     const positions: number[] = [];
-    const colours: number[] = [];
     const offsets: number[] = [];
     const indices: number[] = [];
     for (const spot of this.spots) {
@@ -198,7 +229,6 @@ export class LampGlow {
           const z = spot.position.z + v * look.poolRadius;
           positions.push(x, Math.max(ground.surfaceAt(x, z), 0) + POOL_LIFT, z);
           offsets.push(u, v);
-          colours.push(spot.colour.r * look.poolAlpha, spot.colour.g * look.poolAlpha, spot.colour.b * look.poolAlpha);
           if (row === POOL_GRID || column === POOL_GRID) continue;
           const corner = firstVertex + row * (POOL_GRID + 1) + column;
           indices.push(corner, corner + POOL_GRID + 1, corner + 1, corner + 1, corner + POOL_GRID + 1, corner + POOL_GRID + 2);
@@ -208,7 +238,7 @@ export class LampGlow {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('poolOffset', new THREE.Float32BufferAttribute(offsets, 2));
-    geometry.setAttribute('poolColour', new THREE.Float32BufferAttribute(colours, 3));
+    geometry.setAttribute('poolColour', new THREE.BufferAttribute(new Float32Array(positions.length), 3));
     geometry.setIndex(indices);
     const material = new THREE.ShaderMaterial({
       uniforms: { ...atmosphere.uniforms, poolStrength: this.poolStrength },

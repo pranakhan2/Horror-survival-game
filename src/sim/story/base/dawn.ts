@@ -1,5 +1,6 @@
 /** What each morning brings: work done, food eaten, spirits up or down, and a page in the journal. */
 import { MEAL_LINES, MORNING_OPENERS, RESIDENT_LEAVES } from '../../../content/text/baseText';
+import { DOOR_MENDED } from '../../../content/text/shelterText';
 import type { SimContext } from '../../context';
 import { countItem, removeItem } from '../../inventory';
 import type { SurvivorState } from '../../types';
@@ -8,8 +9,9 @@ import { FLAGS, flagNumber } from '../flags';
 import { writeJournal } from '../journal';
 import { fill, personSlots } from '../phrases';
 import { failQuestsNeeding } from '../quests/engine';
-import { NOWHERE, household, leaveHousehold } from '../survivors';
+import { NOWHERE, household, isIll, leaveHousehold } from '../survivors';
 import { MORALE } from '../tuning';
+import { mendHomeDoor } from './barricade';
 import { MEALS, doDaysWork, healHousehold } from './jobs';
 
 /** Runs the household's day and writes the morning report. */
@@ -19,12 +21,20 @@ export function beginDay(ctx: SimContext, day: number): void {
   healHousehold(ctx);
   // Whoever is waiting elsewhere or walking with the player does no work at the house.
   for (const resident of household(ctx).filter((s) => s.status === 'resident')) lines.push(doDaysWork(ctx, resident));
+  const mended = seeToTheDoor(ctx);
+  if (mended) lines.push(mended);
   if (household(ctx).length > 0) lines.push(shareFood(ctx));
   const attackedLastNight = flagNumber(ctx.state, FLAGS.lastAttackDay) >= day - 1;
   if (!attackedLastNight) changeHouseholdMorale(ctx, MORALE.safeNight);
   writeJournal(ctx, 'event', `Morning, day ${day}`, lines.join(' '));
   for (const line of lines.slice(1)) ctx.events.emit('log', { text: line, tone: 'neutral' });
   letTheDespairingGo(ctx);
+}
+
+/** Whoever keeps watch or mends things looks at the bar on the door first. Null when there was nothing to do. */
+function seeToTheDoor(ctx: SimContext): string | null {
+  const handy = household(ctx).find((s) => s.status === 'resident' && (s.job === 'guard' || s.job === 'tinker') && !isIll(ctx, s));
+  return handy && mendHomeDoor(ctx) ? fill(ctx.rng.pick(DOOR_MENDED), personSlots(handy)) : null;
 }
 
 /** One meal each from the stash. Going without is remembered. */

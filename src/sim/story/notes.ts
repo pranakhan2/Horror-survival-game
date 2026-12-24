@@ -5,9 +5,11 @@
  */
 import { Rng } from '../../core/rng';
 import { CODE_CLOSINGS, FRAGMENT_CLOSINGS, NOTE_BODIES, RUNE_CLOSINGS } from '../../content/text/noteText';
+import { BOARDING_CLOSINGS } from '../../content/text/shelterText';
 import { CORRESPONDENT_NAMES } from '../../content/text/names';
 import { EXTRA_PAGE, UNCLE_PAGES } from '../../content/text/storyText';
 import type { ContainerSpot, IslandData, NoteSpot } from '../../world/types';
+import { distance } from '../../core/grid';
 import type { SimContext } from '../context';
 import { changeSanity } from './effects';
 import { FLAGS, flagNumber } from './flags';
@@ -19,7 +21,7 @@ import { describeRuneOrder, learnRuneOrder } from './runes';
 import { SANITY } from './tuning';
 
 /** What a note is for, beyond its atmosphere. */
-type NoteRole = { type: 'plain' } | { type: 'code'; digits: string } | { type: 'runes' } | { type: 'fragment'; container: ContainerSpot };
+type NoteRole = { type: 'plain' } | { type: 'boarding' } | { type: 'code'; digits: string } | { type: 'runes' } | { type: 'fragment'; container: ContainerSpot };
 
 export interface NoteContent {
   title: string;
@@ -33,8 +35,12 @@ export function readNote(ctx: SimContext, note: NoteSpot): void {
   const progress = (ctx.state.interactables[note.id] ??= {});
   const firstReading = !progress.read;
   progress.read = true;
+  if (!firstReading) {
+    // Announced as a card, not as `noteRead`, because reading is rewarded and should be rewarded once.
+    ctx.events.emit('incident', { id: 'note_reread', title: content.title, text: content.text });
+    return;
+  }
   ctx.events.emit('noteRead', { interactableId: note.id, title: content.title, text: content.text });
-  if (!firstReading) return;
   writeJournal(ctx, 'lore', content.title, content.text);
   const role = roleOf(ctx, note);
   if (role.type === 'runes') learnRuneOrder(ctx);
@@ -78,12 +84,20 @@ function roleOf(ctx: SimContext, note: NoteSpot): NoteRole {
   if (position < runeNotes) return { type: 'runes' };
   // Leave the piece nearest home to the uncle's desk, which gives it away for certain.
   const container = fragmentContainers(ctx)[position - runeNotes + 1];
-  return container ? { type: 'fragment', container } : { type: 'plain' };
+  if (container) return { type: 'fragment', container };
+  const plain = spare.slice(runeNotes + fragmentContainers(ctx).length - 1);
+  return nearestToLanding(island, plain)?.id === note.id ? { type: 'boarding' } : { type: 'plain' };
+}
+
+/** The note a newcomer is likeliest to read first carries the first thing a newcomer needs to know. */
+function nearestToLanding(island: IslandData, notes: readonly NoteSpot[]): NoteSpot | undefined {
+  return [...notes].sort((a, b) => distance(a.tile, island.playerStart) - distance(b.tile, island.playerStart))[0];
 }
 
 function closingFor(ctx: SimContext, note: NoteSpot, role: NoteRole, rng: Rng, slots: Slots): string | null {
   switch (role.type) {
     case 'plain': return null;
+    case 'boarding': return rng.pick(BOARDING_CLOSINGS);
     case 'code': return fill(rng.pick(CODE_CLOSINGS[note.theme]), { ...slots, code: role.digits });
     case 'runes': return fill(rng.pick(RUNE_CLOSINGS[note.theme]), { ...slots, order: describeRuneOrder(ctx) });
     case 'fragment': return fill(rng.pick(FRAGMENT_CLOSINGS[note.theme]), { ...slots, fragmentSite: siteName(siteById(ctx, role.container.siteId)) });

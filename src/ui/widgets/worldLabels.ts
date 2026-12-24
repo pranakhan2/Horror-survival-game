@@ -1,0 +1,42 @@
+/** Labels that stay pinned to places in the 3D scene: names, hit chances, damage numbers. */
+import type { WorldView } from '../../render/api';
+import { element, setShown } from '../dom';
+
+export interface WorldLabel {
+  element: HTMLElement;
+  /** Position in tile units. */
+  x: number;
+  y: number;
+  /** Height above the ground, in tiles. */
+  height: number;
+}
+
+export type Projector = Pick<WorldView, 'project'>;
+
+export class WorldLabels {
+  readonly element = element('div', { class: 'world-labels' });
+  private readonly labels = new Set<WorldLabel>();
+
+  add(label: WorldLabel, lifetimeMilliseconds?: number): WorldLabel {
+    label.element.classList.add('world-label');
+    label.element.hidden = true; // until its first placing, so it never flashes in the corner
+    this.labels.add(label);
+    this.element.append(label.element);
+    if (lifetimeMilliseconds !== undefined) window.setTimeout(() => this.remove(label), lifetimeMilliseconds);
+    return label;
+  }
+
+  remove(label: WorldLabel): void {
+    this.labels.delete(label);
+    label.element.remove();
+  }
+
+  /** Follows the camera. Call once a frame, after the view has drawn. */
+  update(view: Projector): void {
+    for (const label of this.labels) {
+      const place = view.project(label.x, label.y, label.height);
+      setShown(label.element, place.visible);
+      if (place.visible) label.element.style.transform = `translate(${place.x.toFixed(1)}px, ${place.y.toFixed(1)}px)`;
+    }
+  }
+}

@@ -1,24 +1,27 @@
 /** Building and mending on the plots around the family home, and how well it all holds. */
-import type { StructureDef } from '../../../content/defs';
-import type { ItemStack } from '../../../content/defs';
+import type { ItemStack, StructureDef } from '../../../content/defs';
 import { STRUCTURE_KINDS, StructureKind } from '../../../content/ids';
 import { STRUCTURES } from '../../../content/structures';
 import { BUILD_LINES } from '../../../content/text/baseText';
 import type { SimContext } from '../../context';
-import type { SurvivorState } from '../../types';
+import type { BuildingFortification, SurvivorState } from '../../types';
 import { IntentResult, OK, changeHouseholdMorale, countOwned, refuse, takeFromPackAndStash } from '../effects';
 import { FLAGS, flagSet } from '../flags';
 import { writeJournal } from '../journal';
 import { capitalise, fill } from '../phrases';
 import { distanceFromHome } from '../places';
+import { adjustedCost } from '../progression';
 import { bedCapacity, household, isIll } from '../survivors';
 import {
   ARMED_GUARD_BONUS, BUILD_REACH, GUARD_DEFENCE, HOUSE_DEFENCE, LIGHTHOUSE_DEFENCE, MORALE, REPAIR_COST_CONDITION_PER_WOOD,
 } from '../tuning';
+import { fortificationDefence } from './barricade';
 import { expectedProduction } from './jobs';
 
 export interface BuildOption {
   def: StructureDef;
+  /** What it will really take, perks included; show this rather than `def.cost`. */
+  cost: ItemStack[];
   canBuild: boolean;
   /** What is still short, counting pack and stash together. */
   missing: ItemStack[];
@@ -31,13 +34,14 @@ export function buildOptions(ctx: SimContext): BuildOption[] {
   const built = new Set(ctx.state.base.structures.map((structure) => structure.kind));
   return STRUCTURE_KINDS.map((kind) => {
     const def = STRUCTURES[kind];
-    const missing = def.cost
+    const cost = adjustedCost(ctx.state, def.cost);
+    const missing = cost
       .map(({ item, quantity }) => ({ item, quantity: quantity - countOwned(ctx, item) }))
       .filter(({ quantity }) => quantity > 0);
     const unmetRequirements = def.requires.filter((needed) => !built.has(needed));
     const alreadyBuilt = built.has(kind);
     const canBuild = ctx.state.base.established && !alreadyBuilt && missing.length === 0 && unmetRequirements.length === 0;
-    return { def, canBuild, missing, unmetRequirements, alreadyBuilt };
+    return { def, cost, canBuild, missing, unmetRequirements, alreadyBuilt };
   });
 }
 
@@ -50,7 +54,7 @@ export function buildStructure(ctx: SimContext, kind: StructureKind, plotId: num
   if (!ctx.island.buildPlots.some((plot) => plot.id === plotId)) return refuse('There is no room to build there.');
   if (ctx.state.base.structures.some((structure) => structure.plotId === plotId)) return refuse('Something already stands there.');
   if (option.unmetRequirements.length > 0) return refuse(`You need this first: ${option.unmetRequirements.map((k) => STRUCTURES[k].name.toLowerCase()).join(', ')}.`);
-  if (!takeFromPackAndStash(ctx, option.def.cost)) return refuse('You have not got the materials.');
+  if (!takeFromPackAndStash(ctx, option.cost)) return refuse('You have not got the materials.');
   ctx.state.base.structures.push({ kind, plotId, condition: 100 });
   const slots = { structure: option.def.name.toLowerCase() };
   ctx.events.emit('log', { text: `The ${slots.structure} is finished.`, tone: 'good' });
@@ -84,19 +88,21 @@ function reachRefusal(ctx: SimContext): string | null {
   return distanceFromHome(ctx, ctx.state.player.tile) > BUILD_REACH ? 'You have to be at the house.' : null;
 }
 
-/** How well the house would stand a bad night: walls, wards, lamps, and people awake. */
+/** How well the house would stand a bad night: walls, bars and boards, wards, lamps, and people awake. */
 export function baseDefence(ctx: SimContext): number {
   const structures = ctx.state.base.structures.reduce((sum, { kind, condition }) => sum + STRUCTURES[kind].defence * (condition / 100), 0);
   const guards = household(ctx)
     .filter((s) => s.status === 'resident' && s.job === 'guard' && !isIll(ctx, s))
     .reduce((sum, guard) => sum + GUARD_DEFENCE + (guard.weapon ? ARMED_GUARD_BONUS : 0), 0);
   const light = flagSet(ctx.state, FLAGS.lighthouseLit) ? LIGHTHOUSE_DEFENCE : 0;
-  return Math.round(HOUSE_DEFENCE + structures + guards + light);
+  return Math.round(HOUSE_DEFENCE + fortificationDefence(ctx) + structures + guards + light);
 }
 
 export interface BaseSummary {
   established: boolean;
   defence: number;
+  /** The house's own barricades: the bar on the door (0 when unbarred) and boards on the windows. */
+  fortification: BuildingFortification;
   beds: { used: number; total: number };
   /** Everyone with a bed, whether at home or out. */
   residents: { survivor: SurvivorState; isIll: boolean }[];
@@ -115,6 +121,7 @@ export function baseSummary(ctx: SimContext): BaseSummary {
   return {
     established,
     defence: baseDefence(ctx),
+    fortification: { ...(ctx.state.fortifications[ctx.island.familyHomeBuildingId] ?? { doorStrength: 0, windowsBoarded: false }) },
     beds: { used: people.length, total: bedCapacity(ctx) },
     residents: people.map((survivor) => ({ survivor, isIll: isIll(ctx, survivor) })),
     structures: structures.map(({ kind, condition, plotId }) => ({ def: STRUCTURES[kind], condition, plotId, repairCost: repairCost(condition) })),

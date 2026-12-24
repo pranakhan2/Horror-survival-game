@@ -7,8 +7,10 @@ import * as THREE from 'three';
 import type { Building, BuildingKind, IslandData } from '../../world/types';
 import { PALETTE } from '../palette';
 import type { ModelLibrary } from '../api';
-import type { Atmosphere } from './atmosphere';
+import type { Atmosphere, SurfaceFeatures } from './atmosphere';
 import { bakeModel, bakedGroup } from './bakeModel';
+import type { FortificationState } from './fortifications';
+import { Fortification } from './fortifications';
 import type { HeightField } from './heightField';
 import type { LampSpot } from './lampGlow';
 import type { SurfaceMaterials } from './surfaceMaterials';
@@ -23,6 +25,13 @@ const MAXIMUM_WINDOW_LAMPS = 4;
 const UNLIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['lighthouse', 'crypt', 'ruin', 'shed', 'barn']);
 const ALWAYS_LIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['family_home', 'tavern', 'church', 'ferry_office']);
 
+/** Window glass that can be darkened by boarding it up. */
+interface LitWindow {
+  mesh: THREE.Mesh;
+  litGlass: THREE.Material;
+  darkGlass: THREE.Material;
+}
+
 export class Buildings {
   readonly group = new THREE.Group();
   /** Lit windows and doorways, for the lamp system. */
@@ -30,6 +39,8 @@ export class Buildings {
   /** World position of each lighthouse's great lamp, by building id. */
   readonly greatLamps = new Map<number, THREE.Vector3>();
 
+  private readonly fortifications = new Map<number, Fortification>();
+  private readonly litWindows = new Map<number, LitWindow[]>();
   private readonly roofs = new Map<number, THREE.Object3D>();
   /** The building currently opened up, or closing again. */
   private openBuildingId: number | null = null;
@@ -39,7 +50,7 @@ export class Buildings {
     private readonly island: IslandData,
     models: ModelLibrary,
     private readonly ground: HeightField,
-    materials: SurfaceMaterials,
+    private readonly materials: SurfaceMaterials,
     private readonly atmosphere: Atmosphere,
   ) {
     for (const building of island.buildings) {
@@ -50,17 +61,22 @@ export class Buildings {
         this.group.add(object);
       };
       const hasLitWindows = isInhabited(building);
-      place(bakedGroup(bakeModel(model.body, materials, { isWall: true }, { hasLitWindows })));
+      const body = bakedGroup(bakeModel(model.body, materials, { isWall: true }, { hasLitWindows }));
+      this.rememberLitWindows(building.id, body, { isWall: true });
+      place(body);
       if (model.roof) {
         const roof = bakedGroup(bakeModel(model.roof, materials, { isRoof: true }, { hasLitWindows }));
+        this.rememberLitWindows(building.id, roof, { isRoof: true });
         this.roofs.set(building.id, roof);
         place(roof);
       }
+      const origin = new THREE.Vector3(building.footprint.x, floor, building.footprint.y);
+      this.fortifications.set(building.id, new Fortification(model, origin, building.footprint, this.group, materials));
       const lightPoints = [...model.lightPoints];
       if (building.kind === 'lighthouse') {
         // The great lamp comes first in the list, and stays dark until the player lights it.
         const greatLamp = lightPoints.shift();
-        if (greatLamp) this.greatLamps.set(building.id, greatLamp.clone().add(new THREE.Vector3(building.footprint.x, floor, building.footprint.y)));
+        if (greatLamp) this.greatLamps.set(building.id, greatLamp.clone().add(origin));
       }
       if (hasLitWindows) {
         for (const point of spreadOut(lightPoints, MAXIMUM_WINDOW_LAMPS)) this.lampSpots.push(windowLamp(building, point, floor));
@@ -68,7 +84,16 @@ export class Buildings {
     }
   }
 
+  /** Raises or removes a building's planks. No lamplight escapes a boarded window. */
+  setFortification(buildingId: number, state: FortificationState): void {
+    this.fortifications.get(buildingId)?.setState(state);
+    for (const { mesh, litGlass, darkGlass } of this.litWindows.get(buildingId) ?? []) {
+      mesh.material = state.windowsBoarded ? darkGlass : litGlass;
+    }
+  }
+
   update(insideBuildingId: number | null, deltaSeconds: number): void {
+    for (const fortification of this.fortifications.values()) fortification.update(deltaSeconds);
     const step = deltaSeconds / ROOF_FADE_SECONDS;
     if (insideBuildingId !== this.openBuildingId && this.openness > 0) {
       this.openness = Math.max(0, this.openness - step);
@@ -86,6 +111,15 @@ export class Buildings {
 
   dispose(): void {
     this.group.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose(); });
+  }
+
+  private rememberLitWindows(buildingId: number, part: THREE.Group, features: SurfaceFeatures): void {
+    const windows = this.litWindows.get(buildingId) ?? [];
+    for (const child of part.children) {
+      if (!(child instanceof THREE.Mesh) || !this.materials.isLitGlass(child.material)) continue;
+      windows.push({ mesh: child, litGlass: child.material, darkGlass: this.materials.paintedSurface(features) });
+    }
+    this.litWindows.set(buildingId, windows);
   }
 
   private switchTo(buildingId: number | null): void {
@@ -124,5 +158,6 @@ function windowLamp(building: Building, localPoint: THREE.Vector3, floor: number
     colour: new THREE.Color(PALETTE.lamplight),
     buildingId: null,
     size: 'window',
+    windowOfBuilding: building.id,
   };
 }

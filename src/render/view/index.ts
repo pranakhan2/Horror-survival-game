@@ -196,6 +196,10 @@ export function createWorldView(
     setHighlights: (changes) => highlights.set(changes),
     setInteractableState: (id, state) => interactables.setState(id, state),
     setStructure: (plotId, kind) => setPieces.setStructure(plotId, kind),
+    setBuildingFortification(buildingId, state) {
+      buildings.setFortification(buildingId, state);
+      lamps.setWindowsDark(buildingId, state.windowsBoarded);
+    },
     setFerryVisible: (visible) => setPieces.setFerryVisible(visible),
     setFerryPose: (x, y, rotation) => setPieces.setFerryPose(x, y, rotation),
     playEffect: (kind, tile) => effects.play(kind, tile),

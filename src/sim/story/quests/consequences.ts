@@ -8,6 +8,7 @@ import { announce, changeSanity } from '../effects';
 import { cureIllness, patientOf, succumbToIllness } from '../illness';
 import { writeJournal } from '../journal';
 import { fill, siteName, worldSlots } from '../phrases';
+import { boardWindows, houseOf } from './templates';
 import { randomTileAround, siteById } from '../places';
 import { NOWHERE, joinHousehold, leaveHousehold } from '../survivors';
 import { raiseTension } from '../tension';
@@ -48,6 +49,11 @@ export function onQuestCompleted(ctx: SimContext, questId: number): void {
   if (quest.templateId === 'missing_resident') {
     const found = findSurvivor(ctx.state, quest.objectives[0]!.targetId!);
     if (found) joinHousehold(ctx, found);
+  }
+  if (quest.templateId === 'boards_for_windows') {
+    const giver = findSurvivor(ctx.state, quest.giverSurvivorId ?? -1);
+    const house = giver && houseOf(ctx, giver);
+    if (house) boardWindows(ctx, house.id);
   }
   if (quest.templateId === 'escort') settleAtDestination(ctx, quest);
 }

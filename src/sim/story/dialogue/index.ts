@@ -3,6 +3,7 @@
  * Nothing about a conversation is stored between choices: option ids carry all
  * that is needed, and what has been said is remembered in the person's `toldTopics`.
  */
+import type { Rng } from '../../../core/rng';
 import type { ItemId } from '../../../content/ids';
 import { ITEMS } from '../../../content/items';
 import {
@@ -11,18 +12,21 @@ import {
 } from '../../../content/text/dialogueTopics';
 import { FOUND_GREETINGS } from '../../../content/text/dialogueVoice';
 import { NOTHING_NEEDED } from '../../../content/text/questText';
+import { BACKGROUND_KINSHIP } from '../../../content/text/backgroundText';
+import { FIRST_ADVICE } from '../../../content/text/shelterText';
 import type { SimContext } from '../../context';
 import { countItem } from '../../inventory';
 import { findSurvivor } from '../../queries';
 import type { DialogueOption, DialogueView, QuestState, SurvivorJob, SurvivorState } from '../../types';
 import { JOB_LABELS, assignJob, jobRefusal } from '../base/jobs';
 import { changeTrust, describeStack, takeFromPack } from '../effects';
+import { FLAGS, flagSet } from '../flags';
 import { cureIllness } from '../illness';
 import { fill, worldSlots } from '../phrases';
 import { activeQuests, deliver, noteTalk, pendingDelivery, questLines, questsAwaitingTalk } from '../quests/engine';
 import { acceptOffer, declineOffer, hasStandingOffer, mayOfferQuest, offerFrom } from '../quests/offers';
 import { bedCapacity, household, isIll, joinHousehold, livesAtHouse, meetSurvivor } from '../survivors';
-import { GIFT_TRUST, TRUST_PER_TRADE, TRUST_TO_FOLLOW, TRUST_TO_INVITE } from '../tuning';
+import { GIFT_TRUST, KINSHIP_TRUST, TRUST_PER_TRADE, TRUST_TO_FOLLOW, TRUST_TO_INVITE } from '../tuning';
 import { TOPICS, openTopics, raiseTopic } from './topics';
 import { acceptTrade, giftReaction, giftableItems, tradeOffers } from './trade';
 import { conversationRng, farewell, greeting, inTheirVoice } from './voice';
@@ -46,7 +50,24 @@ export function getDialogue(ctx: SimContext, survivorId: number): DialogueView {
   if (thanks.length > 0) return view(ctx, survivor, thanks.join(' '));
   if (wasLost) return view(ctx, survivor, livesAtHouse(survivor) ? `${rng.pick(FOUND_GREETINGS)} ${COMING_HOME}` : rng.pick(FOUND_GREETINGS));
   if (isIll(ctx, survivor)) return view(ctx, survivor, rng.pick(ILL_ANSWERS));
-  return view(ctx, survivor, greeting(ctx, rng, survivor));
+  const words = [greeting(ctx, rng, survivor), kinship(ctx, survivor, rng), firstAdvice(ctx, rng)];
+  return view(ctx, survivor, words.filter((part) => part !== null).join(' '));
+}
+
+/** Someone who shares the player's trade, or respects it, says so once and thinks the better of him. */
+function kinship(ctx: SimContext, survivor: SurvivorState, rng: Rng): string | null {
+  const { professions, lines } = BACKGROUND_KINSHIP[ctx.state.player.background];
+  if (!professions.includes(survivor.profession) || survivor.toldTopics.includes('kinship')) return null;
+  survivor.toldTopics.push('kinship');
+  changeTrust(survivor, KINSHIP_TRUST);
+  return rng.pick(lines);
+}
+
+/** Whoever the player speaks to first tells him the one thing he has to know before dark. */
+function firstAdvice(ctx: SimContext, rng: Rng): string | null {
+  if (flagSet(ctx.state, FLAGS.boardingAdvised)) return null;
+  ctx.state.flags[FLAGS.boardingAdvised] = true;
+  return rng.pick(FIRST_ADVICE);
 }
 
 /** Says something. Returns what comes back, or null when the conversation is over. */

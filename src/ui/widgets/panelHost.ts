@@ -1,0 +1,172 @@
+/**
+ * Where panels appear. There are two layers: one SHEET at a time (pack, map,
+ * journal...), which the player opens and closes at will, and above it CARDS
+ * (a letter, an incident, a decision), which queue and are shown one by one.
+ * Play is paused while either is up.
+ */
+import { element, prefersReducedMotion } from '../dom';
+import { button } from './button';
+
+export interface Sheet {
+  /** Identifies the sheet, so its button can toggle it. */
+  id: string;
+  title: string;
+  /** Extra class on the frame, which sets its size and place. */
+  className?: string;
+  /** Goes in the title row, between the title and the close button: usually tabs. */
+  toolbar?: HTMLElement;
+  body: HTMLElement;
+  onClose?: () => void;
+}
+
+export interface Card {
+  label: string;
+  className?: string;
+  content: HTMLElement;
+  /** Whether tapping outside or pressing Escape puts it away. */
+  isDismissible: boolean;
+  onClose?: () => void;
+}
+
+/** Builds a card when its turn comes; null when it is no longer wanted. */
+export type CardFactory = (close: () => void) => Card | null;
+
+interface QueuedCard { tag: string; create: CardFactory }
+
+const LEAVING_MILLISECONDS = 160;
+
+export class PanelHost {
+  private readonly sheetLayer = element('div', { class: 'layer layer--sheet' });
+  private readonly cardLayer = element('div', { class: 'layer layer--card' });
+  private sheet: Sheet | null = null;
+  private card: Card | null = null;
+  private queue: QueuedCard[] = [];
+  private isPumpScheduled = false;
+
+  constructor(root: HTMLElement) {
+    root.append(this.sheetLayer, this.cardLayer);
+  }
+
+  /** Whether anything is open that should hold the game still. */
+  get isPausing(): boolean {
+    return this.sheet !== null || this.isShowingCard;
+  }
+
+  get isShowingCard(): boolean {
+    return this.card !== null || this.queue.length > 0;
+  }
+
+  get openSheetId(): string | null {
+    return this.sheet?.id ?? null;
+  }
+
+  openSheet(sheet: Sheet): void {
+    this.closeSheet();
+    this.sheet = sheet;
+    const frame = element('section', {
+      class: `sheet ${sheet.className ?? ''}`.trim(), attributes: { role: 'dialog', 'aria-label': sheet.title, tabindex: '-1' },
+    },
+    element('header', { class: 'sheet__header' },
+      element('h2', { class: 'sheet__title', text: sheet.title }), sheet.toolbar,
+      button({ label: 'Close', icon: 'close', iconOnly: true, kind: 'quiet', class: 'sheet__close', onPress: () => this.closeSheet() })),
+    sheet.body);
+    this.sheetLayer.append(element('div', { class: 'scrim', onClick: () => this.closeSheet() }), frame);
+    frame.focus({ preventScroll: true });
+  }
+
+  closeSheet(): void {
+    const { sheet } = this;
+    if (!sheet) return;
+    this.sheet = null;
+    letLeave(this.sheetLayer);
+    sheet.onClose?.();
+  }
+
+  /** Opens the sheet, or closes it when it is the one already open. */
+  toggleSheet(id: string, create: () => Sheet): void {
+    if (this.sheet?.id === id) this.closeSheet();
+    else this.openSheet(create());
+  }
+
+  /** Adds a card to the queue. `tag` lets a group of cards be withdrawn again. */
+  queueCard(create: CardFactory, tag = ''): void {
+    this.queue.push({ tag, create });
+    this.schedulePump();
+  }
+
+  /** Shows a card at once, ahead of any that are waiting. */
+  showCardNext(create: CardFactory, tag = ''): void {
+    this.queue.unshift({ tag, create });
+    this.schedulePump();
+  }
+
+  /** Removes waiting cards that carry a tag. */
+  withdrawCards(tag: string): void {
+    this.queue = this.queue.filter((queued) => queued.tag !== tag);
+  }
+
+  closeCard(): void {
+    const { card } = this;
+    if (!card) return;
+    this.card = null;
+    letLeave(this.cardLayer);
+    card.onClose?.();
+    this.schedulePump();
+  }
+
+  closeEverything(): void {
+    this.queue = [];
+    this.closeCard();
+    this.closeSheet();
+  }
+
+  /** What Escape does: puts away the topmost thing that may be put away. Returns whether anything was open. */
+  dismissTopmost(): boolean {
+    if (this.card) {
+      if (this.card.isDismissible) this.closeCard();
+      return true;
+    }
+    if (!this.sheet) return false;
+    this.closeSheet();
+    return true;
+  }
+
+  destroy(): void {
+    this.closeEverything();
+    this.sheetLayer.remove();
+    this.cardLayer.remove();
+  }
+
+  /** Cards wait until the events of the moment have all arrived, so an ending can withdraw what it replaces. */
+  private schedulePump(): void {
+    if (this.isPumpScheduled) return;
+    this.isPumpScheduled = true;
+    queueMicrotask(() => {
+      this.isPumpScheduled = false;
+      this.showNextCard();
+    });
+  }
+
+  private showNextCard(): void {
+    while (!this.card && this.queue.length > 0) {
+      const card = this.queue.shift()!.create(() => this.closeCard());
+      if (!card) continue;
+      this.card = card;
+      const frame = element('section', {
+        class: `card ${card.className ?? ''}`.trim(), attributes: { role: 'dialog', 'aria-label': card.label, tabindex: '-1' },
+      }, card.content);
+      const scrim = element('div', { class: 'scrim scrim--dark', onClick: () => { if (card.isDismissible) this.closeCard(); } });
+      this.cardLayer.append(scrim, frame);
+      frame.focus({ preventScroll: true });
+    }
+  }
+}
+
+/** Fades out whatever a layer holds, without getting in the way of what comes next. */
+function letLeave(layer: HTMLElement): void {
+  for (const child of [...layer.children]) {
+    if (prefersReducedMotion()) { child.remove(); continue; }
+    child.classList.add('is-leaving');
+    window.setTimeout(() => child.remove(), LEAVING_MILLISECONDS);
+  }
+}
