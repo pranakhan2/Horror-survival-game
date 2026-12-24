@@ -13,7 +13,7 @@ import type { Direction, GridPoint, Rect } from '../core/grid';
 import type { ItemId, LootTableId, MonsterKind } from '../content/ids';
 
 /** Tiles along each edge of the square island map. */
-export const MAP_SIZE = 160;
+export const MAP_SIZE = 256;
 
 /** Elevation (in world units) of the water surface. Land tiles sit above it. */
 export const SEA_LEVEL = 0;

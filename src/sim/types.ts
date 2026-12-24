@@ -340,7 +340,7 @@ export interface InteractableState {
 
 export interface GameState {
   /** Version of this save format; bump when the shape changes. */
-  version: 1;
+  version: 2;
   seed: string;
   /** Chosen by the player; may be changed mid-game. Read its effects with `difficultyOf` (difficulty.ts). */
   difficulty: DifficultyLevel;
