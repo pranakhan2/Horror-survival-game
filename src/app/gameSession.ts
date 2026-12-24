@@ -35,7 +35,7 @@ import { Toasts } from '../ui/widgets/toasts';
 import { WorldLabels } from '../ui/widgets/worldLabels';
 import { Autosave } from './autosave';
 import { Explorer } from './explorer';
-import { isFerryAtDock } from './ferry';
+import { FerryDeparture, isFerryAtDock } from './ferry';
 import { GestureRecogniser } from './input/gestures';
 import { type KeyCommand, Keyboard } from './input/keyboard';
 import { dressScene, keepSceneDressed } from './sceneDressing';
@@ -47,6 +47,8 @@ import { Stage } from './stage';
 const LONGEST_FRAME_SECONDS = 0.1;
 /** How long a fallen player is left lying there before the last page is turned. */
 const EPILOGUE_DELAY_MILLISECONDS = 1400;
+/** The camera is remembered once the player has left it alone this long. */
+const CAMERA_SETTLED_MILLISECONDS = 600;
 
 const PANEL_SHEETS: Record<PanelName, (ui: UiContext) => Sheet> = {
   pack: createPackSheet, map: createMapSheet, journal: (ui) => createJournalSheet(ui), base: createBaseSheet,
@@ -80,6 +82,8 @@ export class GameSession {
   private readonly audio: SessionAudio;
   private readonly cleanUps: (() => void)[];
   private arrival: ArrivalSequence | null = null;
+  private departure: FerryDeparture | null = null;
+  private cameraTimer = 0;
   private isFerryShown: boolean;
   private frameRequest = 0;
   private lastFrameAt = performance.now();
@@ -89,7 +93,8 @@ export class GameSession {
     this.game = game;
     this.ui = this.createUiContext();
     this.audio = new SessionAudio(game, settings);
-    this.stage = new Stage(sceneRoot, game.island, settings.current.quality, (view) => dressScene(view, game));
+    this.stage = new Stage(sceneRoot, game.island, settings.current.quality, (view) => dressScene(view, game),
+      { zoom: settings.current.cameraZoom, quarterTurns: settings.current.cameraTurns });
     this.isFerryShown = isFerryAtDock(game.state);
 
     this.combatHud = new CombatHud(this.ui, this.stage, this.worldLabels);
@@ -97,7 +102,7 @@ export class GameSession {
       openPanel: (panel) => this.openPanel(panel),
       openShelter: () => this.ui.panels.toggleSheet('shelter', () => createShelterSheet(this.ui)),
       decide: () => this.ui.panels.showCardNext(storyChoiceCard(this.ui)),
-      turnCamera: (quarterTurns) => this.stage.view.rotateBy(quarterTurns),
+      turnCamera: (quarterTurns) => this.turnCamera(quarterTurns),
     });
     this.root.prepend(this.worldLabels.element, this.hud.element, this.combatHud.element, this.ui.banner.element);
     this.root.append(this.toasts.element, this.ui.curtain.element);
@@ -116,7 +121,11 @@ export class GameSession {
       showAttackFeedback(game, this.stage, this.worldLabels),
       startNarrator({ ui: this.ui, log: this.hud.log, toasts: this.toasts, shake: () => this.shake() }),
       game.events.on('gameEnded', () => this.finish()),
-      settings.subscribe(({ quality }) => { this.stage.setQuality(quality); this.combatHud.refresh(); }),
+      settings.subscribe(({ quality }, previous) => {
+        if (quality === previous.quality) return;
+        this.stage.setQuality(quality);
+        this.combatHud.refresh();
+      }),
     ];
     if (isNew) this.beginArrival();
     this.frameRequest = requestAnimationFrame(this.frame);
@@ -125,6 +134,8 @@ export class GameSession {
   /** Stops everything and clears the screen. */
   dispose(): void {
     cancelAnimationFrame(this.frameRequest);
+    window.clearTimeout(this.cameraTimer);
+    this.rememberCamera();
     this.cleanUps.forEach((cleanUp) => cleanUp());
     this.keyboard.dispose();
     this.gestures.dispose();
@@ -151,10 +162,10 @@ export class GameSession {
     else if (!this.isPaused) this.play(seconds);
     this.explorer.update();
     this.combatHud.update(seconds);
-    this.showFerry();
+    this.moveFerry(seconds);
 
     const { view } = this.stage;
-    const subject = this.arrival ? this.arrival.subject : Game.positionOf(game.state.player);
+    const subject = this.arrival ? game.island.ferryBerth : Game.positionOf(game.state.player);
     view.setCameraTarget(subject.x, subject.y);
     view.render(game.entityViews(), game.sceneConditions(), seconds);
     this.hud.update(seconds);
@@ -172,10 +183,14 @@ export class GameSession {
     this.autosave.update(seconds);
   }
 
-  /** The ferry can come back late in the story. */
-  private showFerry(): void {
+  /** The ferry goes away while the player finds his feet, and can come back late in the story. */
+  private moveFerry(seconds: number): void {
+    if (this.departure?.update(this.stage.view, seconds)) {
+      this.departure = null;
+      this.stage.view.setFerryVisible(false);
+    }
     const isAtDock = isFerryAtDock(this.game.state);
-    if (this.arrival || isAtDock === this.isFerryShown) return;
+    if (this.arrival || this.departure || isAtDock === this.isFerryShown) return;
     this.isFerryShown = isAtDock;
     dressScene(this.stage.view, this.game);
   }
@@ -188,17 +203,17 @@ export class GameSession {
     this.root.append(this.arrival.element);
     this.audio.playArrivalCue(() => this.arrival !== null);
     this.stage.view.setFerryVisible(true);
-    const { x, y } = this.arrival.subject;
+    const { x, y } = this.game.island.ferryBerth;
     this.stage.view.setCameraTarget(x, y, true);
   }
 
   private updateArrival(arrival: ArrivalSequence, seconds: number): void {
-    arrival.update(this.stage.view, seconds);
+    arrival.update(seconds);
     if (!arrival.isFinished) return;
     this.arrival = null;
     arrival.element.remove();
     this.root.classList.remove('is-arriving');
-    dressScene(this.stage.view, this.game);
+    this.departure = new FerryDeparture(this.game.island);
     this.autosave.saveNow();
   }
 
@@ -225,21 +240,43 @@ export class GameSession {
         else this.explorer.tap(picked);
       },
       onDrag: (deltaX, deltaY) => stage.view.panBy(deltaX, deltaY),
-      onPinch: (factor) => stage.view.zoomBy(factor),
+      onPinch: (factor) => this.zoomCamera(factor),
       // Turning the ground clockwise under the fingers turns the camera the other way.
-      onTwist: (direction) => stage.view.rotateBy(-direction),
-      onWheel: (factor) => stage.view.zoomBy(factor),
+      onTwist: (direction) => this.turnCamera(-direction),
+      onWheel: (factor) => this.zoomCamera(factor),
       onHover: (x, y) => this.nameplate.showAt(x, y),
       onLongPress: (x, y) => this.nameplate.showAt(x, y),
       onHoverEnd: () => this.nameplate.hide(),
     });
   }
 
+  private zoomCamera(factor: number): void {
+    this.stage.zoomBy(factor);
+    this.rememberCameraSoon();
+  }
+
+  private turnCamera(quarterTurns: number): void {
+    this.stage.rotateBy(quarterTurns);
+    this.rememberCameraSoon();
+  }
+
+  private rememberCameraSoon(): void {
+    window.clearTimeout(this.cameraTimer);
+    this.cameraTimer = window.setTimeout(() => this.rememberCamera(), CAMERA_SETTLED_MILLISECONDS);
+  }
+
+  private rememberCamera(): void {
+    const { zoom, quarterTurns } = this.stage.framing;
+    this.options.settings.update({ cameraZoom: zoom, cameraTurns: quarterTurns });
+  }
+
   private obey(command: KeyCommand): void {
+    if (command === 'endTurn' && this.ui.curtain.isActive) this.ui.curtain.lift();
+    else if (command === 'endTurn') this.arrival?.advance();
     if (this.arrival || this.game.isOver) return;
     if (command === 'close') this.ui.panels.dismissTopmost();
-    else if (command === 'turnLeft') this.stage.view.rotateBy(-1);
-    else if (command === 'turnRight') this.stage.view.rotateBy(1);
+    else if (command === 'turnLeft') this.turnCamera(-1);
+    else if (command === 'turnRight') this.turnCamera(1);
     else if (command === 'endTurn') { if (this.game.state.combat && !this.isPaused) this.ui.attempt(endTurn(this.game.context)); }
     else if (command !== 'base' || this.game.state.base.established) this.openPanel(command);
   }

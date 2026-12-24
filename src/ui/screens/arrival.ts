@@ -1,35 +1,39 @@
 /**
- * How it begins: a few pages of the player's journal over the ferry at the dock,
- * then the ferry going away. A tap turns the page; the whole may be skipped.
+ * How it begins: why the player has come, told over the ferry at the dock. Only the
+ * player turns the pages. A tap while a page is still being written finishes it; the
+ * next tap moves on.
  */
-import { FerryDeparture } from '../../app/ferry';
-import type { WorldView } from '../../render/api';
+import { namesOfThePast } from '../../sim/story/phrases';
 import type { IslandData } from '../../world/types';
-import { element, fillWith, paragraphs } from '../dom';
+import { element, fillWith, setShown } from '../dom';
 import { button } from '../widgets/button';
+import { RevealingText } from '../widgets/revealingText';
 
 interface Page { heading: string; text: string }
 
-/** Pages turn by themselves after this long, in seconds. */
-const SECONDS_PER_PAGE = 7.8;
-
-function arrivalPages(islandName: string): Page[] {
+/** Plain first, atmosphere second: everything the player needs to know is said outright. */
+function arrivalPages({ name, seed }: IslandData): Page[] {
+  const { uncle } = namesOfThePast(seed);
   return [
     {
       heading: 'October 1978',
-      text: 'The notice was black-edged and unsigned. My uncle was dead, there would be a funeral, please come. The key to his house arrived a day later, in an envelope of its own.\n\nI had not known that I had an uncle.',
+      text: `My uncle ${uncle} is dead. A letter came to say so.\n\nHe lived on ${name}, the island my family comes from. His funeral is this week. He has left me his house, and the key was in the envelope.`,
     },
     {
-      heading: 'The Thursday boat',
-      text: `${islandName} is not on the chart in the Kingsport ferry office. The clerk had drawn it on, in pencil, some way out past Devil Reef. The boat goes over once a week, when the weather allows.\n\nMine was the only car aboard.`,
+      heading: 'The family',
+      text: `I was born on ${name}. My mother took me away when I was four, and I have never been back.\n\nShe would not tell me why we left. She only said that I must not return.`,
     },
     {
-      heading: 'Four in the afternoon',
-      text: 'The fog came down as we passed the reef. It smelt of low tide, and by the tables it was high water.\n\nI asked the deckhand what he made of that. He said he did not look at it, as a rule.',
+      heading: 'The ferry',
+      text: 'There is one way to reach the island: the car ferry from Kingsport. It sails once a week.\n\nI drove aboard this afternoon. Mine was the only car.',
+    },
+    {
+      heading: 'The fog',
+      text: 'The fog came down as we passed Devil Reef. By the time we docked I could not see the shore.\n\nThe deckhand lowered the ramp for me. He would not set foot on the dock himself, and he would not say why.',
     },
     {
       heading: 'The dock',
-      text: 'He let down the ramp and stood well back from the end of it. I asked whether he was coming ashore to stretch his legs.\n\n"No, sir," he said, and looked at the planks as if I had suggested the water.',
+      text: "The ferry will not be back for a week. My car has died, and no one has come to meet me.\n\nMy uncle's house is at the far end of the road. I need to reach it before dark.",
     },
   ];
 }
@@ -37,54 +41,44 @@ function arrivalPages(islandName: string): Page[] {
 export class ArrivalSequence {
   readonly element: HTMLElement;
   private readonly page = element('div', { class: 'arrival__page' });
+  private readonly prompt = element('p', { class: 'tap-prompt', text: 'Tap to continue' });
   private readonly pages: Page[];
-  private readonly departure: FerryDeparture;
-  private phase: 'pages' | 'departure' | 'finished' = 'pages';
   private pageIndex = 0;
-  private secondsOnPage = 0;
+  private writing!: RevealingText;
+  private hasFinished = false;
 
-  constructor(private readonly island: IslandData) {
-    this.pages = arrivalPages(island.name);
-    this.departure = new FerryDeparture(island);
-    this.element = element('div', { class: 'arrival', onClick: () => this.turnPage() },
+  constructor(island: IslandData) {
+    this.pages = arrivalPages(island);
+    this.element = element('div', { class: 'arrival', attributes: { 'aria-live': 'polite' }, onClick: () => this.advance() },
       this.page,
-      button({ label: 'Skip', kind: 'quiet', class: 'arrival__skip', onPress: () => { this.phase = 'finished'; } }));
+      button({ label: 'Skip intro', kind: 'quiet', class: 'arrival__skip', onPress: () => { this.hasFinished = true; } }));
     this.drawPage();
   }
 
-  get isFinished(): boolean { return this.phase === 'finished'; }
+  get isFinished(): boolean { return this.hasFinished; }
 
-  /** What the camera should look at: the ferry, then the man it has left behind. */
-  get subject(): { x: number; y: number } {
-    const { ferryBerth, playerStart } = this.island;
-    return this.phase === 'pages' ? ferryBerth : { x: playerStart.x + 0.5, y: playerStart.y + 0.5 };
+  /** Call every frame. */
+  update(seconds: number): void {
+    this.writing.update(seconds);
+    setShown(this.prompt, this.writing.isComplete);
   }
 
-  update(view: WorldView, seconds: number): void {
-    if (this.phase === 'pages') {
-      this.secondsOnPage += seconds;
-      if (this.secondsOnPage > SECONDS_PER_PAGE) this.turnPage();
-    } else if (this.phase === 'departure' && this.departure.update(view, seconds)) {
-      this.phase = 'finished';
-    }
-  }
-
-  private turnPage(): void {
-    if (this.phase !== 'pages') return;
-    this.pageIndex++;
-    this.secondsOnPage = 0;
-    if (this.pageIndex < this.pages.length) {
-      this.drawPage();
+  /** What a tap does. */
+  advance(): void {
+    if (!this.writing.isComplete) {
+      this.writing.complete();
       return;
     }
-    this.phase = 'departure';
-    this.element.classList.add('is-watching');
-    fillWith(this.page);
+    this.pageIndex++;
+    if (this.pageIndex < this.pages.length) this.drawPage();
+    else this.hasFinished = true;
   }
 
   private drawPage(): void {
     const { heading, text } = this.pages[this.pageIndex]!;
-    fillWith(this.page, element('div', { class: 'arrival__text' },
-      element('h2', { text: heading }), paragraphs(text), element('p', { class: 'arrival__hint', text: 'Tap to go on' })));
+    this.writing = new RevealingText(text);
+    setShown(this.prompt, false);
+    fillWith(this.page, element('div', { class: 'arrival__text' }, element('h2', { text: heading }), this.writing.element));
+    this.page.append(this.prompt);
   }
 }

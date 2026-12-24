@@ -1,5 +1,5 @@
 /**
- * The player's preferences for this device: picture quality and sound levels.
+ * The player's preferences for this device: picture quality, sound levels and the camera.
  * They are kept apart from the saved game, and anything may subscribe to changes.
  * (Difficulty is part of the game itself; see src/sim/difficulty.ts.)
  */
@@ -18,6 +18,9 @@ export interface Settings {
   ambienceVolume: number;
   effectsVolume: number;
   musicVolume: number;
+  /** How the player last left the camera: closeness (1 is the usual framing, null is never set) and quarter turns. */
+  cameraZoom: number | null;
+  cameraTurns: number;
 }
 
 type Listener = (settings: Settings, previous: Settings) => void;
@@ -49,7 +52,7 @@ export class SettingsStore {
 
 function defaultSettings(): Settings {
   const isPhone = Math.min(window.innerWidth, window.innerHeight) < PHONE_WIDTH;
-  return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7 };
+  return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7, cameraZoom: null, cameraTurns: 0 };
 }
 
 function loadSettings(): Settings {

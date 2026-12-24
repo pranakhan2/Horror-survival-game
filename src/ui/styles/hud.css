@@ -71,7 +71,7 @@
 .banner__content--danger .banner__title { color: #f4b09c; }
 @keyframes banner { from { opacity: 0; } 12%, 78% { opacity: 1; } to { opacity: 0; } }
 
-.curtain { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 40px; background: #05090b; opacity: 0; visibility: hidden; transition: opacity 1.1s, visibility 0s 1.1s; pointer-events: auto; }
+.curtain { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 34px; align-items: center; justify-content: center; padding: 40px; background: #05090b; opacity: 0; visibility: hidden; transition: opacity 1.1s, visibility 0s 1.1s; pointer-events: auto; }
 .curtain.is-down { opacity: 1; visibility: visible; transition: opacity 0.7s; }
 .curtain.is-sudden { transition: none; }
 .curtain__text { max-width: 30em; font: italic 22px/1.5 var(--display); text-align: center; color: #cfc6ad; }

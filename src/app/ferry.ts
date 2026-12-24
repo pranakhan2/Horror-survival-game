@@ -13,7 +13,7 @@ export function isFerryAtDock(state: GameState): boolean {
   return state.flags[FLAGS.ferryArrived] === true;
 }
 
-/** Backs the ferry away from the dock into the fog. Call `update` each frame until it returns true. */
+/** Backs the ferry away from the dock into the fog. Play goes on meanwhile. Call `update` each frame until it returns true. */
 export class FerryDeparture {
   private elapsed = 0;
 

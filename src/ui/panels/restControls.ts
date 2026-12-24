@@ -20,7 +20,7 @@ export function restControls(ui: UiContext): HTMLElement {
     if (!ui.attempt(result)) return;
     ui.panels.closeSheet();
     const line = SLEEP_LINES[Math.floor(ui.game.state.clockMinutes) % SLEEP_LINES.length]!;
-    void ui.curtain.play({ text: line, isSudden: false });
+    void ui.curtain.play({ text: line });
   };
   return element('div', { class: 'actions' }, ...REST_CHOICES.map(({ hours, label }) => button({ label, icon: 'moon', onPress: () => sleep(hours) })));
 }

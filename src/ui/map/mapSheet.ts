@@ -11,13 +11,11 @@ import { paintChart } from './cartography';
 import { drawCompass, drawHomeMark, drawLabels, drawNeatLine, drawPersonMark, drawPlayerArrow, drawQuestMark, type MapLabel } from './mapMarks';
 import { paintUnexplored } from './unexplored';
 
-/** Zoom limit, relative to the whole island just fitting. */
-const MOST_ZOOM = 6;
+/** Closest zoom, in CSS pixels per tile. The furthest, at which the map opens, just fits the whole island. */
+const CLOSEST_SCALE = 28;
 const ZOOM_STEP = 1.5;
 /** How near a tap must land to a place, in CSS pixels. */
 const TAP_REACH = 38;
-/** How much of the island shows when the map opens, in tiles. */
-const OPENING_VIEW_TILES = 95;
 
 /** Painting the chart takes a moment, so the last island's is kept. */
 let paintedChart: { seed: string; chart: HTMLCanvasElement } | null = null;
@@ -56,7 +54,7 @@ export function createMapSheet(ui: UiContext): Sheet {
   });
   const limitScale = (scale: number): number => {
     const fitting = Math.min(canvas.clientWidth, canvas.clientHeight) / island.size;
-    return Math.min(fitting * MOST_ZOOM, Math.max(fitting, scale));
+    return Math.min(CLOSEST_SCALE, Math.max(fitting, scale));
   };
   const limitCentre = (value: number, visiblePixels: number): number => {
     const half = Math.min(island.size / 2, visiblePixels / 2 / camera.scale);
@@ -82,7 +80,6 @@ export function createMapSheet(ui: UiContext): Sheet {
   const draw = (): void => {
     const { clientWidth: width, clientHeight: height } = canvas;
     if (width === 0 || height === 0) return;
-    if (camera.scale === 0) camera.scale = Math.min(width, height) / OPENING_VIEW_TILES;
     camera.scale = limitScale(camera.scale);
     camera.x = limitCentre(camera.x, width);
     camera.y = limitCentre(camera.y, height);
@@ -104,7 +101,9 @@ export function createMapSheet(ui: UiContext): Sheet {
       if (!['resident', 'follower', 'met'].includes(survivor.status)) continue;
       drawPersonMark(pen, toScreen({ x: survivor.tile.x + 0.5, y: survivor.tile.y + 0.5 }));
     }
-    const labels = known.map((site): MapLabel => {
+    // The places that matter most are named first, and so keep their names when there is no room for all.
+    const importance = (site: Site): number => (site.id === selected?.id ? 3 : questSites.has(site.id) ? 2 : site.id === island.landmarks.familyHome || site.id === island.landmarks.village ? 1 : 0);
+    const labels = [...known].sort((a, b) => importance(b) - importance(a)).map((site): MapLabel => {
       const place = toScreen(site.centre);
       const isHome = site.id === island.landmarks.familyHome;
       if (isHome) drawHomeMark(pen, place);

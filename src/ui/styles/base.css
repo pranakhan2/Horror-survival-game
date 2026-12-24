@@ -95,3 +95,7 @@ button { touch-action: manipulation; }
   border: 1px solid var(--text-soft);
   background: var(--surface);
 }
+
+/* Under anything that waits for the player to have read it. */
+.tap-prompt { font: 600 17px/1.3 var(--sans); color: var(--accent); animation: waiting 2.4s ease-in-out infinite; }
+@keyframes waiting { 50% { opacity: 0.55; } }

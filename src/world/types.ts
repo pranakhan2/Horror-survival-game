@@ -277,6 +277,12 @@ export interface IslandData {
   familyHomeBuildingId: number;
   /** Where the player stands after driving off the ferry (on the dock). */
   playerStart: GridPoint;
+  /**
+   * Where the player's own car stands on the dock, in tile units, and its heading in radians
+   * (a multiple of a quarter turn). The car is about 2.6 tiles long and 1 wide; world
+   * generation marks the three tiles under it as blocked so nothing walks through it.
+   */
+  playerCar: { x: number; y: number; rotation: number };
   /** Where the docked ferry is drawn, in tile units, and its heading in radians. */
   ferryBerth: { x: number; y: number; rotation: number };
   /** The correct order in which to touch the rune stones (glyph numbers). */

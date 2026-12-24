@@ -23,8 +23,10 @@ export interface Card {
   label: string;
   className?: string;
   content: HTMLElement;
-  /** Whether tapping outside or pressing Escape puts it away. */
+  /** Whether Escape puts it away. */
   isDismissible: boolean;
+  /** Whether a tap outside does too. Off for anything to be read, which a stray tap must not lose. */
+  closesOnOutsideTap?: boolean;
   onClose?: () => void;
 }
 
@@ -39,6 +41,8 @@ interface QueuedCard {
 }
 
 const LEAVING_MILLISECONDS = 160;
+/** A card may appear under a finger already on its way down; it takes no taps until this has passed. */
+const SETTLING_MILLISECONDS = 350;
 
 export class PanelHost {
   private readonly sheetLayer = element('div', { class: 'layer layer--sheet' });
@@ -175,9 +179,10 @@ export class PanelHost {
       const frame = element('section', {
         class: `card ${card.className ?? ''}`.trim(), attributes: { role: 'dialog', 'aria-label': card.label, tabindex: '-1' },
       }, card.content);
-      const scrim = element('div', { class: 'scrim scrim--dark', onClick: () => { if (card.isDismissible) this.closeCard(); } });
+      const scrim = element('div', { class: 'scrim scrim--dark', onClick: () => { if (card.closesOnOutsideTap) this.closeCard(); } });
+      frame.inert = true;
+      window.setTimeout(() => { frame.inert = false; frame.focus({ preventScroll: true }); }, SETTLING_MILLISECONDS);
       this.cardLayer.append(scrim, frame);
-      frame.focus({ preventScroll: true });
     }
   }
 }

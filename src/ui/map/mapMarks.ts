@@ -14,7 +14,11 @@ export interface MapLabel {
   isSelected: boolean;
 }
 
-/** Writes place names in letter-spaced capitals. A name that would run over an earlier one steps down or up out of its way. */
+/**
+ * Writes place names in letter-spaced capitals. A name
+ * that would run over an earlier one steps down or up out of its way; where there is no room at
+ * all a dot stands for it, until the player zooms in or taps it.
+ */
 export function drawLabels(pen: CanvasRenderingContext2D, labels: readonly MapLabel[], mapWidth: number): void {
   pen.save();
   pen.letterSpacing = '1.4px';
@@ -32,7 +36,11 @@ export function drawLabels(pen: CanvasRenderingContext2D, labels: readonly MapLa
     const x = isInView ? Math.min(mapWidth - halfWidth - 6, Math.max(halfWidth + 6, place.x)) : place.x;
     const isClear = (y: number): boolean =>
       written.every((other) => Math.abs(other.y - y) >= LABEL_HEIGHT || Math.abs(other.x - x) >= other.halfWidth + halfWidth + 4);
-    const step = [0, 1, -1, 2, -2].find((candidate) => isClear(place.y + candidate * LABEL_HEIGHT)) ?? 0;
+    const step = [0, 1, -1, 2, -2].find((candidate) => isClear(place.y + candidate * LABEL_HEIGHT));
+    if (step === undefined) {
+      drawDot(pen, place);
+      continue;
+    }
     const y = place.y + step * LABEL_HEIGHT;
     written.push({ x, y, halfWidth });
     pen.fillStyle = isSelected ? LAMPLIGHT : INK;
@@ -40,6 +48,14 @@ export function drawLabels(pen: CanvasRenderingContext2D, labels: readonly MapLa
     pen.fillText(text, x, y);
   }
   pen.restore();
+}
+
+function drawDot(pen: CanvasRenderingContext2D, { x, y }: GridPoint): void {
+  pen.beginPath();
+  pen.arc(x, y, 3.5, 0, Math.PI * 2);
+  pen.fillStyle = INK;
+  pen.stroke();
+  pen.fill();
 }
 
 /** The double ruled border of a printed chart. */

@@ -8,7 +8,7 @@ import { Site, SiteKind, Terrain } from '../world/types';
 import { DockPlan, IslandDraft } from './draft';
 import { clamp } from './noise';
 import { PlaceNamer } from './names';
-import { OCEAN_MARGIN, TerrainPlan } from './terrain';
+import { OCEAN_MARGIN, TerrainPlan } from './coast';
 
 /** How far the pier reaches out from the shore, in tiles. */
 export const PIER_LENGTH = 12;

@@ -1,66 +1,49 @@
 /**
- * Sculpts the bare island: coastline, heights and biomes, before anyone lived there.
+ * Sculpts the bare island: heights, water and biomes, before anyone lived there.
  *
- * The coast starts as a wobbly circle with one bay (for the ferry dock), a headland
- * (for the lighthouse) and a few coves, then noise roughens it. Heights grow with
- * distance from the sea, so shores are gentle except where cliffs are wanted.
+ * Heights grow with distance from the sea, so shores are gentle except where cliffs are
+ * wanted. A rocky ridge, an inland lake, a great marsh and a deep wood give each region
+ * its own character.
  */
-import { DIRECTION_VECTORS, Direction, GridPoint } from '../core/grid';
+import type { GridPoint } from '../core/grid';
 import type { Rng } from '../core/rng';
 import { Terrain } from '../world/types';
-import { IslandDraft, ORTHOGONAL_STEPS } from './draft';
+import { TerrainPlan, angleBetween, carveCoastline, measureCoastDistance, planTerrain } from './coast';
+import { IslandDraft, ORTHOGONAL_STEPS, forEachTileInCircle } from './draft';
 import { NoiseField, bell, clamp, mix, smoothstep } from './noise';
-
-/** Tiles of guaranteed deep water along every map edge. */
-export const OCEAN_MARGIN = 7;
-
-/** Typical distance from the island's middle to its coast, in tiles. */
-const BASE_RADIUS = 62;
-/** How much further the coast reaches towards the map's corners. */
-const CORNER_STRETCH = 0.16;
-/** How far (tiles) noise pushes the coastline in and out. */
-const COAST_ROUGHNESS = 11;
-/** Average extra distance (tiles) the coast keeps from the ocean margin, varying from none to twice this. */
-const EDGE_WAVER = 2.5;
-const BAY_DEPTH = 13;
-const HEADLAND_REACH = 17;
 
 const DEEPEST_SEA_FLOOR = -4;
 const SHALLOWS_WIDTH = 2.5;
 const BEACH_WIDTH = 3;
+/** Extra tiles of sand at the middle of the long beach, and its angular width in radians. */
+const LONG_BEACH_EXTRA_WIDTH = 4.5;
+const LONG_BEACH_SPREAD = 0.26;
 const MAXIMUM_ELEVATION = 10;
+/** Heights above this are compressed, so hills meeting hills never exceed the maximum. */
+const HEIGHT_COMPRESSION_START = 6.5;
 /** Height of a full sea cliff above the ground that would otherwise be there. */
 const SEA_CLIFF_HEIGHT = 2.6;
 /** A height step between neighbouring tiles larger than this is an impassable cliff. */
 const CLIFF_STEP = 0.8;
 
-const MARSH_SHARE_OF_LAND = 0.09;
+const LAKE_MINIMUM_RADIUS = 8;
+const LAKE_MAXIMUM_RADIUS = 11;
+/** Land climbs away from the lake no faster than this per tile. */
+const LAKE_BANK_SLOPE = 0.32;
+const LAKE_BED_SLOPE = 0.22;
+const LAKE_SHORE_ELEVATION = 0.15;
+
+const MARSH_SHARE_OF_LAND = 0.1;
 const MARSH_ELEVATION = 0.18;
 const MARSH_POOL_ELEVATION = -0.12;
 /** Share of the ground fit for trees that becomes forest. */
-const FOREST_SHARE_OF_FERTILE_LAND = 0.58;
+const FOREST_SHARE_OF_FERTILE_LAND = 0.55;
 /** Ground above this height is mostly bare rock. */
 const BARE_ROCK_ELEVATION = 6;
 
 /** Values in the marsh mask returned by `sinkMarshes`. */
 const MARSH_GROUND = 1;
 const MARSH_POOL = 2;
-
-/** The large-scale decisions that later steps (dock, lighthouse) rely on. */
-export interface TerrainPlan {
-  /** Side of the map the ferry arrives from. */
-  dockDirection: Direction;
-  dockAngle: number;
-  headlandAngle: number;
-}
-
-interface CoastFeature {
-  angle: number;
-  /** Angular width in radians. */
-  width: number;
-  /** Tiles added to (or cut from) the coast radius. */
-  reach: number;
-}
 
 interface Hill {
   centre: GridPoint;
@@ -72,129 +55,12 @@ interface Hill {
 export function sculptTerrain(draft: IslandDraft, rng: Rng): TerrainPlan {
   const plan = planTerrain(rng);
   carveCoastline(draft, plan, rng.fork('coast'));
-  measureCoastDistance(draft);
   raiseHeights(draft, plan, rng.fork('heights'));
+  digLake(draft, plan, rng.fork('lake'));
   const marsh = sinkMarshes(draft, rng.fork('marsh'));
-  classifyTerrain(draft, marsh, rng.fork('biomes'));
+  classifyTerrain(draft, plan, marsh, rng.fork('biomes'));
   blockImpassableTerrain(draft);
   return plan;
-}
-
-function planTerrain(rng: Rng): TerrainPlan {
-  const dockDirection = rng.pick<Direction>(['north', 'east', 'south', 'west']);
-  const outward = DIRECTION_VECTORS[dockDirection];
-  const dockAngle = Math.atan2(outward.y, outward.x) + rng.range(-0.12, 0.12);
-  const side = rng.chance(0.5) ? 1 : -1;
-  return { dockDirection, dockAngle, headlandAngle: dockAngle + side * rng.range(1.15, 2.3) };
-}
-
-/** Smallest signed difference between two angles. */
-export function angleBetween(a: number, b: number): number {
-  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
-}
-
-function carveCoastline(draft: IslandDraft, plan: TerrainPlan, rng: Rng): void {
-  const roughness = new NoiseField(rng);
-  const features = planCoastFeatures(plan, rng);
-  const wobbles = [2, 3, 4, 5].map((waves) => ({
-    waves, strength: rng.range(0.02, 0.17 / waves + 0.02), phase: rng.range(0, Math.PI * 2),
-  }));
-  const middle = draft.size / 2;
-
-  for (let y = 0; y < draft.size; y++) {
-    for (let x = 0; x < draft.size; x++) {
-      const edgeDistance = Math.min(x, y, draft.size - 1 - x, draft.size - 1 - y);
-      if (edgeDistance < OCEAN_MARGIN) continue;
-
-      const angle = Math.atan2(y - middle, x - middle);
-      let radius = BASE_RADIUS * (1 + CORNER_STRETCH * Math.sin(2 * angle) ** 2);
-      for (const wobble of wobbles) radius *= 1 + wobble.strength * Math.cos(wobble.waves * angle + wobble.phase);
-      for (const feature of features) radius += feature.reach * bell(angleBetween(angle, feature.angle), feature.width);
-
-      const roughened = radius + roughness.layered(x / 21, y / 21, 4) * COAST_ROUGHNESS;
-      // Where the island presses against the map's edge, waver the limit so the shore is never a ruled line.
-      const edgeWaver = (1 + roughness.layered(x / 9 + 50, y / 9 + 50, 2)) * EDGE_WAVER;
-      const roomToEdge = edgeDistance - OCEAN_MARGIN - edgeWaver;
-      const inland = Math.min(roughened - Math.hypot(x - middle, y - middle), roomToEdge);
-      if (inland > 0) draft.insideCoast[draft.index(x, y)] = 1;
-    }
-  }
-  keepOnlyMainIsland(draft);
-}
-
-function planCoastFeatures(plan: TerrainPlan, rng: Rng): CoastFeature[] {
-  const landmarkFeatures: CoastFeature[] = [
-    { angle: plan.dockAngle, width: 0.26, reach: -BAY_DEPTH },
-    { angle: plan.headlandAngle, width: 0.15, reach: HEADLAND_REACH },
-  ];
-  const coves = Array.from({ length: rng.int(3, 5) }, () => ({
-    angle: rng.range(0, Math.PI * 2), width: rng.range(0.08, 0.2), reach: -rng.range(9, 20),
-  }));
-  const harmlessCoves = coves.filter((cove) =>
-    landmarkFeatures.every((feature) => Math.abs(angleBetween(cove.angle, feature.angle)) > 0.55));
-  return [...landmarkFeatures, ...harmlessCoves];
-}
-
-/** Drops stray islets and fills enclosed lakes, leaving one solid landmass. */
-function keepOnlyMainIsland(draft: IslandDraft): void {
-  const middle = Math.floor(draft.size / 2);
-  const mainland = floodSameValue(draft, draft.index(middle, middle));
-  const openSea = floodSameValue(draft, 0);
-  for (let tile = 0; tile < draft.tileCount; tile++) {
-    if (draft.insideCoast[tile] === 1) draft.insideCoast[tile] = mainland[tile]!;
-    else draft.insideCoast[tile] = openSea[tile] ? 0 : 1;
-  }
-}
-
-/** Marks every tile connected to `start` that shares its land-or-sea value. */
-function floodSameValue(draft: IslandDraft, start: number): Uint8Array {
-  const marked = new Uint8Array(draft.tileCount);
-  const value = draft.insideCoast[start];
-  const queue = [start];
-  marked[start] = 1;
-  while (queue.length > 0) {
-    const tile = queue.pop()!;
-    const x = tile % draft.size;
-    const y = (tile - x) / draft.size;
-    for (const step of ORTHOGONAL_STEPS) {
-      if (!draft.contains(x + step.x, y + step.y)) continue;
-      const next = draft.index(x + step.x, y + step.y);
-      if (marked[next] || draft.insideCoast[next] !== value) continue;
-      marked[next] = 1;
-      queue.push(next);
-    }
-  }
-  return marked;
-}
-
-/** Two-pass distance transform across the coastline, in both directions. */
-function measureCoastDistance(draft: IslandDraft): void {
-  const { size, coastDistance, insideCoast } = draft;
-  coastDistance.fill(size);
-  const relaxFrom = (x: number, y: number, stepX: number, stepY: number, stepLength: number): void => {
-    if (!draft.contains(x + stepX, y + stepY)) return;
-    const tile = draft.index(x, y);
-    const neighbour = draft.index(x + stepX, y + stepY);
-    const isSameSide = insideCoast[tile] === insideCoast[neighbour];
-    const throughNeighbour = isSameSide ? coastDistance[neighbour]! + stepLength : stepLength;
-    if (throughNeighbour < coastDistance[tile]!) coastDistance[tile] = throughNeighbour;
-  };
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      relaxFrom(x, y, -1, 0, 1);
-      relaxFrom(x, y, 0, -1, 1);
-      relaxFrom(x, y, -1, -1, Math.SQRT2);
-      relaxFrom(x, y, 1, -1, Math.SQRT2);
-    }
-  }
-  for (let y = size - 1; y >= 0; y--) {
-    for (let x = size - 1; x >= 0; x--) {
-      relaxFrom(x, y, 1, 0, 1);
-      relaxFrom(x, y, 0, 1, 1);
-      relaxFrom(x, y, 1, 1, Math.SQRT2);
-      relaxFrom(x, y, -1, 1, Math.SQRT2);
-    }
-  }
 }
 
 function raiseHeights(draft: IslandDraft, plan: TerrainPlan, rng: Rng): void {
@@ -214,17 +80,21 @@ function raiseHeights(draft: IslandDraft, plan: TerrainPlan, rng: Rng): void {
       }
       const angle = Math.atan2(y - middle, x - middle);
       const shore = Math.min(fromCoast, 5) * 0.11;
-      const inlandShare = smoothstep(3, 19, fromCoast);
-      const rollingHeight = clamp(0.9 + rolling.layered(x / 26, y / 26, 3) * 2, 0, 4);
+      const inlandShare = smoothstep(3, 21, fromCoast);
+      const rollingHeight = clamp(0.9 + rolling.layered(x / 28, y / 28, 3) * 2, 0, 4);
       let hillHeight = 0;
       for (const hill of hills) {
         hillHeight += hill.height * bell(Math.hypot(x - hill.centre.x, y - hill.centre.y), hill.width);
       }
 
-      const nearBay = bell(angleBetween(angle, plan.dockAngle), 0.32);
-      const nearHeadland = bell(angleBetween(angle, plan.headlandAngle), 0.2);
+      const nearBay = bell(angleBetween(angle, plan.dockAngle), 0.24);
+      const nearHeadland = bell(angleBetween(angle, plan.headlandAngle), 0.14);
+      const nearSecondHeadland = bell(angleBetween(angle, plan.secondHeadlandAngle), 0.14);
+      const nearBeach = bell(angleBetween(angle, plan.beachAngle), LONG_BEACH_SPREAD);
+      const nearIslet = bell(Math.hypot(x - draft.isletCentre.x, y - draft.isletCentre.y), 16);
       const cliffPresence = clamp(
-        smoothstep(0.02, 0.4, cliffs.sample(x / 25, y / 25)) + nearHeadland * 0.8 - nearBay * 1.5, 0, 1);
+        smoothstep(0.02, 0.4, cliffs.sample(x / 25, y / 25)) + (nearHeadland + nearSecondHeadland) * 0.8
+          - (nearBay + nearBeach + nearIslet) * 1.5, 0, 1);
       const inlandFade = 1 - 0.6 * smoothstep(8, 26, fromCoast);
       const seaCliff = SEA_CLIFF_HEIGHT * cliffPresence * smoothstep(0, 2.5, fromCoast) * inlandFade;
 
@@ -232,36 +102,108 @@ function raiseHeights(draft: IslandDraft, plan: TerrainPlan, rng: Rng): void {
       const highland = smoothstep(2.6, 4.6, inlandHeight);
       const crag = 1.5 * highland * smoothstep(0, 0.1, crags.sample(x / 17, y / 17));
 
-      draft.elevation[tile] = Math.min(MAXIMUM_ELEVATION, shore + inlandHeight + seaCliff + crag);
+      draft.elevation[tile] = compressHeight(shore + inlandHeight + seaCliff + crag);
     }
   }
 }
 
-/** One rocky peak and a few lower hills, the peak kept away from the ferry's bay. */
+/** Leaves ordinary heights alone and squeezes the tallest under the maximum. */
+function compressHeight(height: number): number {
+  if (height <= HEIGHT_COMPRESSION_START) return height;
+  const headroom = MAXIMUM_ELEVATION - HEIGHT_COMPRESSION_START;
+  return HEIGHT_COMPRESSION_START + headroom * (1 - Math.exp(-(height - HEIGHT_COMPRESSION_START) / headroom));
+}
+
+/** A rocky ridge running across the interior from a high peak, and scattered lower hills. */
 function planHills(plan: TerrainPlan, size: number, rng: Rng): Hill[] {
   const middle = size / 2;
   const hillAt = (angle: number, fromMiddle: number, height: number, width: number): Hill => ({
     centre: { x: middle + Math.cos(angle) * fromMiddle, y: middle + Math.sin(angle) * fromMiddle }, height, width,
   });
-  const peakAngle = plan.dockAngle + Math.PI + rng.range(-1.7, 1.7);
-  const hills = [hillAt(peakAngle, rng.range(8, 34), rng.range(5.8, 7), rng.range(11, 13))];
-  const lowerHillCount = rng.int(3, 5);
+  // The ridge stays on the half of the island away from the ferry.
+  const peak = hillAt(plan.dockAngle + Math.PI + rng.range(-1.3, 1.3), rng.range(0.15, 0.4) * middle, rng.range(5.5, 6.8), rng.range(11, 13));
+  const hills = [peak];
+  const ridgeAngle = rng.range(0, Math.PI * 2);
+  const ridgeBend = rng.range(-0.25, 0.25);
+  const ridgeSteps = rng.int(3, 5);
+  const ridgeSpacing = 14;
+  let summit = peak.centre;
+  for (let step = 1; step <= ridgeSteps; step++) {
+    const heading = ridgeAngle + ridgeBend * step;
+    summit = { x: summit.x + Math.cos(heading) * ridgeSpacing, y: summit.y + Math.sin(heading) * ridgeSpacing };
+    hills.push({ centre: summit, height: rng.range(2.6, 4), width: rng.range(8, 10) });
+  }
+  const lowerHillCount = rng.int(6, 9);
   for (let i = 0; i < lowerHillCount; i++) {
-    hills.push(hillAt(rng.range(0, Math.PI * 2), rng.range(15, 50), rng.range(1.2, 3.2), rng.range(8, 13)));
+    hills.push(hillAt(rng.range(0, Math.PI * 2), rng.range(0.2, 0.8) * middle, rng.range(1.2, 3.4), rng.range(8, 14)));
   }
   return hills;
+}
+
+/** Digs one lake into low ground inland, with banks that slope gently down to it. */
+function digLake(draft: IslandDraft, plan: TerrainPlan, rng: Rng): void {
+  const outline = new NoiseField(rng);
+  const radius = rng.range(LAKE_MINIMUM_RADIUS, LAKE_MAXIMUM_RADIUS);
+  const centre = chooseLakeCentre(draft, plan, radius, rng);
+  draft.lakeCentre = centre;
+  const bankReach = radius + MAXIMUM_ELEVATION / LAKE_BANK_SLOPE;
+  forEachTileInCircle(centre, bankReach, (x, y) => {
+    if (!draft.isLand(x, y)) return;
+    const tile = draft.index(x, y);
+    const angle = Math.atan2(y - centre.y, x - centre.x);
+    const shoreRadius = radius * (1 + outline.sample(Math.cos(angle) * 1.3 + 9, Math.sin(angle) * 1.3 + 9) * 0.5);
+    const fromShore = Math.hypot(x - centre.x, y - centre.y) - shoreRadius;
+    if (fromShore <= 0) {
+      draft.lakeWater[tile] = 1;
+      draft.elevation[tile] = Math.max(-2, -0.15 + fromShore * LAKE_BED_SLOPE);
+    } else {
+      draft.elevation[tile] = Math.min(draft.elevation[tile]!, LAKE_SHORE_ELEVATION + fromShore * LAKE_BANK_SLOPE);
+    }
+  });
+  for (let tile = 0; tile < draft.tileCount; tile++) {
+    if (draft.lakeWater[tile] === 1) draft.insideCoast[tile] = 0;
+  }
+  // From here on, "coast" includes the lake shore, so nothing is laid out in the water.
+  measureCoastDistance(draft);
+}
+
+/** The lowest of several inland spots, well away from the sea and the ferry's road. */
+function chooseLakeCentre(draft: IslandDraft, plan: TerrainPlan, radius: number, rng: Rng): GridPoint {
+  const middle = draft.size / 2;
+  const candidateCount = 40;
+  let best: GridPoint = { x: Math.round(middle), y: Math.round(middle) };
+  let lowest = Infinity;
+  for (let candidate = 0; candidate < candidateCount; candidate++) {
+    const angle = plan.dockAngle + rng.range(0.7, Math.PI * 2 - 0.7);
+    const fromMiddle = rng.range(0.1, 0.62) * middle;
+    const tile = { x: Math.round(middle + Math.cos(angle) * fromMiddle), y: Math.round(middle + Math.sin(angle) * fromMiddle) };
+    const index = draft.index(tile.x, tile.y);
+    if (!draft.isLand(tile.x, tile.y) || draft.coastDistance[index]! < radius * 1.5 + 8) continue;
+    if (draft.elevation[index]! >= lowest) continue;
+    lowest = draft.elevation[index]!;
+    best = tile;
+  }
+  return best;
 }
 
 /** Presses the wettest lowlands flat and returns a mask of marsh ground and marsh pools. */
 function sinkMarshes(draft: IslandDraft, rng: Rng): Uint8Array {
   const wetness = new NoiseField(rng);
   const poolNoise = new NoiseField(rng);
+  // One region is favoured strongly, so that there is always a true marsh and not only puddles.
+  const heartAngle = rng.range(0, Math.PI * 2);
+  const heartDistance = rng.range(0.35, 0.6) * (draft.size / 2);
+  const heart = {
+    x: draft.size / 2 + Math.cos(heartAngle) * heartDistance, y: draft.size / 2 + Math.sin(heartAngle) * heartDistance,
+  };
+  const heartReach = 20;
   const scores = new Float32Array(draft.tileCount).fill(-Infinity);
   for (let tile = 0; tile < draft.tileCount; tile++) {
     if (draft.insideCoast[tile] === 0 || draft.coastDistance[tile]! < 4) continue;
     const x = tile % draft.size;
     const y = Math.floor(tile / draft.size);
-    scores[tile] = wetness.layered(x / 24, y / 24, 2) - draft.elevation[tile]! * 0.28;
+    scores[tile] = wetness.layered(x / 26, y / 26, 2) - draft.elevation[tile]! * 0.28
+      + bell(Math.hypot(x - heart.x, y - heart.y), heartReach) * 0.7;
   }
   const threshold = scoreThreshold(scores, MARSH_SHARE_OF_LAND);
   const marsh = new Uint8Array(draft.tileCount);
@@ -286,9 +228,14 @@ function scoreThreshold(scores: Float32Array, share: number): number {
   return scored[Math.floor(scored.length * (1 - share))] ?? Infinity;
 }
 
-function classifyTerrain(draft: IslandDraft, marsh: Uint8Array, rng: Rng): void {
+function classifyTerrain(draft: IslandDraft, plan: TerrainPlan, marsh: Uint8Array, rng: Rng): void {
   const woods = new NoiseField(rng);
   const stones = new NoiseField(rng);
+  const middle = draft.size / 2;
+  // The deep wood fills much of the interior; its heart lies off-centre.
+  const woodsAngle = rng.range(0, Math.PI * 2);
+  const woodsHeart = { x: middle + Math.cos(woodsAngle) * middle * 0.3, y: middle + Math.sin(woodsAngle) * middle * 0.3 };
+  const woodsReach = 32;
   const forestScores = new Float32Array(draft.tileCount).fill(-Infinity);
 
   for (let y = 0; y < draft.size; y++) {
@@ -297,6 +244,8 @@ function classifyTerrain(draft: IslandDraft, marsh: Uint8Array, rng: Rng): void 
       const fromCoast = draft.coastDistance[tile]!;
       const height = draft.elevation[tile]!;
       const stoniness = stones.layered(x / 9, y / 9, 2);
+      const nearLongBeach = bell(angleBetween(Math.atan2(y - middle, x - middle), plan.beachAngle), LONG_BEACH_SPREAD);
+      const sandReach = BEACH_WIDTH + stoniness * 1.6 + nearLongBeach * LONG_BEACH_EXTRA_WIDTH;
       if (draft.insideCoast[tile] === 0) {
         draft.terrain[tile] = fromCoast <= SHALLOWS_WIDTH ? Terrain.ShallowWater : Terrain.DeepWater;
       } else if (marsh[tile] === MARSH_POOL) {
@@ -305,14 +254,15 @@ function classifyTerrain(draft: IslandDraft, marsh: Uint8Array, rng: Rng): void 
         draft.terrain[tile] = Terrain.Cliff;
       } else if (marsh[tile] === MARSH_GROUND) {
         draft.terrain[tile] = Terrain.Marsh;
-      } else if (height < 0.9 && fromCoast < BEACH_WIDTH + stoniness * 1.6) {
+      } else if (height < 0.9 + nearLongBeach * 0.4 && fromCoast < sandReach) {
         draft.terrain[tile] = Terrain.Beach;
       } else if (height + stoniness * 2 > BARE_ROCK_ELEVATION || (stoniness > 0.55 && height > 2)) {
         draft.terrain[tile] = Terrain.Rock;
       } else {
         draft.terrain[tile] = Terrain.Grass;
         const exposure = Math.max(0, 7 - fromCoast) * 0.12;
-        forestScores[tile] = woods.layered(x / 22, y / 22, 3) - exposure;
+        forestScores[tile] = woods.layered(x / 24, y / 24, 3) - exposure
+          + bell(Math.hypot(x - woodsHeart.x, y - woodsHeart.y), woodsReach) * 0.6;
       }
     }
   }

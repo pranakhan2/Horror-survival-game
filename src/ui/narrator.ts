@@ -93,7 +93,7 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
     }),
     events.on('playerCollapsed', ({ cause }) => {
       panels.closeSheet();
-      void curtain.play({ text: COLLAPSE_LINES[cause], holdMilliseconds: 3200, isSudden: true });
+      void curtain.play({ text: COLLAPSE_LINES[cause], isSudden: true });
     }),
     events.on('gameEnded', () => panels.withdrawCards(INCIDENT_TAG)),
   ];

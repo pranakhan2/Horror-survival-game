@@ -40,7 +40,7 @@ export function codeLockCard(ui: UiContext, interactableId: number): CardFactory
     show();
 
     return {
-      label: 'Combination lock', className: 'card--dial', isDismissible: true,
+      label: 'Combination lock', className: 'card--dial', isDismissible: true, closesOnOutsideTap: true,
       content: element('div', { class: 'card__content' },
         element('h2', { class: 'card__title', text: interactableName(interactable) }), dial, remark,
         element('div', { class: 'keypad' }, ...DIAL_KEYS.map((key) => button({

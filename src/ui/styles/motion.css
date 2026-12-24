@@ -1,6 +1,6 @@
 /* For anyone who has asked their device for less movement. */
 @media (prefers-reduced-motion: reduce) {
-  .sheet, .card, .scrim, .arrival__text, .epilogue, .title-picture__fog, .title-picture__beam, .title-picture__lamp, .loading__lamp,
+  .sheet, .card, .scrim, .arrival__text, .tap-prompt, .epilogue, .title-picture__fog, .title-picture__beam, .title-picture__lamp, .loading__lamp,
   .dial.is-refused, #scene.is-shaken { animation: none; }
   .floating { animation-name: fade-in-place; }
   .meter__fill { transition: none; }

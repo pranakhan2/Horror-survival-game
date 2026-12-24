@@ -3,7 +3,7 @@
  * changed, lights up where the player can go, and decides what a tap means.
  */
 import type { Stage } from '../../app/stage';
-import { type GridPoint, sameTile } from '../../core/grid';
+import { type GridPoint, distance, sameTile } from '../../core/grid';
 import type { PickResult } from '../../render/api';
 import {
   type MovementOption, attackableTargets, combatAimedAttack, combatAttack, combatMove, combatShove, combatSummary, combatThrow, isPlayerTurn,
@@ -20,6 +20,8 @@ import { TargetLabels } from './targetLabels';
 import { TurnOrder } from './turnOrder';
 
 const PLAIN_ATTACK: CombatMode = { type: 'attack', aimed: false };
+/** At most this many steps carry a warning: the nearest, which are the likeliest to be taken. */
+const MOST_WARNINGS = 28;
 /** Burning ground is rekindled this often, in seconds, for as long as it burns. */
 const SECONDS_BETWEEN_FLAMES = 1.1;
 
@@ -33,6 +35,8 @@ export class CombatHud {
   private movement: MovementOption[] = [];
   /** A step that would earn the player a blow, waiting for a second tap. */
   private riskyStep: { tile: GridPoint; label: WorldLabel } | null = null;
+  /** Small signs over the ground that costs a blow to reach. */
+  private warnings: WorldLabel[] = [];
   private secondsUntilFlames = 0;
 
   constructor(private readonly ui: UiContext, private readonly stage: Stage, private readonly worldLabels: WorldLabels) {
@@ -127,8 +131,8 @@ export class CombatHud {
   }
 
   /**
-   * Red is kept for enemies within reach. Ground that costs a blow to reach looks like any
-   * other, since beside an enemy that is most of it; the first tap on such a tile says so.
+   * Red is kept for enemies within reach. Ground that costs a blow to reach is coloured like
+   * any other and carries a small sign, and the first tap on it says what the sign means.
    */
   private highlight(): void {
     const { context } = this.ui.game;
@@ -137,6 +141,21 @@ export class CombatHud {
     const reachable = this.mode.type === 'throw' ? throwableTiles(context, this.mode.item) : this.movement.map((option) => option.tile);
     const attackable = isAttacking ? attackableTargets(context).map((option) => option.tile) : [];
     this.stage.view.setHighlights({ reachable, attackable, path: [], hover: null });
+    this.warn();
+  }
+
+  private warn(): void {
+    this.forgetWarnings();
+    const { tile: here } = this.ui.game.state.player;
+    const risky = this.movement.filter((option) => option.provokes).sort((a, b) => distance(a.tile, here) - distance(b.tile, here));
+    this.warnings = risky.slice(0, MOST_WARNINGS).map(({ tile }) => this.worldLabels.add({
+      content: element('div', { class: 'risk-mark' }, icon('warning')), x: tile.x + 0.5, y: tile.y + 0.5, height: 0,
+    }));
+  }
+
+  private forgetWarnings(): void {
+    this.warnings.forEach((label) => this.worldLabels.remove(label));
+    this.warnings = [];
   }
 
   private feedFlames(seconds: number): void {
@@ -150,6 +169,7 @@ export class CombatHud {
     this.shown = '';
     this.mode = PLAIN_ATTACK;
     this.forgetRiskyStep();
+    this.forgetWarnings();
     this.targetLabels.clear();
     this.actionBar.close();
     setShown(this.element, false);

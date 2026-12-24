@@ -55,8 +55,13 @@ export class IslandDraft {
 
   /** 1 for every tile inside the coastline, including marsh pools. */
   readonly insideCoast = new Uint8Array(this.tileCount);
-  /** Distance in tiles from land to the sea, or from sea to the land. */
+  /** Distance in tiles from land to the nearest open water (sea or lake), or from water to land. */
   readonly coastDistance = new Float32Array(this.tileCount);
+  /** 1 for the fresh water of the inland lake, which is not inside the coast either. */
+  readonly lakeWater = new Uint8Array(this.tileCount);
+  lakeCentre: GridPoint = { x: 0, y: 0 };
+  /** Middle of the tidal islet. */
+  isletCentre: GridPoint = { x: 0, y: 0 };
   /** 1 where nothing may ever stand: roads, doorsteps, build plots. */
   readonly keepWalkable = new Uint8Array(this.tileCount);
   /** 1 where the ground is claimed by a building, yard, field or plot, so nothing else is laid out there. */
@@ -80,7 +85,7 @@ export class IslandDraft {
     return this.contains(x, y) ? this.terrain[this.index(x, y)]! : Terrain.DeepWater;
   }
 
-  /** True for any tile within the coastline. */
+  /** True for any tile within the coastline and outside the lake. */
   isLand(x: number, y: number): boolean {
     return this.contains(x, y) && this.insideCoast[this.index(x, y)] === 1;
   }

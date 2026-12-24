@@ -1,12 +1,13 @@
 /** Moves between the title, the loading screen and the game itself. */
 import { Game } from '../game/game';
-import { deleteStoredGame, hasSavedGame, loadStoredGame } from '../game/saveSlot';
+import { deleteStoredGame, loadStoredGame } from '../game/saveSlot';
 import { nextPaint } from '../ui/dom';
 import { ReadingMarks } from '../ui/readingMarks';
 import { createErrorScreen } from '../ui/screens/error';
 import { createLoadingScreen } from '../ui/screens/loading';
 import { type NewGameChoices, createTitleScreen } from '../ui/screens/title';
 import { GameSession } from './gameSession';
+import { type SavedGameStatus, savedGameStatus } from './savedGame';
 import { SettingsStore } from './settings';
 
 declare global {
@@ -16,15 +17,18 @@ declare global {
   }
 }
 
+const UNREADABLE_SAVE_NOTICE = 'The island has changed since you last played, so your old game can no longer be opened. Please start a new one.';
+
 export class App {
   private readonly settings = new SettingsStore();
   private session: GameSession | null = null;
 
   constructor(private readonly sceneRoot: HTMLElement, private readonly interfaceRoot: HTMLElement) {}
 
-  showTitle(notice?: string): void {
+  showTitle(savedGame: SavedGameStatus = savedGameStatus()): void {
     this.interfaceRoot.replaceChildren(createTitleScreen({
-      hasSavedGame: hasSavedGame(), settings: this.settings, notice,
+      hasSavedGame: savedGame === 'playable', settings: this.settings,
+      notice: savedGame === 'unreadable' ? UNREADABLE_SAVE_NOTICE : undefined,
       onContinue: () => void this.continueGame(),
       onBegin: (choices) => void this.beginGame(choices),
     }));
@@ -41,7 +45,7 @@ export class App {
     await this.showLoading();
     const game = loadStoredGame();
     if (!game) {
-      this.showTitle('The last game could not be read. It may be from an older version.');
+      this.showTitle('unreadable');
       return;
     }
     this.play(() => game, false);

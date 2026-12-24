@@ -12,5 +12,6 @@ const LINES = [
 export function createLoadingScreen(): HTMLElement {
   return element('div', { class: 'loading', attributes: { role: 'status' } },
     element('div', { class: 'loading__lamp' }),
-    element('div', { class: 'loading__lines' }, ...LINES.map((text, index) => element('p', { text, variables: { '--order': index } }))));
+    element('div', { class: 'loading__lines' }, ...LINES.map((text, index) => element('p', { text, variables: { '--order': index } }))),
+    element('p', { class: 'hint', text: 'Making the island. This can take several seconds.' }));
 }

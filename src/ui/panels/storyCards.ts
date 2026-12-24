@@ -35,7 +35,7 @@ export function storyChoiceCard(ui: UiContext): CardFactory {
     const choices = ui.story.availableStoryChoices();
     if (choices.length === 0) return null;
     return {
-      label: 'A decision', className: 'card--choice', isDismissible: true,
+      label: 'A decision', className: 'card--choice', isDismissible: true, closesOnOutsideTap: true,
       content: element('div', { class: 'card__content' },
         element('h2', { class: 'card__title', text: 'What will you do?' }),
         element('div', { class: 'choices scroll' }, ...choices.map((choice) => element('button', {
@@ -50,7 +50,7 @@ export function storyChoiceCard(ui: UiContext): CardFactory {
 /** Asks before doing something that cannot be taken back. */
 export function confirmCard(question: string, detail: string, confirmLabel: string, onConfirm: () => void): CardFactory {
   return (close) => ({
-    label: question, className: 'card--confirm', isDismissible: true,
+    label: question, className: 'card--confirm', isDismissible: true, closesOnOutsideTap: true,
     content: element('div', { class: 'card__content' },
       element('h2', { class: 'card__title', text: question }), element('p', { class: 'prose', text: detail }),
       element('div', { class: 'actions actions--centred' },

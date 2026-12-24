@@ -3,7 +3,6 @@
  * on the dock, and whatever has been built on the family home's plots.
  */
 import * as THREE from 'three';
-import { NEIGHBOUR_STEPS, inBounds, rectCentre, tileIndex } from '../../core/grid';
 import type { StructureKind } from '../../content/ids';
 import { SEA_LEVEL } from '../../world/types';
 import type { IslandData } from '../../world/types';
@@ -82,29 +81,12 @@ export class SetPieces {
     freeGeometries(this.group);
   }
 
-  /** Parks the car on a free tile beside where the player starts, pointing towards the village. */
+  /** Draws the player's car where world generation parked it (those tiles are blocked to walkers). */
   private parkCar(): void {
-    const { island } = this;
-    const { playerStart } = island;
-    const village = island.sites[island.landmarks.village];
-    const inland = village?.centre ?? rectCentre({ x: 0, y: 0, w: island.size, h: island.size });
-    const heading = new THREE.Vector2(inland.x - playerStart.x, inland.y - playerStart.y).normalize();
-    // Prefer standing beside the player rather than blocking the way inland.
-    const freeSteps = NEIGHBOUR_STEPS
-      .filter(({ x, y }) => {
-        const tileX = playerStart.x + x;
-        const tileY = playerStart.y + y;
-        return inBounds(island.size, tileX, tileY) && island.blocked[tileIndex(island.size, tileX, tileY)] === 0;
-      })
-      .sort((a, b) => Math.abs(a.x * heading.x + a.y * heading.y) - Math.abs(b.x * heading.x + b.y * heading.y));
-    const step = freeSteps[0];
-    if (!step) return;
-    const x = playerStart.x + step.x + 0.5;
-    const y = playerStart.y + step.y + 0.5;
+    const { x, y, rotation } = this.island.playerCar;
     const car = bakedGroup(bakeModel(this.models.createCar(), this.materials, {}));
     car.position.set(x, this.ground.surfaceAt(x, y), y);
-    // Line up with the dock: whichever compass direction is closest to inland.
-    car.rotation.y = Math.round(Math.atan2(heading.x, heading.y) / (Math.PI / 2)) * (Math.PI / 2);
+    car.rotation.y = rotation;
     this.group.add(car);
   }
 }
