@@ -36,14 +36,15 @@ export const ITEM_IDS = [
 export type ItemId = (typeof ITEM_IDS)[number];
 
 /**
- * The things that came through when the ritual failed.
- *  fogwalker    – a drowned islander that shambles out of the mist. Common, slow.
- *  thrall       – a cultist whose mind did not survive. Uses tools as weapons.
- *  gaunt_hound  – fast, hunts in packs, weak alone.
- *  mire_lurker  – waits half-submerged in marsh and shallows; ambushes.
- *  whisperer    – drifting thing that attacks the mind from range (sanity damage).
- *  tide_horror  – a hulking shape on the coast. Avoid until well armed.
- *  unraveled    – what the cult's leader became. Guards the ritual site.
+ * The island's creatures. Ids are internal; the names shown to the player and the
+ * fiction behind each are in docs/LORE.md.
+ *  fogwalker    – "the Changed": islanders whose sea-change the fog has forced. Common, slow.
+ *  thrall       – an Acolyte of the Third Oath whose mind did not survive the rite.
+ *  gaunt_hound  – a Ghoul from under the cemetery: fast, hunts in packs, weak alone.
+ *  mire_lurker  – Shoggoth-spawn waiting half-submerged in marsh and shallows; ambushes.
+ *  whisperer    – a Colour from outside: drifts, attacks the mind from range (sanity damage).
+ *  tide_horror  – a full-grown Deep One on the coast. Avoid until well armed.
+ *  unraveled    – the Hierophant, caught in the half-open gate. Guards the ritual site.
  */
 export const MONSTER_KINDS = [
   'fogwalker', 'thrall', 'gaunt_hound', 'mire_lurker', 'whisperer', 'tide_horror', 'unraveled',

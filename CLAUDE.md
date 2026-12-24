@@ -5,6 +5,11 @@ A slow-burn, procedurally generated island horror game. Isometric 3D in the brow
 The player arrives by ferry for an uncle's funeral and finds the island fogbound
 and overrun after a cult ritual went wrong.
 
+## Fiction
+
+The game is set in Lovecraft's own mythos, as a quiet sequel to *The Shadow over Innsmouth*.
+`docs/LORE.md` is the lore bible: all player-facing text, names and visual motifs must agree with it.
+
 ## Commands
 
 - `npm run dev`: dev server
