@@ -29,7 +29,8 @@ export interface GameEventMap {
   itemCrafted: { item: ItemId; quantity: number };
   containerOpened: { interactableId: number };       // UI shows the loot panel
   noteRead: { interactableId: number; title: string; text: string };
-  deviceUsed: { interactableId: number };            // a device was tapped; the story system decides what happens
+  /** The player reached an interactable and used it. Containers are handled by gameplay; notes and devices by the story system. */
+  interactableUsed: { interactableId: number };
   deviceActivated: { interactableId: number };       // a device changed state (generator started, lamp lit...)
   codeLockPrompt: { interactableId: number };        // UI shows a keypad
 

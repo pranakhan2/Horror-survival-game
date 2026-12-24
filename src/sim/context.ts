@@ -25,6 +25,9 @@ export interface SimSystem {
   populate?(context: SimContext): void;
   /** New game and loaded game: subscribe to events. Must not change state. */
   attach?(context: SimContext): void;
-  /** Called every frame while exploring (never during combat). `seconds` is real time elapsed. */
+  /**
+   * Called every frame with the real time elapsed. Systems that should pause during
+   * a fight (the clock, roaming, the storyteller) check `state.combat` themselves.
+   */
   update?(context: SimContext, seconds: number): void;
 }
