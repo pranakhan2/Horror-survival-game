@@ -11,7 +11,7 @@
  */
 import type { GridPoint } from '../core/grid';
 import type { ItemStack } from '../content/defs';
-import type { ItemId, MonsterKind, StructureKind } from '../content/ids';
+import type { BackgroundId, ItemId, MonsterKind, PerkId, StructureKind } from '../content/ids';
 import type { DifficultyLevel } from './difficulty';
 
 // ---------------------------------------------------------------------------
@@ -75,6 +75,14 @@ export interface PlayerState extends Mover {
   followerId: number | null;
   /** Interactable the player is walking towards and will use on arrival, if any. */
   pendingInteractableId: number | null;
+
+  // Light role-playing progression. Experience comes mostly from discovery, not killing.
+  background: BackgroundId;
+  level: number;
+  experience: number;
+  /** Perks earned by levelling but not yet chosen. */
+  unspentPerkPoints: number;
+  perks: PerkId[];
 }
 
 // ---------------------------------------------------------------------------
@@ -269,6 +277,43 @@ export interface CombatState {
   turnIndex: number;
   /** Action points the acting combatant has left this turn. */
   actionPointsLeft: number;
+  /** Stances taken with leftover action points; each lasts until that combatant's next turn. */
+  stances: { who: CombatantRef; stance: CombatStance }[];
+  /** Lingering conditions on combatants. */
+  conditions: { who: CombatantRef; condition: CombatCondition; roundsLeft: number }[];
+  /** Tiles on fire (from a molotov or flare): they hurt and deter whatever enters. */
+  burningTiles: { tile: GridPoint; roundsLeft: number }[];
+}
+
+/**
+ *  guarding – watching an approach: a free attack on the first enemy to come within reach.
+ *  braced   – set to receive: takes less damage and cannot be knocked off balance.
+ */
+export type CombatStance = 'guarding' | 'braced';
+
+/**
+ *  bleeding  – loses a little health each round.
+ *  burning   – loses health each round until it leaves the fire or it burns out.
+ *  staggered – fewer action points next turn.
+ *  afraid    – will not approach; tries to get away (monsters facing fire or the Elder Sign).
+ */
+export type CombatCondition = 'bleeding' | 'burning' | 'staggered' | 'afraid';
+
+// ---------------------------------------------------------------------------
+// Fortifications: boarding up a building from the inside
+// ---------------------------------------------------------------------------
+
+/**
+ * Any building can be turned into a shelter. A barred door keeps everything out
+ * (and the player in, until he unbars it); boarded windows stop things outside
+ * from seeing in, and the light from showing. Monsters that know the player is
+ * inside batter the door until it gives. At the family home these also count
+ * towards the base's defence.
+ */
+export interface BuildingFortification {
+  /** 0 = no barricade; otherwise how much battering the door barricade can still take (up to 100, more for a carpenter). */
+  doorStrength: number;
+  windowsBoarded: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -317,6 +362,8 @@ export interface GameState {
   discoveredSites: number[];
   /** One byte per tile: 1 once the player has seen it. */
   explored: Uint8Array;
+  /** Keyed by building id; absent means the building is as it was found. */
+  fortifications: Record<number, BuildingFortification>;
   /** Glyphs touched so far at the standing stones, in order. */
   runeSequence: number[];
 

@@ -85,12 +85,12 @@ export const PALETTE = {
   carPaint: [0x6f7f78, 0x8a7a58, 0x6d4a42, 0x5a6b7c],
 
   // Clothing
-  funeralSuit: 0x2a2c33,
-  overcoat: 0x3b3a3d,
+  funeralSuit: 0x33353d,
+  overcoat: 0x4b4a50,
   shirtWhite: 0xc9c7bf,
-  cultRobe: 0x44685c,     // the Third Oath's sea-green
-  cultRobeDark: 0x2a443d,
-  hierophantRobe: 0x2f4f58,
+  cultRobe: 0x55806f,     // the Third Oath's sea-green
+  cultRobeDark: 0x355a50,
+  hierophantRobe: 0x3f6470,
   innsmouthGold: 0xcfc598, // whitish gold, not quite any earthly alloy
   sundayDress: [0x7d7f8c, 0x8d7a72, 0x6e7d74, 0x4a4c55],
   denim: 0x46546a,
@@ -107,11 +107,11 @@ export const PALETTE = {
   deepOneScaleDark: 0x2c4540,
   deepOneBelly: 0xb4bba4,
   unblinkingEye: 0xd8d29a,
-  slime: [0x101a1c, 0x16282a, 0x221f33, 0x14302a],
-  slimeSheen: 0x3f5f68,
+  slime: [0x1c2a2e, 0x24403f, 0x352f4c, 0x1f4539],
+  slimeSheen: 0x6f8f9a,
   /** Hues the Colour out of Space drifts between; none of them occurs elsewhere on the island. */
-  outsideHues: [0xe05cc0, 0x9be06a, 0xb48cff, 0xf0a0c8],
-  yogSothothGlobes: [0x8fd8d0, 0xc79ae0, 0xe0d3a0, 0x86a8e8],
+  outsideHues: [0xe03cb8, 0x86e048, 0x9a68ff, 0xf078b0],
+  yogSothothGlobes: [0x4fc8bc, 0xa65ad0, 0xd8b85c, 0x4f7fe0],
 
   // Creatures
   monsterFlesh: 0x56666a,   // drowned grey

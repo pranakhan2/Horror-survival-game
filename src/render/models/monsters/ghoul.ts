@@ -172,16 +172,16 @@ export function poseGhoul(rig: Rig, animation: AnimationName, time: number): voi
     case 'dormant': {
       // Squatting over something, gnawing
       const gnaw = Math.sin(time * 6) * Math.max(0, Math.sin(time * 0.9));
-      rig.move(BODY_JOINT, 0, -0.14, 0.02);
-      rig.turn('torso', 0.12 + gnaw * 0.03);
+      rig.move(BODY_JOINT, 0, -0.2, 0.02);
+      rig.turn('torso', 0.2 + gnaw * 0.03);
       rig.turn('head', 0.75 + gnaw * 0.1);
       rig.turn('jaw', gnaw * 0.18);
       for (const [side, sign] of SIDES) {
-        rig.turn(`${side}Thigh`, -0.42, 0, sign * 0.2);
-        rig.turn(`${side}Shin`, 0.66);
-        rig.turn(`${side}Hoof`, -0.24);
-        rig.turn(`${side}UpperArm`, 0.1, 0, sign * -0.1);
-        rig.turn(`${side}Forearm`, -0.95);
+        rig.turn(`${side}Thigh`, -0.62, 0, sign * 0.28);
+        rig.turn(`${side}Shin`, 0.95);
+        rig.turn(`${side}Hoof`, -0.33);
+        rig.turn(`${side}UpperArm`, 0.35, 0, sign * -0.15);
+        rig.turn(`${side}Forearm`, -1.5);
       }
       break;
     }

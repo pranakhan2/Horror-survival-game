@@ -46,8 +46,8 @@ export function sculptColour(): RigTemplate {
     for (let flake = 0; flake < 14; flake++) {
       const angle = sculptor.rng.range(0, Math.PI * 2);
       const reach = Math.sqrt(sculptor.rng.next()) * 0.42;
-      const size = sculptor.rng.range(0.05, 0.12);
-      sculptor.lump([size, 0.018, size * 0.8], sculptor.rng.pick([PALETTE.ash, PALETTE.stone, PALETTE.concrete]), { at: [Math.cos(angle) * reach, 0.012, Math.sin(angle) * reach], turn: [0, angle, 0], wobble: 0.012 });
+      const size = sculptor.rng.range(0.035, 0.085);
+      sculptor.lump([size, 0.012, size * 0.8], sculptor.rng.pick([PALETTE.ash, PALETTE.stone, PALETTE.concrete]), { at: [Math.cos(angle) * reach, 0.012, Math.sin(angle) * reach], turn: [0, angle, 0], wobble: 0.005 });
     }
   });
   return rig;

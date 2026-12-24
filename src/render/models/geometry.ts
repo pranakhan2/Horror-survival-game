@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import type { Rng } from '../../core/rng';
-import { createSurfaceMesh, type SurfaceKind } from './materials';
+import { createSurfaceMesh, VEILED_SURFACES, type SurfaceKind } from './materials';
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 export type Vec2 = readonly [x: number, y: number];
@@ -31,6 +31,12 @@ export interface PartOptions {
   topColour?: number;
 }
 
+export interface StrutOptions extends PartOptions {
+  sides?: number;
+  /** Leaves out the end caps when they would be buried or too small to see. */
+  isOpenEnded?: boolean;
+}
+
 /** How a finished model is toned before it becomes meshes. */
 export interface FinishOptions {
   /** Brightness at ground level, 0..1. Fakes contact shadow and grime. 1 disables it. */
@@ -39,6 +45,7 @@ export interface FinishOptions {
   groundShadeHeight?: number;
 }
 
+const UNCAPPED_STRUT_RADIUS = 0.022;
 const DEFAULT_MOTTLE = 0.09;
 const DEFAULT_GROUND_SHADE = 0.68;
 const DEFAULT_GROUND_SHADE_HEIGHT = 0.55;
@@ -129,9 +136,9 @@ export class Sculptor {
 
   /**
    * Spins a profile of (radius, height) points, listed bottom to top, around the vertical axis.
-   * `stretch` squashes the result along x and z, for oval bodies. Ends are capped.
+   * `stretch` squashes the result along x and z, for oval bodies. Ends are capped unless `isOpenEnded`.
    */
-  lathe(profile: readonly Vec2[], sides: number, colour: number, options: PartOptions & { stretch?: Vec2 } = {}): void {
+  lathe(profile: readonly Vec2[], sides: number, colour: number, options: PartOptions & { stretch?: Vec2; isOpenEnded?: boolean } = {}): void {
     const [stretchX, stretchZ] = options.stretch ?? [1, 1];
     const vertices: Vec3[] = [];
     const rings: number[][] = profile.map(([radius, height]) => {
@@ -157,8 +164,7 @@ export class Sculptor {
         faces.push([lower[side]!, upper[side]!, upper[next]!, lower[next]!]);
       }
     }
-    faces.push(rings[0]!);
-    faces.push([...rings[rings.length - 1]!].reverse());
+    if (!options.isOpenEnded) faces.push(rings[0]!, [...rings[rings.length - 1]!].reverse());
     this.mesh(vertices, faces, colour, options);
   }
 
@@ -170,8 +176,11 @@ export class Sculptor {
     this.mesh(vertices, template.faces, colour, { wobble: averageRadius * 0.14, ...options });
   }
 
-  /** A straight strut from one point to another, thickening or thinning along the way. */
-  strut(from: Vec3, to: Vec3, startRadius: number, endRadius: number, colour: number, options: PartOptions & { sides?: number } = {}): void {
+  /**
+   * A straight strut from one point to another, thickening or thinning along the way.
+   * Thin ones are left open-ended by default: nobody can see the caps, and wires and twigs are many.
+   */
+  strut(from: Vec3, to: Vec3, startRadius: number, endRadius: number, colour: number, options: StrutOptions = {}): void {
     const start = new THREE.Vector3(...from);
     const direction = new THREE.Vector3(...to).sub(start);
     const length = direction.length();
@@ -179,12 +188,13 @@ export class Sculptor {
     const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
     const euler = new THREE.Euler().setFromQuaternion(quaternion);
     this.within({ at: from, turn: [euler.x, euler.y, euler.z] }, () => {
-      this.tube(startRadius, endRadius, length, options.sides ?? 4, colour, options);
+      const isOpenEnded = options.isOpenEnded ?? startRadius < UNCAPPED_STRUT_RADIUS;
+      this.lathe([[startRadius, 0], [endRadius, length]], options.sides ?? 4, colour, { ...options, isOpenEnded });
     });
   }
 
   /** A chain of struts through several points, tapering from the first radius to the last. */
-  limb(points: readonly Vec3[], startRadius: number, endRadius: number, colour: number, options: PartOptions & { sides?: number } = {}): void {
+  limb(points: readonly Vec3[], startRadius: number, endRadius: number, colour: number, options: StrutOptions = {}): void {
     const segments = points.length - 1;
     const radiusAt = (index: number): number => startRadius + ((endRadius - startRadius) * index) / segments;
     for (let index = 0; index < segments; index++) {
@@ -238,7 +248,7 @@ export class Sculptor {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(buffer.positions, 3));
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(buffer.normals, 3));
-      geometry.setAttribute('color', new THREE.Float32BufferAttribute(buffer.colours, 3));
+      geometry.setAttribute('color', VEILED_SURFACES.has(surface) ? createVeilColours(buffer.colours) : new THREE.Float32BufferAttribute(buffer.colours, 3));
       geometry.computeBoundingSphere();
       group.add(createSurfaceMesh(surface, geometry));
     }
@@ -363,6 +373,13 @@ function pushTriangle(buffer: TriangleBuffer, a: THREE.Vector3, b: THREE.Vector3
     buffer.normals.push(normal.x, normal.y, normal.z);
     buffer.colours.push(colour.r, colour.g, colour.b);
   }
+}
+
+/** For veils of light, turns each colour's brightness into opacity: dim facets are thin rather than grey. */
+function createVeilColours(colours: readonly number[]): THREE.Float32BufferAttribute {
+  const withOpacity: number[] = [];
+  for (let offset = 0; offset < colours.length; offset += 3) withOpacity.push(1, 1, 1, colours[offset]!);
+  return new THREE.Float32BufferAttribute(withOpacity, 4);
 }
 
 function darkenTowardsGround(buffer: TriangleBuffer, finish: FinishOptions): void {

@@ -10,6 +10,7 @@
  *   roof=off               hide roofs to see interiors
  *   night=1                night light with lamps
  *   zoom=1.5  turn=0.8     closer camera; camera heading in radians
+ *   spread=1.4             more room between exhibits
  *   labels=off
  * `window.galleryReady` turns true after the first frame; `window.galleryReport` lists triangle counts.
  */
@@ -49,6 +50,7 @@ const isNight = parameters.has('night');
 const zoom = Number(parameters.get('zoom') ?? 1);
 const cameraHeading = Number(parameters.get('turn') ?? Math.PI / 4);
 const only = parameters.get('only')?.split(',') ?? null;
+const spread = Number(parameters.get('spread') ?? 1);
 const library = createModelLibrary();
 
 const ANIMATIONS: readonly AnimationName[] = ['idle', 'walk', 'attack', 'hurt', 'die', 'dormant'];
@@ -172,15 +174,22 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.75;
 document.body.append(renderer.domElement);
 
 const fogColour = isNight ? PALETTE.fogNight : PALETTE.fogDay;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(fogColour);
 
-const exhibits = collectExhibits().filter((exhibit) => only === null || only.some((term) => exhibit.label.includes(term)));
+const exhibits = collectExhibits().filter((exhibit) => only === null || only.some((term) => exhibit.label.includes(term)))
+  .map((exhibit) => ({ ...exhibit, size: exhibit.size * spread }));
+
+/** Ground hidden behind an exhibit when seen from the camera's height, measured from its centre. */
+function depthHiddenBehind({ object, size }: Exhibit): number {
+  const height = Math.max(0, new THREE.Box3().setFromObject(object).max.y);
+  return Math.max(size / 2, height / Math.tan(VIEW_ANGLE) + size * 0.15);
+}
 
 /** Packs exhibits into rows that read left to right on screen, nearest row last. */
 function layOut(): { width: number; depth: number } {
@@ -190,19 +199,26 @@ function layOut(): { width: number; depth: number } {
   const near = new THREE.Vector3(Math.sin(cameraHeading), 0, Math.cos(cameraHeading));
   let along = 0;
   let down = 0;
-  let rowDepth = 0;
+  let row: Exhibit[] = [];
   const placements: { exhibit: Exhibit; along: number; down: number }[] = [];
+  /** Settles how much depth the current row needs, so that tall exhibits do not hide the row behind. */
+  const closeRow = (): void => {
+    const behind = Math.max(...row.map(depthHiddenBehind));
+    for (const placement of placements) if (row.includes(placement.exhibit)) placement.down += behind;
+    down += behind + Math.max(...row.map(({ size }) => size / 2));
+    along = 0;
+    row = [];
+  };
   for (const exhibit of exhibits) {
     if (along + exhibit.size > rowWidth + 0.01) {
-      along = 0;
-      down += rowDepth;
-      rowDepth = 0;
+      closeRow();
     }
-    placements.push({ exhibit, along: along + exhibit.size / 2, down: down + exhibit.size / 2 });
+    placements.push({ exhibit, along: along + exhibit.size / 2, down });
     along += exhibit.size;
-    rowDepth = Math.max(rowDepth, exhibit.size);
+    row.push(exhibit);
   }
-  const depth = down + rowDepth;
+  closeRow();
+  const depth = down;
   for (const placement of placements) {
     const { object } = placement.exhibit;
     object.position.copy(right).multiplyScalar(placement.along - rowWidth / 2).addScaledVector(near, placement.down - depth / 2);

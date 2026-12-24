@@ -135,6 +135,7 @@ function refusalFor(ctx: SimContext, id: ChoiceId, device: DeviceSpot): string |
   switch (id) {
     case 'perform_ritual':
       if (!hasPieces) return CHOICE_REFUSALS.fragments;
+      if (state.storyteller.mainStoryStage !== 'the_choice' && !flagSet(state, FLAGS.altarKnown)) return CHOICE_REFUSALS.ignorance;
       return hierophantBars(ctx) ? CHOICE_REFUSALS.hierophant : null;
     case 'face_hierophant':
       if (!hasPieces) return CHOICE_REFUSALS.fragments;

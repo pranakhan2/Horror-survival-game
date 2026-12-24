@@ -96,13 +96,14 @@ function extractFaces(mesh: THREE.Mesh, materialIndex: number): THREE.BufferGeom
   for (const name of ['position', 'normal', 'color']) {
     const attribute = flat.getAttribute(name);
     if (!attribute) continue;
-    const values = new Float32Array(count * 3);
+    const { itemSize } = attribute; // colours may carry opacity as a fourth component
+    const values = new Float32Array(count * itemSize);
     for (let i = 0; i < count; i++) {
-      values[i * 3] = attribute.getX(start + i);
-      values[i * 3 + 1] = attribute.getY(start + i);
-      values[i * 3 + 2] = attribute.getZ(start + i);
+      for (let component = 0; component < itemSize; component++) {
+        values[i * itemSize + component] = attribute.getComponent(start + i, component);
+      }
     }
-    geometry.setAttribute(name, new THREE.BufferAttribute(values, 3));
+    geometry.setAttribute(name, new THREE.BufferAttribute(values, itemSize));
   }
   if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
   if (flat !== source) flat.dispose();
@@ -113,25 +114,27 @@ function extractFaces(mesh: THREE.Mesh, materialIndex: number): THREE.BufferGeom
 function bakeColours(geometry: THREE.BufferGeometry, base: THREE.Color, usesVertexColours: boolean): void {
   const count = geometry.getAttribute('position').count;
   const existing = usesVertexColours ? geometry.getAttribute('color') : undefined;
-  const colours = new Float32Array(count * 3);
+  const itemSize = existing?.itemSize ?? 3;
+  const colours = new Float32Array(count * itemSize);
   for (let i = 0; i < count; i++) {
-    colours[i * 3] = base.r * (existing ? existing.getX(i) : 1);
-    colours[i * 3 + 1] = base.g * (existing ? existing.getY(i) : 1);
-    colours[i * 3 + 2] = base.b * (existing ? existing.getZ(i) : 1);
+    colours[i * itemSize] = base.r * (existing ? existing.getX(i) : 1);
+    colours[i * itemSize + 1] = base.g * (existing ? existing.getY(i) : 1);
+    colours[i * itemSize + 2] = base.b * (existing ? existing.getZ(i) : 1);
+    if (itemSize === 4) colours[i * itemSize + 3] = existing!.getW(i);
   }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, itemSize));
 }
 
 /** Mirrored parts come out inside-out; swapping two corners of each triangle puts them right. */
 function flipWinding(geometry: THREE.BufferGeometry): void {
   for (const name of ['position', 'normal', 'color']) {
     const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
-    const values = attribute.array;
-    for (let i = 0; i < values.length; i += 9) {
-      for (let axis = 0; axis < 3; axis++) {
-        const swapped = values[i + axis]!;
-        values[i + axis] = values[i + 3 + axis]!;
-        values[i + 3 + axis] = swapped;
+    const { array: values, itemSize } = attribute;
+    for (let i = 0; i < values.length; i += itemSize * 3) {
+      for (let component = 0; component < itemSize; component++) {
+        const swapped = values[i + component]!;
+        values[i + component] = values[i + itemSize + component]!;
+        values[i + itemSize + component] = swapped;
       }
     }
   }

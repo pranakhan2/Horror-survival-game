@@ -36,8 +36,8 @@ interface LampLook {
 
 const LAMP_LOOKS: Record<LampSize, LampLook> = {
   candle: { haloSize: 1.5, haloAlpha: 0.3, poolRadius: 1.6, poolAlpha: 0.2, lightIntensity: 1.6, lightReach: 4.5 },
-  lamp: { haloSize: 4.2, haloAlpha: 0.42, poolRadius: 3.4, poolAlpha: 0.3, lightIntensity: 9, lightReach: 9 },
-  window: { haloSize: 2.4, haloAlpha: 0.26, poolRadius: 2, poolAlpha: 0.24, lightIntensity: 3, lightReach: 5 },
+  lamp: { haloSize: 3.6, haloAlpha: 0.36, poolRadius: 3.2, poolAlpha: 0.24, lightIntensity: 9, lightReach: 9 },
+  window: { haloSize: 1.8, haloAlpha: 0.2, poolRadius: 1.8, poolAlpha: 0.17, lightIntensity: 2.2, lightReach: 5 },
   beacon: { haloSize: 9, haloAlpha: 0.7, poolRadius: 4, poolAlpha: 0.3, lightIntensity: 40, lightReach: 18 },
 };
 

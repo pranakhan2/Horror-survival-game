@@ -48,6 +48,10 @@ export interface BuildingModel {
   roof: THREE.Object3D | null;
   /** Local positions of windows and lamps that should glow at night. */
   lightPoints: THREE.Vector3[];
+  /** Planks and furniture heaped across the inside of the door; shown while the door is barred. Null for ruins. */
+  doorBarricade: THREE.Object3D | null;
+  /** Rough boards nailed over every window; shown while the windows are boarded. Null for ruins. */
+  windowBoards: THREE.Object3D | null;
 }
 
 /** How many distinct looks `createProp` offers per kind; variants beyond this wrap around. */
@@ -155,6 +159,8 @@ export interface WorldView {
   setInteractableState(id: number, state: { opened?: boolean; activated?: boolean; removed?: boolean }): void;
   /** Adds, replaces or removes the structure drawn on a build plot. */
   setStructure(plotId: number, kind: StructureKind | null): void;
+  /** Shows a building's door barricade and window boards; boarded windows no longer glow at night. */
+  setBuildingFortification(buildingId: number, state: { doorBarred: boolean; windowsBoarded: boolean }): void;
   /** Shows or hides the ferry at its berth (it leaves after dropping the player off). */
   setFerryVisible(visible: boolean): void;
   /** Places the ferry explicitly (tile units, radians); used by the arrival sequence. */

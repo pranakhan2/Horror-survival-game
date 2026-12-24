@@ -3,7 +3,7 @@
  * the UI, renderer, audio and other systems subscribe to the ones they care about.
  */
 import type { GridPoint } from '../core/grid';
-import type { ItemId, MonsterKind, StructureKind } from '../content/ids';
+import type { ItemId, MonsterKind, PerkId, StructureKind } from '../content/ids';
 import type { CombatantRef, GameState } from './types';
 
 /** Colours a line in the on-screen message log. */
@@ -74,6 +74,17 @@ export interface GameEventMap {
 
   /** On gentler difficulties, reaching zero health or sanity: the player blacked out and woke somewhere safe. */
   playerCollapsed: { cause: 'health' | 'sanity'; wokeAt: GridPoint };
+
+  // Fortifications
+  barricadeBuilt: { buildingId: number; part: 'door' | 'windows' };
+  barricadeRemoved: { buildingId: number; part: 'door' | 'windows' };
+  barricadeBattered: { buildingId: number; strengthLeft: number };
+  barricadeBroken: { buildingId: number };
+
+  // Progression
+  experienceGained: { amount: number; reason: string };
+  levelGained: { level: number };
+  perkChosen: { perk: PerkId };
 
   // End of game
   gameEnded: { ending: NonNullable<GameState['ending']> };

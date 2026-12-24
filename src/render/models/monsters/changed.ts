@@ -191,6 +191,8 @@ export function poseChanged(rig: Rig, animation: AnimationName, time: number): v
     }
     case 'die':
       poseCollapse(rig, time / 1.2);
+      // These arms are longer than a man's; keep them on top of the ground
+      rig.turn('leftUpperArm', 0, 0, easeBetween(time, 0.4, 1) * 0.7);
       break;
     case 'dormant': {
       // Kneeling, face to the ground, rocking as if at prayer

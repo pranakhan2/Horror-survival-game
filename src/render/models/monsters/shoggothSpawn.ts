@@ -47,6 +47,7 @@ const PSEUDOPODS: readonly { at: Vec3; heading: number; length: number }[] = [
   { at: [0.42, 0.14, -0.2], heading: 1.9, length: 0.16 },
 ];
 const POD_SEGMENTS = 4;
+const POD_RADIUS = 0.115;
 
 export function sculptShoggothSpawn(lookIndex: number): RigTemplate {
   const rig = new RigTemplate(new Rng(1931 + lookIndex));
@@ -79,12 +80,14 @@ export function sculptShoggothSpawn(lookIndex: number): RigTemplate {
     let parent = 'mass';
     for (let segment = 0; segment < POD_SEGMENTS; segment++) {
       const name = podJoint(index, segment);
-      const radius = 0.095 * (1 - segment / (POD_SEGMENTS + 0.6));
-      const nextRadius = 0.095 * (1 - (segment + 1) / (POD_SEGMENTS + 0.6));
+      const radius = POD_RADIUS * (1 - segment / (POD_SEGMENTS + 2.5));
+      const nextRadius = POD_RADIUS * (1 - (segment + 1) / (POD_SEGMENTS + 2.5));
       rig.joint(name, parent, segment === 0 ? pod.at : [0, 0, pod.length], (sculptor) => {
         const colour = PALETTE.slime[(index + segment) % PALETTE.slime.length]!;
         sculptor.strut([0, 0, 0], [0, 0, pod.length], radius, nextRadius, colour, { sides: 6, surface: 'slime', topColour: mixColours(colour, PALETTE.slimeSheen, 0.4), wobble: 0.006 });
-        sculptor.lump([radius, radius, radius], colour, { surface: 'slime' });
+        sculptor.lump([radius * 1.05, radius * 1.05, radius * 1.05], colour, { surface: 'slime' });
+        const isTip = segment === POD_SEGMENTS - 1;
+        if (isTip) sculptor.lump([nextRadius * 1.25, nextRadius * 1.15, nextRadius * 1.5], colour, { at: [0, 0, pod.length], surface: 'slime' });
       }, segment === 0 ? [-0.55, pod.heading, 0] : [0.12, 0, 0]);
       parent = name;
     }
@@ -162,7 +165,8 @@ export function poseShoggothSpawn(rig: Rig, animation: AnimationName, time: numb
       rig.scale('mass', 1 - heap * 0.18 + lash * 0.1, MOODS.attack.height + heap * 0.4 - lash * 0.25, 1 - heap * 0.18 + lash * 0.3);
       rig.move(BODY_JOINT, 0, 0, lash * 0.25);
       for (const pod of [0, 1, 2]) {
-        rig.scale(podJoint(pod, 0), 1 + heap * 0.2 + lash * 0.75);
+        const girth = 1 + lash * 0.12;
+        rig.scale(podJoint(pod, 0), girth, girth, 1 + heap * 0.2 + lash * 0.75);
         rig.turn(podJoint(pod, 0), -heap * 1.1 + lash * 0.35);
         for (let segment = 1; segment < POD_SEGMENTS; segment++) rig.turn(podJoint(pod, segment), -heap * 0.4 + lash * 0.12);
       }

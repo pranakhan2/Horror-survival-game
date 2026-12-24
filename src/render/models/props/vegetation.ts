@@ -54,7 +54,7 @@ const pine: PropSculpt = (sculptor, variant) => {
     const bend = (height / form.height) ** 1.6;
     return [lean[0] * bend, height, lean[2] * bend];
   };
-  sculptor.limb([[0, -0.1, 0], axisAt(form.height * 0.45), axisAt(form.height * 0.9)], 0.13, 0.03, PALETTE.woodDark, { sides: 5 });
+  sculptor.limb([[0, -0.1, 0], axisAt(form.height * 0.45), axisAt(form.height * 0.9)], 0.13, 0.03, PALETTE.woodDark, { sides: 5, isOpenEnded: true });
 
   const deadSnags = Math.round(form.bareTrunk * 5);
   for (let snag = 0; snag < deadSnags; snag++) {
@@ -95,10 +95,10 @@ const oak: PropSculpt = (sculptor, variant) => {
   const lean = rng.range(-0.14, 0.14);
   const fork: Vec3 = [lean, trunkHeight, rng.range(-0.1, 0.1)];
 
-  sculptor.limb([[0, -0.1, 0], [lean * 0.2, trunkHeight * 0.4, 0], fork], 0.23, 0.14, PALETTE.woodDark, { sides: 6 });
+  sculptor.limb([[0, -0.1, 0], [lean * 0.2, trunkHeight * 0.4, 0], fork], 0.23, 0.14, PALETTE.woodDark, { sides: 6, isOpenEnded: true });
   for (let root = 0; root < 3; root++) {
     const angle = (root / 3) * TAU + rng.range(-0.4, 0.4);
-    sculptor.strut([0, 0.18, 0], [Math.cos(angle) * 0.36, -0.06, Math.sin(angle) * 0.36], 0.1, 0.04, PALETTE.woodDark, { sides: 3 });
+    sculptor.strut([0, 0.18, 0], [Math.cos(angle) * 0.36, -0.06, Math.sin(angle) * 0.36], 0.1, 0.04, PALETTE.woodDark, { sides: 3, isOpenEnded: true });
   }
 
   const boughs = 5;
@@ -108,7 +108,7 @@ const oak: PropSculpt = (sculptor, variant) => {
     const reach = rng.range(0.5, 0.82);
     const height = trunkHeight + rng.range(0.32, 0.75);
     const tip: Vec3 = [fork[0] + Math.cos(angle) * reach, height, fork[2] + Math.sin(angle) * reach];
-    if (bough < 4) sculptor.strut(fork, tip, 0.085, 0.035, PALETTE.woodDark, { sides: 3 });
+    if (bough < 4) sculptor.strut(fork, tip, 0.085, 0.035, PALETTE.woodDark, { sides: 3, isOpenEnded: true });
     const size = rng.range(0.4, 0.56);
     const colour = shadeColour(leafColour, 0.72 + (height - trunkHeight) * 0.35);
     sculptor.lump([size, size * 0.72, size], colour, { at: tip, turn: [0, rng.range(0, TAU), 0], wobble: 0.1, mottle: 0.15 });
@@ -131,7 +131,7 @@ const birch: PropSculpt = (sculptor, variant) => {
       const drift = footOffset + lean * progress ** 1.3;
       return [Math.cos(heading) * drift, height * progress, Math.sin(heading) * drift];
     };
-    const bandCount = stemCount === 3 ? 4 : 6;
+    const bandCount = [0, 6, 4, 3][stemCount]!;
     for (let band = 0; band < bandCount; band++) {
       const from = band / bandCount;
       const to = (band + 1) / bandCount;
@@ -139,9 +139,9 @@ const birch: PropSculpt = (sculptor, variant) => {
       const colour = band === 0
         ? mixColours(PALETTE.birchBark, PALETTE.woodDark, 0.6)
         : isDarkScar ? shadeColour(PALETTE.birchBark, 0.62) : PALETTE.birchBark;
-      sculptor.strut(along(from), along(to), 0.075 * (1 - from * 0.75), 0.075 * (1 - to * 0.75), colour, { sides: 4 });
+      sculptor.strut(along(from), along(to), 0.075 * (1 - from * 0.75), 0.075 * (1 - to * 0.75), colour, { sides: 4, isOpenEnded: true });
     }
-    const clumps = isNearlyBare ? 3 : stemCount === 1 ? 7 : 4;
+    const clumps = isNearlyBare ? 4 : [0, 7, 4, 3][stemCount]!;
     for (let clump = 0; clump < clumps; clump++) {
       const progress = 0.5 + (clump / clumps) * 0.52;
       const base = along(progress - 0.08);
@@ -174,8 +174,8 @@ function sculptBareBranch(
   const elbow = step(from, rng.range(-0.3, 0.3), climb - 0.25, length * 0.5);
   const tip = step(elbow, rng.range(-0.5, 0.5), climb + 0.35, length * 0.5);
   const colour = shadeColour(PALETTE.deadWood, 0.85 + generations * 0.05);
-  sculptor.strut(from, elbow, radius, radius * 0.7, colour, { sides: 3 });
-  sculptor.strut(elbow, tip, radius * 0.7, generations === 0 ? 0.006 : radius * 0.5, colour, { sides: 3 });
+  sculptor.strut(from, elbow, radius, radius * 0.7, colour, { sides: 3, isOpenEnded: true });
+  sculptor.strut(elbow, tip, radius * 0.7, generations === 0 ? 0.006 : radius * 0.5, colour, { sides: 3, isOpenEnded: true });
   if (generations === 0) return;
   sculptBareBranch(sculptor, tip, heading + rng.range(0.3, 0.8), climb + rng.range(-0.3, 0.25), length * 0.66, radius * 0.5, generations - 1);
   sculptBareBranch(sculptor, elbow, heading - rng.range(0.5, 1), climb + rng.range(-0.1, 0.4), length * 0.6, radius * 0.45, generations - 1);
@@ -187,10 +187,10 @@ const deadTree: PropSculpt = (sculptor, variant) => {
   const boughs = variant === 3 ? 2 : 3;
   const twist = rng.range(0.12, 0.28);
   const crown: Vec3 = [twist, trunkHeight, -twist * 0.5];
-  sculptor.limb([[0, -0.1, 0], [-twist * 0.7, trunkHeight * 0.5, 0.05], crown], 0.18, 0.1, PALETTE.deadWood, { sides: 5 });
+  sculptor.limb([[0, -0.1, 0], [-twist * 0.7, trunkHeight * 0.5, 0.05], crown], 0.18, 0.1, PALETTE.deadWood, { sides: 5, isOpenEnded: true });
   for (let root = 0; root < 4; root++) {
     const angle = (root / 4) * TAU + rng.range(-0.3, 0.3);
-    sculptor.strut([0, 0.16, 0], [Math.cos(angle) * 0.38, -0.05, Math.sin(angle) * 0.38], 0.075, 0.025, PALETTE.deadWood, { sides: 3 });
+    sculptor.strut([0, 0.16, 0], [Math.cos(angle) * 0.38, -0.05, Math.sin(angle) * 0.38], 0.075, 0.025, PALETTE.deadWood, { sides: 3, isOpenEnded: true });
   }
   if (variant === 3) {
     // Lightning-struck: a splintered top beside the surviving boughs.
@@ -199,7 +199,7 @@ const deadTree: PropSculpt = (sculptor, variant) => {
   }
   const spin = rng.range(0, TAU);
   for (let bough = 0; bough < boughs; bough++) {
-    sculptBareBranch(sculptor, crown, spin + (bough / boughs) * TAU, rng.range(0.55, 0.95), rng.range(0.85, 1.15), 0.075, 2);
+    sculptBareBranch(sculptor, crown, spin + (bough / boughs) * TAU, rng.range(0.55, 0.95), rng.range(0.85, 1.15), 0.075, bough === 2 ? 1 : 2);
   }
   return { groundShade: 0.65, groundShadeHeight: 0.7 };
 };

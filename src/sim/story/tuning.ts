@@ -144,3 +144,12 @@ export const SANITY = {
 };
 /** How near the player must stand to a device to be offered its choices. */
 export const DEVICE_REACH = 2;
+
+// --- Incidents ------------------------------------------------------------------
+export const MISSING_DEADLINE_MINUTES = 2 * MINUTES_PER_DAY;
+/** Extra trust from someone who has come to the door of their own accord. */
+export const STRANGER_AT_DOOR_TRUST = 15;
+/** From this day wandering parties are one stronger. */
+export const LARGER_PARTIES_FROM_DAY = 6;
+/** How long nothing at all happens after the player has blacked out and been brought home. */
+export const QUIET_AFTER_COLLAPSE_MINUTES = 4 * MINUTES_PER_HOUR;

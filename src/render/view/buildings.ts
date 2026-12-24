@@ -17,8 +17,11 @@ import type { SurfaceMaterials } from './surfaceMaterials';
 const ROOF_FADE_SECONDS = 0.35;
 /** Window light is moved this far out from the wall so it falls on the ground outside, in tiles. */
 const WINDOW_LIGHT_OFFSET = 0.55;
-/** Buildings whose windows stay dark at night. */
+/** Windows per building that cast light outside; the rest only glow. More would drown the night in orange. */
+const MAXIMUM_WINDOW_LAMPS = 4;
+/** Buildings whose windows always stay dark, and those where someone always keeps a lamp burning. */
 const UNLIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['lighthouse', 'crypt', 'ruin', 'shed', 'barn']);
+const ALWAYS_LIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['family_home', 'tavern', 'church', 'ferry_office']);
 
 export class Buildings {
   readonly group = new THREE.Group();
@@ -46,7 +49,7 @@ export class Buildings {
         object.position.set(building.footprint.x, floor, building.footprint.y);
         this.group.add(object);
       };
-      const hasLitWindows = !building.ruined && !UNLIT_KINDS.has(building.kind);
+      const hasLitWindows = isInhabited(building);
       place(bakedGroup(bakeModel(model.body, materials, { isWall: true }, { hasLitWindows })));
       if (model.roof) {
         const roof = bakedGroup(bakeModel(model.roof, materials, { isRoof: true }, { hasLitWindows }));
@@ -60,7 +63,7 @@ export class Buildings {
         if (greatLamp) this.greatLamps.set(building.id, greatLamp.clone().add(new THREE.Vector3(building.footprint.x, floor, building.footprint.y)));
       }
       if (hasLitWindows) {
-        for (const point of lightPoints) this.lampSpots.push(windowLamp(building, point, floor));
+        for (const point of spreadOut(lightPoints, MAXIMUM_WINDOW_LAMPS)) this.lampSpots.push(windowLamp(building, point, floor));
       }
     }
   }
@@ -93,6 +96,18 @@ export class Buildings {
     this.atmosphere.uniforms.atmosphereCutaway.value.set(x, y, x + w, y + h);
     this.atmosphere.uniforms.atmosphereCutawayLevel.value.x = this.ground.floorElevation(building);
   }
+}
+
+/** Whether lamps burn behind the windows after dark. About half the houses have nobody left to light one. */
+function isInhabited(building: Building): boolean {
+  if (building.ruined || UNLIT_KINDS.has(building.kind)) return false;
+  return ALWAYS_LIT_KINDS.has(building.kind) || building.styleSeed % 2 === 0;
+}
+
+/** Up to `maximum` entries taken evenly from a list. */
+function spreadOut<T>(items: readonly T[], maximum: number): T[] {
+  const stride = Math.max(1, items.length / maximum);
+  return items.filter((_, index) => Math.floor(index / stride) !== Math.floor((index - 1) / stride));
 }
 
 /** A lamp for one window, nudged outwards so that it lights the yard rather than the wall. */

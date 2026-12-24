@@ -88,7 +88,7 @@ export class Water {
     const geometry = new THREE.PlaneGeometry(SHEET_SIZE, SHEET_SIZE, facets, facets);
     geometry.rotateX(-Math.PI / 2);
     const material = new THREE.MeshStandardMaterial({
-      color: 0xffffff, flatShading: true, roughness: 0.3, metalness: 0, transparent: true, depthWrite: false,
+      color: 0xffffff, flatShading: true, roughness: 0.55, metalness: 0, transparent: true, depthWrite: false,
     });
     atmosphere.patch(material, {}, (shader) => {
       shader.uniforms.waterShallow = { value: new THREE.Color(PALETTE.seaShallow) };

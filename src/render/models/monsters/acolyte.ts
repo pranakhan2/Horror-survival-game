@@ -31,8 +31,8 @@ export function sculptAcolyte(lookIndex: number): RigTemplate {
       sculptor.lathe([[0.13, 0], [0.115, 0.02]], 9, PALETTE.innsmouthGold, { at: [0, 0.335, 0.02], turn: [0.35, 0, 0], surface: 'gloss' });
       sculptor.sheet([[-0.09, 0.3, 0.165], [0.09, 0.3, 0.165], [0.05, 0.2, 0.19], [0, 0.16, 0.185], [-0.05, 0.2, 0.19]], PALETTE.innsmouthGold, { surface: 'gloss' });
     }
-  }, [0.38, 0, 0]);
-  rig.joint('head', 'torso', [0, 0.36, 0.045], (sculptor) => sculptHoodedHead(sculptor, isAdorned), [-0.14, 0, 0]);
+  }, [0.26, 0, 0]);
+  rig.joint('head', 'torso', [0, 0.36, 0.045], (sculptor) => sculptHoodedHead(sculptor, isAdorned), [-0.3, 0, 0]);
 
   for (const [side, sign] of SIDES) {
     rig.joint(`${side}UpperArm`, 'torso', [sign * 0.18, 0.29, 0], (sculptor) => {
@@ -59,6 +59,8 @@ function sculptRobeSkirt(sculptor: Sculptor, robe: number): void {
       return [Math.sin(angle) * radius * fold, y + rng.range(-ragged, ragged), Math.cos(angle) * radius * fold * 0.92];
     });
   const [waist, knee, hem] = [rim(0.15, 0, 0), rim(0.205, -0.28, 0), rim(0.27, -0.55, 0.025)];
+  // A lining at the waist, so that a robe fallen flat does not show the ground through it
+  sculptor.lathe([[0.145, -0.03], [0, -0.01]], 8, shadeColour(PALETTE.cultRobeDark, 0.7), { stretch: [1, 0.92] });
   for (let index = 0; index < folds; index++) {
     const next = (index + 1) % folds;
     const tone = shadeColour(robe, index % 2 === 0 ? 0.92 : 1.04);
@@ -72,13 +74,18 @@ function sculptHoodedHead(sculptor: Sculptor, isAdorned: boolean): void {
   // A cowl drawn forward to a point, with nothing visible but a chin
   sculptor.lathe([[0.1, -0.03], [0.118, 0.06], [0.112, 0.14], [0.06, 0.22], [0, 0.26]], 8, hood, { stretch: [0.95, 1.1], at: [0, 0, -0.02], wobble: 0.005 });
   sculptor.lump([0.07, 0.085, 0.05], PALETTE.monsterDark, { at: [0, 0.075, 0.075], wobble: 0.003 });
+  // A pale band along the edge of the cowl frames the darkness where a face should be
+  for (const side of [-1, 1]) {
+    sculptor.limb([[0, 0.205, 0.135], [side * 0.075, 0.14, 0.12], [side * 0.08, 0.04, 0.105]], 0.014, 0.012, PALETTE.linen, { sides: 3 });
+    sculptor.lump([0.013, 0.013, 0.008], PALETTE.unblinkingEye, { at: [side * 0.03, 0.1, 0.123], wobble: 0 });
+  }
   const brow: Vec3 = [0, 0.2, 0.135];
   for (const side of [-1, 1]) {
     sculptor.sheet([brow, [side * 0.095, 0.13, 0.06], [side * 0.1, 0.03, 0.05], [side * 0.052, 0.02, 0.115]], shadeColour(hood, 1.2));
     sculptor.sheet([brow, [side * 0.095, 0.13, 0.06], [side * 0.05, 0.22, 0.02]], shadeColour(hood, 1.3));
   }
   sculptor.box([0.055, 0.045, 0.045], PALETTE.skin[4], { at: [0, 0.002, 0.092], taper: [1.15, 1] });
-  if (isAdorned) sculptInnsmouthTiara(sculptor, [0, 0.135, 0.0], 0.115, [0.08, 0, 0]);
+  if (isAdorned) sculptInnsmouthTiara(sculptor, [0, 0.15, 0.0], 0.108, [-0.08, 0, 0]);
 }
 
 /** Held in the right fist, hook uppermost. */

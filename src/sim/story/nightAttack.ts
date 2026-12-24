@@ -9,7 +9,8 @@ import { rectCentre } from '../../core/grid';
 import { ATTACK_AFTERMATH, NIGHT_ATTACK_TEXT } from '../../content/text/baseText';
 import type { SimContext } from '../context';
 import { spawnMonster } from '../gameplay/monsters';
-import { dayNumber } from '../queries';
+import { difficultyOf } from '../difficulty';
+import { dayNumber, livingMonsters } from '../queries';
 import { DUSK_MINUTE, MINUTES_PER_DAY } from '../types';
 import { baseDefence } from './base/building';
 import { listStacks } from './base/jobs';
@@ -51,7 +52,7 @@ function attackChance(ctx: SimContext, day: number): number {
   const chance = ATTACK_CHANCE.base + (day - QUIET_DAYS - 1) * ATTACK_CHANCE.perDay
     + (attackedLastNight ? ATTACK_CHANCE.afterAttack : 0) + (lamp ? ATTACK_CHANCE.watchLamp : 0)
     + (flagSet(state, FLAGS.lighthouseLit) ? ATTACK_CHANCE.lighthouse : 0);
-  return Math.min(ATTACK_CHANCE.max, Math.max(0, chance));
+  return Math.min(ATTACK_CHANCE.max, Math.max(0, chance * difficultyOf(state).threatPressure));
 }
 
 /** The minute at which tonight's attack is due, or null. */
@@ -69,15 +70,15 @@ export function runDueAttack(ctx: SimContext): void {
   // A night that runs past midnight still belongs to the evening it began.
   ctx.state.flags[FLAGS.lastAttackDay] = due % MINUTES_PER_DAY >= DUSK_MINUTE ? day : day - 1;
   raiseTension(ctx, TENSION.nightAttack);
-  const strength = attackStrength(ctx.rng, dayNumber(ctx.state), flagSet(ctx.state, FLAGS.lighthouseLit));
+  const strength = attackStrength(ctx.rng, dayNumber(ctx.state), flagSet(ctx.state, FLAGS.lighthouseLit), difficultyOf(ctx.state).threatPressure);
   if (isPlayerAtBase(ctx)) sendAttackers(ctx, strength);
   else settleOnPaper(ctx, strength);
 }
 
 /** Grows with the days; the lighthouse takes the heart out of it. */
-export function attackStrength(rng: Rng, day: number, lighthouseLit: boolean): number {
+export function attackStrength(rng: Rng, day: number, lighthouseLit: boolean, threatPressure = 1): number {
   const raw = ATTACK_STRENGTH.base + day * ATTACK_STRENGTH.perDay + rng.range(-ATTACK_STRENGTH.spread, ATTACK_STRENGTH.spread);
-  return Math.max(1, raw * (lighthouseLit ? ATTACK_STRENGTH.lighthouseFactor : 1));
+  return Math.max(1, raw * threatPressure * (lighthouseLit ? ATTACK_STRENGTH.lighthouseFactor : 1));
 }
 
 export function judgeAttack(strength: number, defence: number): AttackOutcome {
@@ -132,7 +133,9 @@ function woundResidents(ctx: SimContext, count: number): string[] {
   return hurt.length === 0 ? [] : [fill(ATTACK_AFTERMATH.wounded, { names: listInProse(hurt.map((s) => s.name)) })];
 }
 
+/** On the gentlest level a bad night leaves people hurt, never dead. */
 function maybeKillSomeone(ctx: SimContext): void {
+  if (difficultyOf(ctx.state).threatPressure < 1) return;
   const DEATH_CHANCE = 0.5;
   const present = household(ctx).filter((s) => s.status === 'resident');
   if (present.length > 0 && ctx.rng.chance(DEATH_CHANCE)) killSurvivor(ctx, ctx.rng.pick(present));
@@ -144,7 +147,7 @@ function sendAttackers(ctx: SimContext, strength: number): void {
   const centre = rectCentre(familyHome(ctx).footprint);
   const wards = state.base.structures.some((s) => s.kind === 'ward_circle' && s.condition > 0);
   const excess = strength - baseDefence(ctx);
-  const count = Math.max(ATTACKERS.min, Math.min(ATTACKERS.max, Math.round(ATTACKERS.min + excess / 5)));
+  const count = Math.max(1, Math.min(ATTACKERS.max, Math.round((ATTACKERS.min + excess / 5) * difficultyOf(state).threatPressure)));
   for (let i = 0; i < count; i++) {
     const tile = randomTileAround(ctx, rng, centre, ATTACKER_SPAWN_DISTANCE);
     if (tile) spawnMonster(ctx, chooseAttacker(rng, dayNumber(state), wards), tile, { mood: 'stalking', siteId: island.landmarks.familyHome });
@@ -156,6 +159,13 @@ function sendAttackers(ctx: SimContext, strength: number): void {
   state.storyteller.history.push('night_attack:player_home');
   writeJournal(ctx, 'event', card.title, fill(card.text, slots));
   announce(ctx, 'night_attack', card.title, fill(card.text, slots));
+}
+
+/** The door holds again once dawn comes or nobody who came against it is left. */
+export function endBreach(ctx: SimContext, isDawn: boolean): void {
+  if (!flagSet(ctx.state, FLAGS.homeBreached)) return;
+  const besiegers = livingMonsters(ctx.state).some((m) => m.siteId === ctx.island.landmarks.familyHome && !m.isHallucination);
+  if (isDawn || !besiegers) delete ctx.state.flags[FLAGS.homeBreached];
 }
 
 /** The Changed and the acolytes will step over salt; ghouls and stranger things will not. */

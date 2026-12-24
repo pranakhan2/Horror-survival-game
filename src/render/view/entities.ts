@@ -7,6 +7,7 @@ import type { AnimatedModel, AnimationName, EntityView, ModelLibrary, SceneCondi
 import { PALETTE } from '../palette';
 import type { Atmosphere } from './atmosphere';
 import type { BillboardBatch } from './billboards';
+import { FigureMerger } from './figureMerging';
 import type { HeightField } from './heightField';
 import type { LightPool } from './lampGlow';
 import { flameFlicker } from './lampGlow';
@@ -48,6 +49,7 @@ interface EntityActor {
 export class Entities {
   readonly group = new THREE.Group();
   private readonly actors = new Map<string, EntityActor>();
+  private readonly merger = new FigureMerger();
   private readonly contactShadows: THREE.InstancedMesh;
   private readonly lampColour = new THREE.Color(PALETTE.lamplight);
 
@@ -71,9 +73,10 @@ export class Entities {
     for (const [key, actor] of this.actors) yield { key, position: actor.model.root.position };
   }
 
+  /** `reach` is how far from `focus`, in tiles, anything can still be seen. */
   update(
     entities: readonly EntityView[], conditions: SceneConditions, time: number, deltaSeconds: number,
-    focus: THREE.Vector3, halos: BillboardBatch, lights: LightPool,
+    focus: THREE.Vector3, reach: number, halos: BillboardBatch, lights: LightPool,
   ): void {
     this.removeMissing(entities);
     let shadowCount = 0;
@@ -82,9 +85,16 @@ export class Entities {
 
     for (const view of entities) {
       const actor = this.actors.get(view.key) ?? this.createActor(view, time);
+      actor.view = view;
+      if (view.animation !== actor.animation) {
+        actor.animation = view.animation;
+        actor.animationStartedAt = time;
+      }
       this.moveActor(actor, view, deltaSeconds);
-      this.animateActor(actor, view, time);
       const { position } = actor.model.root;
+      actor.model.root.visible = Math.hypot(position.x - focus.x, position.z - focus.z) < reach;
+      if (!actor.model.root.visible) continue;
+      this.animateActor(actor, time);
 
       if (!view.ghostly && shadowCount < MAXIMUM_CONTACT_SHADOWS) {
         this.contactShadows.setMatrixAt(shadowCount++, shadowMatrix.makeTranslation(position.x, position.y + 0.035, position.z));
@@ -105,6 +115,7 @@ export class Entities {
   dispose(): void {
     for (const actor of this.actors.values()) this.discard(actor);
     this.actors.clear();
+    this.merger.dispose();
     this.contactShadows.geometry.dispose();
     (this.contactShadows.material as THREE.Material).dispose();
     this.contactShadows.dispose();
@@ -113,13 +124,16 @@ export class Entities {
   private createActor(view: EntityView, time: number): EntityActor {
     const model = this.createModel(view);
     const actor: EntityActor = {
-      model, view, animation: view.animation, animationStartedAt: time,
+      model, view, animation: view.animation,
+      // A corpse seen for the first time (after loading a game, say) has long since finished falling.
+      animationStartedAt: view.animation === 'die' ? time - model.duration('die') : time,
       height: this.ground.surfaceAt(view.x, view.y), ghostMaterials: [],
     };
     if (view.ghostly) actor.ghostMaterials = giveGhostMaterials(model.root);
     this.materials.adoptInPlace(model.root, { hasRim: true });
     model.root.position.set(view.x, actor.height, view.y);
     model.root.rotation.y = view.facing;
+    this.merger.merge(model.root);
     this.group.add(model.root);
     this.actors.set(view.key, actor);
     return actor;
@@ -145,12 +159,7 @@ export class Entities {
     root.rotation.y += wrapAngle(view.facing - root.rotation.y) * (isTeleport ? 1 : easeFactor(TURN_RATE, deltaSeconds));
   }
 
-  private animateActor(actor: EntityActor, view: EntityView, time: number): void {
-    actor.view = view;
-    if (view.animation !== actor.animation) {
-      actor.animation = view.animation;
-      actor.animationStartedAt = time;
-    }
+  private animateActor(actor: EntityActor, time: number): void {
     actor.model.pose(actor.animation, time - actor.animationStartedAt);
     if (actor.ghostMaterials.length === 0) return;
     const waver = 0.6 + 0.25 * Math.sin(time * 2.3) + 0.15 * Math.sin(time * 7.1);
@@ -191,6 +200,7 @@ export class Entities {
   /** Library materials and geometries may be shared between creatures, so only our own copies are freed. */
   private discard(actor: EntityActor): void {
     this.group.remove(actor.model.root);
+    actor.model.root.traverse((object) => { if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose(); });
     for (const material of actor.ghostMaterials) material.dispose();
   }
 }

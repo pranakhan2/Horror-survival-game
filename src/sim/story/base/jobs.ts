@@ -6,6 +6,7 @@ import { STRUCTURES } from '../../../content/structures';
 import type { StructureKind } from '../../../content/ids';
 import type { SimContext } from '../../context';
 import { countItem, removeItem } from '../../inventory';
+import { difficultyOf } from '../../difficulty';
 import { findSurvivor } from '../../queries';
 import type { SurvivorJob, SurvivorProfession, SurvivorState } from '../../types';
 import { IntentResult, OK, addToStash, changeMorale, describeStack, refuse } from '../effects';
@@ -172,7 +173,8 @@ function illDay(ctx: SimContext, patient: SurvivorState): string {
 
 /** Overnight mending for everyone at the house. */
 export function healHousehold(ctx: SimContext): void {
-  const amount = DAILY_HEALING.alone + (hasNurse(ctx) ? DAILY_HEALING.nurse : 0) + (has(ctx, 'infirmary') ? DAILY_HEALING.infirmary : 0);
+  const care = DAILY_HEALING.alone + (hasNurse(ctx) ? DAILY_HEALING.nurse : 0) + (has(ctx, 'infirmary') ? DAILY_HEALING.infirmary : 0);
+  const amount = Math.round(care * difficultyOf(ctx.state).recovery);
   for (const resident of household(ctx)) {
     if (!isIll(ctx, resident)) resident.health = Math.min(resident.maxHealth, resident.health + amount);
   }

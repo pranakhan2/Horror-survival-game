@@ -26,6 +26,8 @@ import { DOOR_HEIGHT, DOOR_WIDTH, sculptDoorway, sculptWall, sculptWindow, WALL_
 /** Distance from the footprint's edge to the outer wall face, so walls stand within the outer ring of tiles. */
 const WALL_INSET = 0.34;
 const ROOF_OVERHANG = 0.26;
+/** Lifts the roof clear of the wall plate so its trim never pokes through the slates. */
+const EAVE_LIFT = 0.07;
 const SIDES: readonly Direction[] = ['north', 'east', 'south', 'west'];
 
 // ---------------------------------------------------------------------------
@@ -62,7 +64,7 @@ function chooseStyle(kind: BuildingKind, rng: Rng): BuildingStyle {
     doorColour: rng.pick([PALETTE.pine, PALETTE.hullBlue, PALETTE.lighthouseRed, PALETTE.woodDark]),
     floorColour: PALETTE.woodWeathered,
     windowSpacing: 1.7,
-    windowSize: [0.52, 0.62],
+    windowSize: [0.62, 0.74],
     boardedChance: 0.25,
     hasChimney: true,
   };
@@ -74,13 +76,13 @@ const KIND_STYLES: Record<BuildingKind, (rng: Rng) => Partial<BuildingStyle>> = 
   family_home: () => ({
     cladding: 'clapboard', colour: mixColours(PALETTE.paintFaded[5], PALETTE.clapboardWhite, 0.25), trim: PALETTE.clapboardWhite,
     height: 1.9, covering: 'slate', pitch: 1.0, doorColour: PALETTE.pineDark, floorColour: PALETTE.woodDark,
-    windowSpacing: 1.5, windowSize: [0.54, 0.86], boardedChance: 0.12, interior: mixColours(PALETTE.plaster, PALETTE.oak, 0.3),
+    windowSpacing: 1.5, windowSize: [0.64, 0.98], boardedChance: 0.12, interior: mixColours(PALETTE.plaster, PALETTE.oak, 0.3),
   }),
   shop: (rng) => ({ cladding: 'clapboard', colour: rng.pick([PALETTE.paintFaded[2], PALETTE.paintFaded[1]]), trim: PALETTE.clapboardWhite, height: 1.8, pitch: 0.6, boardedChance: 0.1 }),
   tavern: () => ({ cladding: 'shingle', colour: mixColours(PALETTE.shingleGrey, PALETTE.woodDark, 0.35), trim: PALETTE.lighthouseRed, height: 1.8, covering: 'slate', pitch: 0.85, floorColour: PALETTE.woodDark, boardedChance: 0.08 }),
   church: () => ({
     cladding: 'clapboard', colour: PALETTE.clapboardWhite, trim: PALETTE.whitewash, height: 1.95, covering: 'slate', pitch: 1.05,
-    doorColour: PALETTE.woodDark, windowSpacing: 1.6, windowSize: [0.44, 0.95], boardedChance: 0.15, hasChimney: false,
+    doorColour: PALETTE.woodDark, windowSpacing: 1.6, windowSize: [0.52, 0.98], boardedChance: 0.15, hasChimney: false,
   }),
   lighthouse: () => ({
     cladding: 'stone', colour: mixColours(PALETTE.whitewash, PALETTE.stone, 0.35), trim: PALETTE.stoneDark, height: 1.75, covering: 'slate', pitch: 0.42,
@@ -239,7 +241,7 @@ function planOpenings(site: Site, side: Direction, length: number): WallOpening[
 
   const [windowWidth, windowHeight] = style.windowSize;
   const isGrandWindow = windowHeight > 0.8;
-  const bottom = isGrandWindow ? 0.55 : 0.68;
+  const bottom = isGrandWindow ? 0.5 : 0.58;
   const count = Math.min(6, Math.floor((length - 0.5) / style.windowSpacing));
   for (let index = 0; index < count; index++) {
     const x = ((index + 0.5) / count - 0.5) * (length - 0.3);
@@ -366,13 +368,16 @@ function planRoof(site: Site): RoofPlan {
   const isTurned = facesStreet ? doorOnNorthOrSouth : depth > width;
   const ridgeRun = (isTurned ? depth : width) - WALL_INSET * 2;
   const span = (isTurned ? width : depth) - WALL_INSET * 2;
-  const profile = style.roofForm === 'gambrel' ? gambrelProfile(span, ROOF_OVERHANG) : gableProfile(span, style.pitch, ROOF_OVERHANG);
   const isGrand = site.kind === 'family_home' || site.kind === 'church';
+  // Deep buildings get shallower roofs, or the roof would dwarf the walls from above.
+  const highestRidge = isGrand ? 2.5 : 1.75;
+  const pitch = Math.min(style.pitch, highestRidge / (span / 2));
+  const profile = style.roofForm === 'gambrel' ? gambrelProfile(span, ROOF_OVERHANG) : gableProfile(span, pitch, ROOF_OVERHANG);
   return {
     look: {
-      covering: style.covering, profile, eaveHeight: style.height, trim: style.trim,
+      covering: style.covering, profile, eaveHeight: style.height + EAVE_LIFT, trim: style.trim,
       length: ridgeRun + ROOF_OVERHANG * 1.6,
-      sag: isGrand || site.kind === 'crypt' ? 0.04 : rng.range(0.05, 0.16),
+      sag: isGrand || site.kind === 'crypt' ? 0.04 : rng.range(0.04, 0.12),
       missing: site.kind === 'crypt' ? 0 : rng.range(0.005, 0.05),
     },
     isTurned, gableHalfWidth: span / 2, gablePosition: ridgeRun / 2 - 0.02,
@@ -392,7 +397,10 @@ function sculptRoof(sculptor: Sculptor, site: Site): void {
   // Within this frame the ridge runs along x and the building's centre is the origin.
   sculptor.within({ at: [site.width / 2, 0, site.depth / 2], turn: [0, plan.isTurned ? Math.PI / 2 : 0, 0] }, () => {
     sculptPitchedRoof(sculptor, plan.look);
-    for (const end of [-1, 1]) sculptGableEnd(sculptor, end * plan.gablePosition, plan.gableHalfWidth, plan.look, site.style.colour);
+    for (const end of [-1, 1]) {
+      sculptGableEnd(sculptor, end * plan.gablePosition, plan.gableHalfWidth, plan.look, site.style.colour);
+      if (KINDS_WITH_ATTIC.has(site.kind)) sculptAtticWindow(sculptor, site, plan, end);
+    }
     if (site.style.hasChimney) {
       const ridge = ridgeHeight(plan.look.profile);
       const colour = site.kind === 'cabin' || site.kind === 'tavern' ? PALETTE.stone : PALETTE.brick;
@@ -400,6 +408,25 @@ function sculptRoof(sculptor: Sculptor, site: Site): void {
       sculptChimney(sculptor, [x, site.style.height + ridge * 0.55, 0.12], ridge * 0.45 + 0.55, colour, site.kind === 'tavern' ? 0.6 : 0.42);
     }
     ROOF_DETAILS[site.kind]?.(sculptor, site, plan);
+  });
+}
+
+const KINDS_WITH_ATTIC: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['house', 'family_home', 'shop', 'tavern', 'ferry_office', 'boathouse']);
+
+/** A small window high in the gable, where somebody might be standing. */
+function sculptAtticWindow(sculptor: Sculptor, site: Site, plan: RoofPlan, end: number): void {
+  const ridge = ridgeHeight(plan.look.profile);
+  const size = Math.min(0.62, ridge * 0.38);
+  const frame = { ...site.wallLook, isBroken: false };
+  sculptor.within({ at: [end * (plan.gablePosition + 0.03), plan.look.eaveHeight, 0], turn: [0, (end * Math.PI) / 2, 0] }, () => {
+    const windowCount = site.kind === 'family_home' ? 2 : 1;
+    for (let index = 0; index < windowCount; index++) {
+      const x = (index - (windowCount - 1) / 2) * 1.1;
+      // Wall windows sit in a hole; this one is mounted on the face, so bring it forward by the same depth.
+      sculptor.within({ at: [0, 0, 0.09] }, () => {
+        sculptWindow(sculptor, { type: 'window', x, width: size * 0.85, bottom: ridge * 0.3, top: ridge * 0.3 + size }, frame);
+      });
+    }
   });
 }
 
@@ -530,7 +557,7 @@ const BODY_DETAILS: Partial<Record<BuildingKind, BodyDetail>> = {
   shop: (sculptor, site) => {
     const frame = wallFrame(site, site.door.side);
     sculptor.within(frame, () => {
-      sculptSignBoard(sculptor, [0, 1.52, 0.09], Math.min(2.6, frame.length - 0.6), PALETTE.pine);
+      sculptSignBoard(sculptor, [0, 1.44, 0.09], Math.min(2.6, frame.length - 0.6), PALETTE.pine);
       const awningHalf = frame.length / 2 - 0.15;
       const stripes = Math.round(awningHalf * 5);
       for (let stripe = 0; stripe < stripes; stripe++) {
@@ -629,7 +656,7 @@ const BODY_DETAILS: Partial<Record<BuildingKind, BodyDetail>> = {
 
   ferry_office: (sculptor, site) => {
     const frame = wallFrame(site, site.door.side);
-    sculptor.within(frame, () => sculptSignBoard(sculptor, [0, 1.54, 0.09], Math.min(2, frame.length - 0.5), PALETTE.hullBlue));
+    sculptor.within(frame, () => sculptSignBoard(sculptor, [0, 1.44, 0.09], Math.min(2, frame.length - 0.5), PALETTE.hullBlue));
     atDoor(sculptor, site, (doorFrame) => {
       hangLantern(sculptor, site, doorFrame, [-0.62, 1.05, 0.15]);
       const segments = 8;
@@ -691,7 +718,7 @@ const ROOF_DETAILS: Partial<Record<BuildingKind, RoofDetail>> = {
     const baseHeight = plan.look.eaveHeight + ridgeHeight(plan.look.profile) * 0.35;
     const { colour, trim } = site.style;
     sculptor.within({ at: [doorEnd * (plan.gablePosition - 0.62), baseHeight, 0] }, () => {
-      const towerHeight = ridgeHeight(plan.look.profile) * 0.65 + 0.55;
+      const towerHeight = ridgeHeight(plan.look.profile) * 0.65 + 0.95;
       const courses = 8;
       for (let course = 0; course < courses; course++) sculptor.box([1.24, towerHeight / courses, 1.24], colour, { at: [0, (towerHeight * course) / courses, 0], taper: [0.965, 0.965], mottle: 0.06 });
       sculptor.box([1.42, 0.1, 1.42], trim, { at: [0, towerHeight, 0] });
@@ -704,7 +731,7 @@ const ROOF_DETAILS: Partial<Record<BuildingKind, RoofDetail>> = {
       // Spire, a degree or two out of true
       sculptor.within({ at: [0, belfry + 0.8, 0], turn: [0.02, 0, 0.035] }, () => {
         const tiers = 6;
-        const spireHeight = 2.5;
+        const spireHeight = 3.1;
         for (let tier = 0; tier < tiers; tier++) {
           const radiusAt = (progress: number): number => 0.72 * (1 - progress) + 0.02;
           sculptor.tube(radiusAt(tier / tiers) + 0.025, radiusAt((tier + 1) / tiers), spireHeight / tiers, 8, PALETTE.roofSlate, { at: [0, (spireHeight * tier) / tiers, 0], mottle: 0.12 });

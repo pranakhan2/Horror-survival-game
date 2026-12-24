@@ -33,7 +33,9 @@ export function endAsSea(ctx: SimContext): void {
 function finish(ctx: SimContext, ending: ChosenEnding, residents: SurvivorState[], abandoned: boolean): void {
   const { state } = ctx;
   if (state.ending) return;
-  for (const quest of activeQuests(ctx)) if (quest.templateId === 'main:choice') settleQuest(ctx, quest);
+  // Someone who takes the boat has not been to the altar, and his journal should not say so.
+  const choice = activeQuests(ctx).find((quest) => quest.templateId === 'main:choice');
+  if (choice && ending !== 'escaped') settleQuest(ctx, choice);
   const text = writeEpilogue(ctx, ending, residents, abandoned);
   state.ending = ending;
   state.storyteller.mainStoryStage = 'ended';
@@ -70,7 +72,10 @@ function deedsDone(ctx: SimContext): keyof typeof EPILOGUE_DEEDS {
   return favours < MANY_FAVOURS ? 'few' : 'many';
 }
 
-/** Gameplay ends the game when the body or the mind gives out; the journal still needs its last page. */
+/**
+ * On the harshest difficulty gameplay may end the game when body or mind gives out;
+ * the journal still needs its last page. (On gentler ones see `onPlayerCollapsed`.)
+ */
 export function onGameEnded(ctx: SimContext): void {
   const { state } = ctx;
   if (state.storyteller.mainStoryStage === 'ended') return;

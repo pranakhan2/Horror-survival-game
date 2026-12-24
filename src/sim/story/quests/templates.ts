@@ -13,6 +13,7 @@ import { OBJECTIVE_TEXT, QUEST_TEMPLATE_IDS, QUEST_TEXT, QuestTemplateId } from 
 import type { ContainerSpot } from '../../../world/types';
 import { countItem } from '../../inventory';
 import type { SimContext } from '../../context';
+import { difficultyOf } from '../../difficulty';
 import { livingMonsters } from '../../queries';
 import { DAWN_MINUTE, MINUTES_PER_DAY, PLAYER_INVENTORY_SLOTS, QuestObjective, QuestState, SurvivorState } from '../../types';
 import { describeStack, giveItems, stowInContainer } from '../effects';
@@ -365,7 +366,7 @@ function medicinePlan(ctx: SimContext, patient: SurvivorState, cabinet: Containe
       objective('deliver_item', fill(OBJECTIVE_TEXT.deliver, { ...slots, item: 'the medicine' }), { targetId: patient.id, item: 'medicine', hidden: true }),
     ],
     reward: { trust: 20, sanity: 6, items: [{ item: 'preserves', quantity: 1 }] },
-    deadlineMinute: Math.floor(ctx.state.clockMinutes) + MEDICINE_DEADLINE_MINUTES,
+    deadlineMinute: Math.floor(ctx.state.clockMinutes) + Math.round(MEDICINE_DEADLINE_MINUTES * difficultyOf(ctx.state).deadlineLength),
     begin: (context) => stowInContainer(context, cabinet.id, [{ item: 'medicine', quantity: 1 }]),
   };
 }

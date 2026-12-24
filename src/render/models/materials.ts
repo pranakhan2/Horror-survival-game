@@ -29,17 +29,20 @@ const SELF_LIT_SURFACES: ReadonlySet<SurfaceKind> = new Set<SurfaceKind>([
   'glow', 'ember', 'eldritch', 'outside', 'outsideEcho', 'globes',
 ]);
 
-const materials: Record<SurfaceKind, THREE.MeshStandardMaterial | THREE.MeshBasicMaterial> = {
+/** Surfaces whose facets vary in how much light they let through, rather than in colour. */
+export const VEILED_SURFACES: ReadonlySet<SurfaceKind> = new Set<SurfaceKind>(['outside', 'outsideEcho']);
+
+const materials: Record<SurfaceKind, THREE.MeshStandardMaterial> = {
   matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }),
   gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 }),
   windows: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.1 }),
-  slime: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.35 }),
+  slime: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.05 }),
   glow: createEmissiveMaterial(PALETTE.lamplight, 1.6),
   ember: createEmissiveMaterial(PALETTE.ember, 1.5),
   eldritch: createEmissiveMaterial(PALETTE.eldritch, 1.4),
-  outside: createUnlitMaterial(0.72),
-  outsideEcho: createUnlitMaterial(0.5),
-  globes: createUnlitMaterial(0.88),
+  outside: createLuminousMaterial(0.95, 0xffffff, 0.75),
+  outsideEcho: createLuminousMaterial(0.6, 0xffffff, 0.6),
+  globes: createLuminousMaterial(0.5, PALETTE.hierophantRobe, 0.7),
 };
 
 function createEmissiveMaterial(colour: number, intensity: number): THREE.MeshStandardMaterial {
@@ -51,9 +54,12 @@ function createEmissiveMaterial(colour: number, intensity: number): THREE.MeshSt
   });
 }
 
-/** Light that belongs to no lamp: vertex-coloured, translucent and untouched by the sun. */
-function createUnlitMaterial(opacity: number): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+/** Light that belongs to no lamp: translucent, vertex-coloured, and bright from within. */
+function createLuminousMaterial(opacity: number, emissive: number, emissiveIntensity: number): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    vertexColors: true, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false,
+    emissive, emissiveIntensity, roughness: 0.35,
+  });
 }
 
 /** Seconds the Colour takes to drift through all of its hues. */
@@ -70,11 +76,13 @@ export function driftOutsideHues(timeSeconds: number): void {
 
 const hueScratch = new THREE.Color();
 
-function setDriftedHue(material: { color: THREE.Color }, cycle: number): void {
+function setDriftedHue(material: THREE.MeshStandardMaterial, cycle: number): void {
   const hues = PALETTE.outsideHues;
   const position = (cycle - Math.floor(cycle)) * hues.length;
   const index = Math.floor(position) % hues.length;
-  material.color.set(hues[index]!).lerp(hueScratch.set(hues[(index + 1) % hues.length]!), position - Math.floor(position));
+  // Mixed by hue, because mixing green with violet directly would pass through grey.
+  material.color.set(hues[index]!).lerpHSL(hueScratch.set(hues[(index + 1) % hues.length]!), position - Math.floor(position));
+  material.emissive.copy(material.color);
 }
 driftOutsideHues(0);
 

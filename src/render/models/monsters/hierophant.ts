@@ -13,7 +13,7 @@ import { BODY_JOINT, easeBetween, pulse, RigTemplate, wander, type Rig } from '.
 
 const SIDES = [['left', 1], ['right', -1]] as const;
 const ROBE = PALETTE.hierophantRobe;
-const GLOBES = 22;
+const GLOBES = 30;
 const RIBBONS = 6;
 const RIBBON_SEGMENTS = 5;
 const RIBBON_SEGMENT_LENGTH = 0.24;
@@ -85,7 +85,7 @@ function ribbonJoint(ribbon: number, segment: number): string {
 
 /** Many small, a few great. */
 function globeSize(globe: number): number {
-  return 0.06 + ((globe * 0.381966) % 1) ** 2.2 * 0.24;
+  return 0.045 + ((globe * 0.381966) % 1) ** 2.4 * 0.13;
 }
 
 function sculptRobe(sculptor: Sculptor): void {
@@ -107,8 +107,9 @@ function sculptRobe(sculptor: Sculptor): void {
       sculptor.sheet([points[level]![index]!, points[level]![next]!, points[level + 1]![next]!, points[level + 1]![index]!], tone);
     }
   }
+  sculptor.lathe([[0.2, 0], [0, 0.03]], 10, PALETTE.monsterDark, { at: [0, 0.985, 0], stretch: [1, 0.92] }); // nothing inside
   // Stole and girdle in the Order's gold
-  sculptor.lathe([[0.215, 0], [0.22, 0.06]], 10, PALETTE.innsmouthGold, { at: [0, 0.94, 0], stretch: [1, 0.92], surface: 'gloss' });
+  sculptor.lathe([[0.215, 0], [0.22, 0.06]], 10, PALETTE.innsmouthGold, { at: [0, 0.94, 0], stretch: [1, 0.92], surface: 'gloss', isOpenEnded: true });
   for (const side of [-1, 1]) {
     sculptor.sheet([[side * 0.05, 1.0, 0.205], [side * 0.14, 1.0, 0.185], [side * 0.19, 0.2, 0.375], [side * 0.08, 0.17, 0.405]], PALETTE.cultRobe);
     sculptor.sheet([[side * 0.08, 0.27, 0.405], [side * 0.19, 0.3, 0.372], [side * 0.19, 0.2, 0.385], [side * 0.08, 0.17, 0.412]], PALETTE.innsmouthGold, { surface: 'gloss' });
@@ -167,13 +168,13 @@ function poseCongeries(rig: Rig, time: number, state: Unfolding): void {
     // A spiral that widens as it climbs; each globe wanders on its own small orbit.
     const climb = globe / (GLOBES - 1);
     const angle = globe * 2.39996 + flow * (0.55 - climb * 0.25);
-    const radius = (0.16 + Math.sin(climb * Math.PI * 0.85) * 0.62) * state.openness;
+    const radius = (0.14 + Math.sin(climb * Math.PI * 0.85) * 0.66) * state.openness;
     const height = (climb * 1.5 - 0.12) * state.openness;
     rig.move(
       `globe${globe}`,
       Math.cos(angle) * radius + wander(flow, globe) * 0.05,
       height + wander(flow, globe * 3) * 0.06,
-      Math.sin(angle) * radius * 0.85 + 0.1 + state.reach * (1 - climb * 0.5) * 1.0,
+      Math.sin(angle) * radius * 0.6 - 0.26 * state.openness + state.reach * (1 - climb * 0.5) * 1.0,
     );
     const throb = 1 + Math.sin(flow * 1.7 + globe * 1.3) * 0.14;
     rig.scale(`globe${globe}`, throb * (0.35 + state.openness * 0.65));
@@ -238,7 +239,7 @@ export function poseHierophant(rig: Rig, animation: AnimationName, time: number)
       poseInvocation(rig, time, 0.5 - fall * 2.6);
       poseCongeries(rig, time, { openness: 1.15 - shut * 1.0, frenzy: 1 + shut * 1.5, reach: 0 });
       for (let globe = 0; globe < GLOBES; globe++) {
-        const start = 0.35 + ((globe * 7) % GLOBES) * 0.055;
+        const start = 0.35 + ((globe * 7) % GLOBES) * 0.04;
         rig.scale(`globe${globe}`, 1 - easeBetween(time, start, start + 0.25));
       }
       rig.scale('rift', 1 + pulse(time, 1.0, 1.5, 1.8) * 1.4 - easeBetween(time, 1.6, 1.9));

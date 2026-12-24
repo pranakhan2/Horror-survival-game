@@ -117,7 +117,7 @@ export function sculptHuman(look: HumanLook, seed: number): RigTemplate {
   for (const [side, sign] of SIDE_NAMES) {
     const sleeve = look.garment === 'overalls' ? look.innerColour : look.garmentColour;
     rig.joint(`${side}UpperArm`, 'torso', [sign * SHOULDER_REACH * (0.65 + girth * 0.35), SHOULDER_HEIGHT - 0.045, 0], (sculptor) => {
-      sculptor.lump([0.06, 0.055, 0.062], sleeve, { wobble: 0.004 });
+      sculptor.lathe([[0.056, -0.03], [0.062, 0], [0.045, 0.035], [0, 0.05]], 6, sleeve);
       sculptor.tube(0.045, 0.056, UPPER_ARM_LENGTH, 6, sleeve, { at: [0, -UPPER_ARM_LENGTH, 0] });
     }, [0, 0, sign * 0.13]);
     rig.joint(`${side}Forearm`, `${side}UpperArm`, [0, -UPPER_ARM_LENGTH, 0], (sculptor) => {
@@ -219,7 +219,7 @@ function sculptHead(sculptor: Sculptor, look: HumanLook): void {
   }
   if (look.accessory === 'glasses') {
     for (const side of [-1, 1]) sculptor.box([0.045, 0.036, 0.008], PALETTE.glassDark, { at: [side * 0.034, 0.097, 0.092], surface: 'gloss' });
-    sculptor.box([0.13, 0.008, 0.01], PALETTE.metalDark, { at: [0, 0.128, 0.09] });
+    sculptor.box([0.13, 0.008, 0.01], PALETTE.metalDark, { at: [0, 0.122, 0.089] });
   }
   sculptBeard(sculptor, look);
   sculptHair(sculptor, look);
@@ -260,8 +260,8 @@ function sculptHair(sculptor: Sculptor, look: HumanLook): void {
       break;
     case 'curly':
       for (let curl = 0; curl < 8; curl++) {
-        const angle = Math.PI * 0.75 + (curl / 7) * Math.PI * 1.5;
-        sculptor.lump([0.045, 0.045, 0.045], colour, { at: [Math.sin(angle + Math.PI) * 0.075, 0.13 + (curl % 2) * 0.03, Math.cos(angle + Math.PI) * -0.075 - 0.01] });
+        const angle = Math.PI * (0.42 + (curl / 7) * 1.16); // ear to ear, round the back
+        sculptor.lump([0.045, 0.045, 0.045], colour, { at: [Math.sin(angle) * 0.078, 0.09 + (curl % 2) * 0.05, Math.cos(angle) * 0.078] });
       }
       cap(0.15, -0.01);
       break;

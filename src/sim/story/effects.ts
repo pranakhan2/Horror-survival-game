@@ -6,6 +6,7 @@ import type { ItemStack } from '../../content/defs';
 import type { ItemId } from '../../content/ids';
 import { ITEMS, stackSizeOf } from '../../content/items';
 import type { SimContext } from '../context';
+import { changeSanity as applySanityChange } from '../gameplay/playerCondition';
 import { addItem, countItem, removeItem, removeItems } from '../inventory';
 import { baseResidents } from '../queries';
 import { PLAYER_INVENTORY_SLOTS, SurvivorState } from '../types';
@@ -79,16 +80,15 @@ export function takeFromPackAndStash(ctx: SimContext, stacks: readonly ItemStack
   return true;
 }
 
-/** Moves the player's sanity. Bad news from the story never takes the last point; only the island does that. */
+/**
+ * Moves the player's sanity (gameplay scales it to the difficulty). Bad news from the
+ * story never takes the last point; only the island does that.
+ */
 export function changeSanity(ctx: SimContext, amount: number): void {
   const { player } = ctx.state;
   const floor = Math.min(player.sanity, 1);
-  player.sanity = clamp(player.sanity + amount, floor, player.maxSanity);
-}
-
-export function healPlayer(ctx: SimContext, amount: number): void {
-  const { player } = ctx.state;
-  player.health = clamp(player.health + amount, 0, player.maxHealth);
+  applySanityChange(ctx, amount);
+  player.sanity = Math.max(player.sanity, floor);
 }
 
 export function changeTrust(survivor: SurvivorState, amount: number): void {

@@ -2,7 +2,7 @@
  * The shapes of content definitions. The data itself lives in the sibling files
  * (items.ts, recipes.ts, monsters.ts, structures.ts, lootTables.ts).
  */
-import type { ItemId, LootTableId, MonsterKind, StructureKind } from './ids';
+import type { BackgroundId, ItemId, LootTableId, MonsterKind, PerkId, StructureKind } from './ids';
 
 /** A quantity of one kind of item. Inventories are lists of these. */
 export interface ItemStack {
@@ -140,4 +140,23 @@ export interface LootTableDef {
   /** Chance the container is simply empty. */
   emptyChance: number;
   entries: LootEntry[];
+}
+
+export interface BackgroundDef {
+  id: BackgroundId;
+  name: string;
+  /** Two sentences of who he was, in the game's voice. */
+  description: string;
+  /** One line stating the practical edge, for the new-game screen. */
+  benefit: string;
+  startingItems: ItemStack[];
+}
+
+export interface PerkDef {
+  id: PerkId;
+  name: string;
+  group: 'body' | 'mind' | 'hands';
+  description: string;
+  /** One line stating exactly what changes. */
+  benefit: string;
 }

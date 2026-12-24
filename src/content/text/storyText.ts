@@ -151,6 +151,18 @@ export const EXTRA_PAGE = {
   text: "'Fine today. Walked out as far as the point. Seals. I counted eleven of them, and all of them were seals.'",
 } as const;
 
+/** Written on waking, after the player has blacked out and been brought to safety. */
+export const COLLAPSE_ENTRIES = {
+  health: {
+    title: "Carried",
+    text: "I went down, and the last I saw was the fog coming in over me at the height of a counterpane. Woke at {wokeAt}, on my back, with my boots set side by side and my things about me, nothing missing. Somebody had closed the cuts with small, neat, unfamiliar knots. My coat is wet to the armpits, as if I had been carried by someone up to their chest in water. No one here will say that it was they. I have decided to be grateful and not curious.",
+  },
+  sanity: {
+    title: "Hours I have not got",
+    text: "There was a street, and it was lit, and we were late. Then I was at {wokeAt}, sitting up very straight, with my hands folded, and hours gone. My throat is sore, as from singing. In my pocket were nine white pebbles in order of size. I have put them back on the beach, all but one. It is very quiet today. I believe that something is letting me get my breath.",
+  },
+} as const;
+
 export const DEVICE_LINES = {
   generatorNeedsBoth: "The generator is sound but dry, and there is an empty clip where the fuse should be. It wants a can of fuel and a fuse.",
   generatorNeedsFuel: "The new fuse sits snug. The tank is still dry. It wants a can of fuel.",
@@ -229,6 +241,7 @@ export const CHOICE_REFUSALS = {
   over: "It is finished.",
   fragments: "You have not got all four pieces with you.",
   hierophant: "The Unravelled stands in the way.",
+  ignorance: "You do not know which way they go, or what to say over them. Your uncle would have written it down.",
   tooSane: "You still know better. It is nearly a pity.",
   noFerry: "There is no boat.",
   cleanse: "You need a salt ward, or salt and a candle.",

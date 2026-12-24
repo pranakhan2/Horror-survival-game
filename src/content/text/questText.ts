@@ -303,3 +303,9 @@ export const MISSING_RESIDENT_TEXT = {
   done: "Found {first} at {site}, sitting with {his} hands in {his} lap, listening. {He} came away with me quite readily. {He} asked me not to say how readily {he} would have gone the other way.",
   failed: "It has been two days. Somebody has made up {first}'s bed with clean sheets, and shut the door of the room, and nobody has gone in. There were wet footprints on the step this morning. They stopped at the mat, as {his} always did.",
 } as const;
+
+/** What is found by going to see about the light in the window. */
+export const LIGHT_IN_WINDOW_SCARE = {
+  title: "Nobody home",
+  text: "There is no lamp. There is no window: a hole, twelve feet up, with weather in it, and below that the marks of a stair which was taken away for firewood years ago. A kitchen chair has been drawn up to the hole. You are standing at {site}, thinking how foolish this is, when above you, on boards that aren't there, somebody very considerately takes off one shoe, and then the other.",
+} as const;

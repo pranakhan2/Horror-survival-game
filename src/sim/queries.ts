@@ -57,6 +57,19 @@ function isLockedDoor(context: SimContext, x: number, y: number): boolean {
   );
 }
 
+/** Whether a building's door is currently barricaded shut. */
+export function isDoorBarred(state: GameState, buildingId: number): boolean {
+  return (state.fortifications[buildingId]?.doorStrength ?? 0) > 0;
+}
+
+/** Whether a barricade bars the way at this tile (the door tile of a fortified building). */
+function isBarredDoor(context: SimContext, x: number, y: number): boolean {
+  const buildingId = context.island.buildingAt[tileIndex(context.island.size, x, y)]!;
+  if (buildingId < 0 || !isDoorBarred(context.state, buildingId)) return false;
+  const door = context.island.buildings[buildingId]!.door;
+  return door.x === x && door.y === y;
+}
+
 /** Build plots are 2x2 tiles; a structure standing on one fills all four. */
 const BUILD_PLOT_SIZE = 2;
 
@@ -72,12 +85,13 @@ function isBuiltOn(context: SimContext, x: number, y: number): boolean {
   });
 }
 
-/** True when a creature may stand here: in bounds, not blocked, not built on, and not behind a locked door. */
+/** True when a creature may stand here: in bounds, not blocked, not built on, and not a locked or barricaded doorway. */
 export function isWalkable(context: SimContext, x: number, y: number): boolean {
   const { island } = context;
   if (!inBounds(island.size, x, y)) return false;
   if (island.blocked[tileIndex(island.size, x, y)]) return false;
   if (isBuiltOn(context, x, y)) return false;
+  if (isBarredDoor(context, x, y)) return false;
   return !isLockedDoor(context, x, y);
 }
 

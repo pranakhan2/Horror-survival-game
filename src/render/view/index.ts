@@ -48,6 +48,7 @@ export interface FrameStatistics {
 /** A `WorldView` that can also report on itself. */
 export interface MeasurableWorldView extends WorldView {
   readonly frameStatistics: FrameStatistics;
+  readonly debugScene: THREE.Scene;
 }
 
 /** Longest step the animation will take in one go, in seconds; hides hitches after a tab switch. */
@@ -132,7 +133,7 @@ export function createWorldView(
   };
 
   const view: MeasurableWorldView = {
-    frameStatistics,
+    frameStatistics, debugScene: scene,
 
     render(entityViews, conditions, deltaSeconds) {
       const step = Math.min(Math.max(deltaSeconds, 0), LONGEST_FRAME);
@@ -144,7 +145,8 @@ export function createWorldView(
       const { lampStrength } = lighting.ambience;
       materials.setLampStrength(lampStrength);
 
-      visibleCells.update(rig.camera, rig.focus, Math.max(MINIMUM_SCENERY_REACH, rig.tilesAcross * SCENERY_REACH_FACTOR));
+      const reach = Math.max(MINIMUM_SCENERY_REACH, rig.tilesAcross * SCENERY_REACH_FACTOR);
+      visibleCells.update(rig.camera, rig.focus, reach);
       scenery.update(visibleCells, insideBuildingId);
       groundCover.update(visibleCells);
       buildings.update(insideBuildingId, step);
@@ -155,7 +157,7 @@ export function createWorldView(
       sprites.begin();
       lamps.update(time, lampStrength, rig.focus, insideBuildingId, sprites, lights);
       interactables.update(time, step, rig.focus, insideBuildingId, sprites);
-      entities.update(entityViews, conditions, time, step, rig.focus, sprites, lights);
+      entities.update(entityViews, conditions, time, step, rig.focus, reach, sprites, lights);
       effects.update(step, sprites, lights);
       sprites.commit();
       lights.commit();

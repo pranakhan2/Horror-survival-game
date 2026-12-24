@@ -65,7 +65,7 @@ function sculptCabin(sculptor: Sculptor, paint: number, rearBase: number, rearTo
 }
 
 /** Rust blooming around the arches and sills, more of it with decay. */
-function sculptRust(sculptor: Sculptor, decay: number, rear: number, front: number): void {
+function sculptRust(sculptor: Sculptor, paint: number, decay: number, rear: number, front: number): void {
   const { rng } = sculptor;
   const patches = Math.round(decay * 12);
   for (let patch = 0; patch < patches; patch++) {
@@ -77,7 +77,7 @@ function sculptRust(sculptor: Sculptor, decay: number, rear: number, front: numb
     });
   }
   for (let patch = 0; patch < patches / 3; patch++) {
-    sculptor.box([rng.range(0.15, 0.4), 0.012, rng.range(0.12, 0.35)], PALETTE.metalRust, {
+    sculptor.box([rng.range(0.15, 0.4), 0.012, rng.range(0.12, 0.35)], mixColours(paint, PALETTE.metalRust, 0.65), {
       at: [rng.range(-0.25, 0.25), BELT_HEIGHT - 0.004, front - rng.range(0.25, 0.6)], turn: [0, rng.range(0, 1), 0],
     });
   }
@@ -116,7 +116,7 @@ export function sculptCar(sculptor: Sculptor, look: CarLook): void {
       sculptor.box([0.01, 0.26, 0.014], shadeColour(paint, 0.5), { at: [side * (CAR_WIDTH / 2), 0.21, z] });
     }
   }
-  sculptRust(sculptor, look.decay, rear, front);
+  sculptRust(sculptor, paint, look.decay, rear, front);
 
   axles.forEach((axle, axleIndex) => {
     [-1, 1].forEach((side, sideIndex) => {

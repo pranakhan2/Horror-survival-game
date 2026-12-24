@@ -74,3 +74,44 @@ export const LOOT_TABLE_IDS = [
   'office', 'junk', 'family_home', 'safe_valuables',
 ] as const;
 export type LootTableId = (typeof LOOT_TABLE_IDS)[number];
+
+/**
+ * Who the nephew was on the mainland. Chosen when starting a game; gives a small
+ * lasting edge and a starting item. Definitions are in backgrounds.ts.
+ */
+export const BACKGROUND_IDS = [
+  'merchant_seaman', // tough and used to the sea: more health, starts with a boat hook
+  'librarian',       // worked the stacks at Miskatonic: steadier mind, learns more from what he reads
+  'army_medic',      // Korea: healing goes further, starts with a first aid kit
+  'mechanic',        // good with his hands: better crafting and repairs, starts with a toolbox
+  'reporter',        // notices things: sees further, finds more in what he searches
+  'drifter',         // light on his feet: harder to notice, starts with lockpicks
+] as const;
+export type BackgroundId = (typeof BACKGROUND_IDS)[number];
+
+/**
+ * Small permanent talents, one chosen at each new level. Definitions are in perks.ts.
+ * Levels come mostly from discovery (places found, things read, people helped), not killing.
+ */
+export const PERK_IDS = [
+  // Body
+  'hardy',          // more maximum health
+  'pack_mule',      // more inventory slots
+  'field_medicine', // healing items restore more
+  'fleet_footed',   // easier to flee; moving away from an enemy does not provoke a free attack
+  'second_wind',    // once per fight, recover some health when badly hurt
+  // Mind
+  'steady_nerves',  // lose sanity more slowly
+  'scholar',        // more experience from notes and lore; clearer hints
+  'elder_lore',     // Elder Sign wards are stronger and you make two at a time
+  'keen_eye',       // better finds when searching
+  'light_sleeper',  // rest restores more and is never ambushed
+  // Hands
+  'brawler',        // harder melee blows
+  'marksman',       // steadier aim with firearms; aimed shots cost less
+  'quiet_step',     // monsters notice you from less far away
+  'locksmith',      // open pickable locks without tools, quietly
+  'carpenter',      // barricades and structures cost less wood and hold longer
+  'tinkerer',       // crafted supplies sometimes yield one extra
+] as const;
+export type PerkId = (typeof PERK_IDS)[number];

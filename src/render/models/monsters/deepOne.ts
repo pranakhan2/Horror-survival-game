@@ -14,7 +14,7 @@ const SIDES = [['left', 1], ['right', -1]] as const;
 const SCALE = PALETTE.deepOneScale;
 const DARK = PALETTE.deepOneScaleDark;
 const BELLY = PALETTE.deepOneBelly;
-const FIN = mixColours(PALETTE.deepOneScaleDark, PALETTE.crossRed, 0.22);
+const FIN = mixColours(PALETTE.deepOneScale, PALETTE.crossRed, 0.35);
 
 export function sculptDeepOne(): RigTemplate {
   const rig = new RigTemplate(new Rng(1840));
