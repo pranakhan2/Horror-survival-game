@@ -1,0 +1,82 @@
+/**
+ * The colour script. Every model and effect takes its colours from here so the
+ * island reads as one painting: cold, desaturated sea-greens and slate, with the
+ * only warmth coming from lamplight and fire. Colours are sRGB hex values.
+ */
+import { Terrain } from '../world/types';
+
+export const PALETTE = {
+  // Atmosphere
+  fogDay: 0x9aa7a6,       // pale grey-green mist
+  fogDusk: 0x6c6a78,      // bruised violet
+  fogNight: 0x10161c,     // near-black blue
+  fogRitual: 0x4d7a6b,    // sickly teal near the ritual site
+  moonlight: 0x8fa9c9,
+  daylight: 0xd6d2c4,     // weak overcast sun
+  lamplight: 0xffb469,    // warm, the colour of safety
+  eldritch: 0x52ffc8,     // unnatural glow: runes, monster eyes, the rift
+
+  // Sea
+  seaDeep: 0x1c2f38,
+  seaShallow: 0x3d5c60,
+  foam: 0xc9d6d2,
+
+  // Materials
+  woodWeathered: 0x6b5d4f,
+  woodDark: 0x3f352d,
+  woodPale: 0x9a8b76,
+  stone: 0x7a7d7c,
+  stoneDark: 0x4c5052,
+  stoneMossy: 0x66705c,
+  plaster: 0xb8b2a2,
+  paintFaded: [0x8a9a9c, 0xa39a84, 0x7f8f7c, 0x9c8480, 0xb3ad9c, 0x74808c],
+  roofSlate: 0x3e444b,
+  roofTile: 0x6e4a3f,
+  roofThatch: 0x8a7a55,
+  metalRust: 0x7a4b34,
+  metalDark: 0x34383c,
+  glassLit: 0xffc27a,
+  glassDark: 0x1e2a30,
+  cloth: [0x5a6470, 0x6f5f52, 0x4f5f50, 0x7a6a5a, 0x3f444c, 0x76504a],
+  skin: [0xd9b59a, 0xc49a7c, 0x9c7458, 0x6f4f3c, 0xe3c8b0],
+  hair: [0x2e2824, 0x5a4636, 0x8a7a66, 0xb8b0a4, 0x6e3b28],
+
+  // Vegetation
+  pine: 0x2f4a40,
+  oak: 0x4a5c3e,
+  birchBark: 0xc8c6b8,
+  deadWood: 0x5a554e,
+  bush: 0x44573f,
+  reeds: 0x7c8058,
+  mushroom: 0xc2b59a,
+
+  // Creatures
+  monsterFlesh: 0x56666a,   // drowned grey
+  monsterDark: 0x1a2024,
+  monsterPale: 0xb9c4c0,
+  blood: 0x5c1a1a,
+  ichor: 0x1f4d43,
+
+  // Interface highlights drawn in the 3D scene
+  pathMarker: 0xe8dcc0,
+  moveRange: 0x6fb7c9,
+  attackRange: 0xc95f4f,
+  selection: 0xffd28a,
+} as const;
+
+/** Base ground colour for each terrain type. The terrain mesh blends and dithers between these. */
+export const TERRAIN_COLOURS: Record<Terrain, number> = {
+  [Terrain.DeepWater]: 0x25353a,
+  [Terrain.ShallowWater]: 0x4a5f5c,
+  [Terrain.Beach]: 0x9c9682,
+  [Terrain.Grass]: 0x5b6b4c,
+  [Terrain.Forest]: 0x3f4d3a,
+  [Terrain.Marsh]: 0x4a5244,
+  [Terrain.Rock]: 0x6d706e,
+  [Terrain.Cliff]: 0x55585a,
+  [Terrain.Road]: 0x77736a,
+  [Terrain.Path]: 0x7a6c56,
+  [Terrain.Farmland]: 0x5e5240,
+  [Terrain.Planks]: 0x6b5d4f,
+  [Terrain.Floor]: 0x5c5046,
+};

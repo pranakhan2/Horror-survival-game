@@ -1,0 +1,75 @@
+/**
+ * The canonical vocabulary of the game: every kind of item, monster, structure and
+ * loot table that exists. World generation, simulation, story and UI all refer to
+ * things by these ids, so adding a new thing starts here.
+ *
+ * The matching definitions (names, stats, recipes) live beside this file:
+ *   items.ts, recipes.ts, lootTables.ts, monsters.ts, structures.ts
+ */
+
+export const ITEM_IDS = [
+  // Melee weapons
+  'tire_iron', 'kitchen_knife', 'hatchet', 'boat_hook', 'fire_axe', 'crowbar',
+  // Firearms and their ammunition
+  'revolver', 'hunting_rifle', 'shotgun', 'flare_gun',
+  'revolver_rounds', 'rifle_rounds', 'shotgun_shells', 'flare',
+  // Thrown and protective
+  'molotov', 'salt_ward',
+  // Healing
+  'bandage', 'first_aid_kit', 'painkillers', 'herbal_poultice', 'medicine',
+  // Calming (restore sanity)
+  'whiskey', 'tea_tin', 'laudanum', 'family_photo',
+  // Food
+  'canned_food', 'preserves', 'fresh_fish',
+  // Light sources and their fuel
+  'flashlight', 'batteries', 'oil_lantern', 'lamp_oil', 'torch',
+  // Crafting and building materials
+  'scrap_wood', 'nails', 'scrap_metal', 'cloth', 'rope', 'duct_tape', 'empty_bottle',
+  'fuel_can', 'wire', 'electronics', 'herbs', 'salt', 'candle', 'matches',
+  // Tools
+  'toolbox', 'lockpick_set',
+  // Keys
+  'family_home_key', 'church_key', 'lighthouse_key', 'cellar_key',
+  // Story and quest objects
+  'fuse', 'radio_part', 'ritual_fragment', 'journal_page', 'keepsake', 'sealed_letter',
+] as const;
+export type ItemId = (typeof ITEM_IDS)[number];
+
+/**
+ * The things that came through when the ritual failed.
+ *  fogwalker    – a drowned islander that shambles out of the mist. Common, slow.
+ *  thrall       – a cultist whose mind did not survive. Uses tools as weapons.
+ *  gaunt_hound  – fast, hunts in packs, weak alone.
+ *  mire_lurker  – waits half-submerged in marsh and shallows; ambushes.
+ *  whisperer    – drifting thing that attacks the mind from range (sanity damage).
+ *  tide_horror  – a hulking shape on the coast. Avoid until well armed.
+ *  unraveled    – what the cult's leader became. Guards the ritual site.
+ */
+export const MONSTER_KINDS = [
+  'fogwalker', 'thrall', 'gaunt_hound', 'mire_lurker', 'whisperer', 'tide_horror', 'unraveled',
+] as const;
+export type MonsterKind = (typeof MONSTER_KINDS)[number];
+
+/** Things the player can build on the plots around the family home. */
+export const STRUCTURE_KINDS = [
+  'barricades',     // defence against night attacks
+  'campfire',       // cooking, warmth, a place to rest; the first thing built
+  'workbench',      // unlocks advanced crafting recipes
+  'storage',        // enlarges the shared stash
+  'bunks',          // beds: more survivors can live here
+  'garden',         // slow food and herb production
+  'rain_collector', // water for the garden and infirmary
+  'infirmary',      // heals residents and the player over time
+  'watch_lamp',     // light: fewer night attacks, slower sanity loss at base
+  'radio_set',      // story progress: contact with the mainland
+  'ward_circle',    // salt-and-candle wards: repels the stranger monsters
+] as const;
+export type StructureKind = (typeof STRUCTURE_KINDS)[number];
+
+/** Named recipes for what a searched container may hold. Rolled when first opened. */
+export const LOOT_TABLE_IDS = [
+  'kitchen', 'bedroom', 'workshop', 'medical', 'general_store', 'tavern', 'church',
+  'fishing', 'farm', 'vehicle', 'corpse', 'cult_cache', 'military', 'shipwreck',
+  'office', 'junk', 'family_home', 'safe_valuables',
+] as const;
+export type LootTableId = (typeof LOOT_TABLE_IDS)[number];
