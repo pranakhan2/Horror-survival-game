@@ -1,0 +1,191 @@
+/**
+ * Plays one whole game from the ferry to an ending, and writes down how it went.
+ */
+import type { ItemId, StructureKind } from '../content/ids';
+import { distance } from '../core/grid';
+import { Game } from '../game/game';
+import type { DifficultyLevel } from '../sim/difficulty';
+import { baseResidents, findWalkingPath, livingMonsters } from '../sim/queries';
+import type { GameState } from '../sim/types';
+import { leadingQuest, takeNextStep } from './decisions';
+import { AutoPlayer, PlayerSettings, StopPlaying, StopReason, wait } from './hands';
+import { DEFAULT_HUMAN_TIME, HumanTimeModel } from './humanTime';
+import { PROFILES, ProfileName } from './profiles';
+import { Milestone, MilestoneRecord, NightAttackOutcome, SegmentId, SegmentTally, addTallies } from './recorder';
+
+/** The largest step the game allows in one update, in seconds. The report compares it with 1/60. */
+export const DEFAULT_STEP_SECONDS = 0.1;
+export const DEFAULT_MAX_HOURS = 60;
+
+export interface PlaythroughOptions {
+  seed: string;
+  profile: ProfileName;
+  difficulty: DifficultyLevel;
+  ending: PlayerSettings['ending'];
+  timeModel?: HumanTimeModel;
+  stepSeconds?: number;
+  maxHours?: number;
+  until?: Milestone | null;
+}
+
+/** Where a game stood when it had to be given up. */
+export interface Impasse {
+  quest: string;
+  step: string;
+  intention: string;
+  tile: { x: number; y: number };
+  day: number;
+  recentRefusals: string[];
+  /** Whether the fault looks to be the game's or the player's, and why. */
+  suspicion: string;
+}
+
+export interface PlaythroughResult {
+  seed: string;
+  profile: ProfileName;
+  difficulty: DifficultyLevel;
+  wantedEnding: PlayerSettings['ending'];
+  outcome: StopReason | { type: 'crash'; reason: string };
+  ending: GameState['ending'];
+  /** Only when the game did not end. */
+  impasse: Impasse | null;
+  segments: Partial<Record<SegmentId, SegmentTally>>;
+  total: SegmentTally;
+  milestones: Partial<Record<Milestone, MilestoneRecord>>;
+  days: number;
+  level: number;
+  unspentPerkPoints: number;
+  structures: StructureKind[];
+  residents: number;
+  peopleMet: number;
+  peopleLost: number;
+  favoursDone: number;
+  favoursFailed: number;
+  nightAttacks: NightAttackOutcome[];
+  /** Nights slept only so that the household might bring in what the island had run out of. */
+  nightsWaited: number;
+  /** Decisions taken while each item was wanting. */
+  shortages: Record<string, number>;
+  /** What was left of the dearer supplies. */
+  leftOver: Partial<Record<ItemId, number>>;
+  containersUnopened: number;
+  containersInAll: number;
+  notesUnread: number;
+  sitesUnvisited: string[];
+  /** Pages of the uncle's diary, which the story needs, that lie well outside the place the quest marks for them. */
+  strayPages: number;
+  /** Real seconds of computing. Not part of the game's own account, and different every time. */
+  wallSeconds: number;
+}
+
+/** Plays a game through. Never throws on account of the game: a crash is one of the outcomes. */
+export function playThrough(options: PlaythroughOptions): PlaythroughResult {
+  const startedAt = performance.now();
+  const game = Game.startNew(options.seed, options.difficulty);
+  const player = new AutoPlayer(game, {
+    profile: PROFILES[options.profile],
+    ending: options.ending,
+    timeModel: options.timeModel ?? DEFAULT_HUMAN_TIME,
+    stepSeconds: options.stepSeconds ?? DEFAULT_STEP_SECONDS,
+    maxHours: options.maxHours ?? DEFAULT_MAX_HOURS,
+    until: options.until ?? null,
+  });
+  const outcome = playUntilStopped(player);
+  player.recorder.sample();
+  return describe(player, options, outcome, (performance.now() - startedAt) / 1000);
+}
+
+function playUntilStopped(player: AutoPlayer): PlaythroughResult['outcome'] {
+  let blankDecisions = 0;
+  const MOST_BLANK_DECISIONS = 20;
+  try {
+    wait(player, 1);
+    for (;;) {
+      if (takeNextStep(player)) blankDecisions = 0;
+      else if (++blankDecisions > MOST_BLANK_DECISIONS) {
+        return { type: 'stuck', kind: 'nothing_left_to_try', reason: `nothing left to try while ${player.intention}` };
+      }
+      // Whatever was decided, a moment passes: nothing can go round for ever in no time at all.
+      player.tick();
+    }
+  } catch (stop) {
+    if (stop instanceof StopPlaying) return stop.why;
+    return { type: 'crash', reason: stop instanceof Error ? stop.stack ?? stop.message : String(stop) };
+  }
+}
+
+const SUPPLIES_WORTH_COUNTING: readonly ItemId[] = [
+  'scrap_wood', 'nails', 'scrap_metal', 'cloth', 'salt', 'candle', 'rope', 'wire', 'electronics', 'lamp_oil', 'herbs', 'bandage', 'first_aid_kit', 'canned_food',
+  'preserves', 'batteries', 'molotov', 'salt_ward', 'revolver_rounds',
+];
+
+function describe(player: AutoPlayer, options: PlaythroughOptions, outcome: PlaythroughResult['outcome'], wallSeconds: number): PlaythroughResult {
+  const { state, island, recorder } = player;
+  const containers = island.interactables.filter((thing) => thing.type === 'container');
+  const favours = state.quests.filter((quest) => quest.giverSurvivorId !== null);
+  return {
+    seed: options.seed, profile: options.profile, difficulty: options.difficulty, wantedEnding: options.ending,
+    outcome, ending: state.ending,
+    impasse: outcome.type === 'ending' || outcome.type === 'checkpoint' ? null : describeImpasse(player),
+    segments: Object.fromEntries(recorder.segments), total: addTallies(recorder.segments.values()),
+    milestones: Object.fromEntries(recorder.milestones),
+    days: Math.floor(state.clockMinutes / 1440) + 1, level: state.player.level, unspentPerkPoints: state.player.unspentPerkPoints,
+    structures: [...recorder.structuresBuilt], residents: baseResidents(state).length,
+    peopleMet: state.survivors.filter((s) => s.status !== 'stranger' && s.status !== 'missing').length,
+    peopleLost: state.survivors.filter((s) => s.status === 'dead').length,
+    favoursDone: favours.filter((quest) => quest.status === 'completed').length,
+    favoursFailed: favours.filter((quest) => quest.status === 'failed').length,
+    nightAttacks: [...recorder.nightAttacks], nightsWaited: player.nightsWaited, shortages: Object.fromEntries(player.shortages),
+    leftOver: Object.fromEntries(SUPPLIES_WORTH_COUNTING.map((item) => [item, player.owned(item)])),
+    containersUnopened: containers.filter((thing) => !state.interactables[thing.id]?.opened).length, containersInAll: containers.length,
+    notesUnread: island.interactables.filter((thing) => thing.type === 'note' && !state.interactables[thing.id]?.read).length,
+    sitesUnvisited: island.sites.filter((site) => !recorder.sitesVisited.has(site.id)).map((site) => site.name),
+    strayPages: countStrayPages(player), wallSeconds,
+  };
+}
+
+/** Tiles beyond the edge of a place within which something there would still be come across. */
+const STRAY_MARGIN = 3;
+
+function countStrayPages({ island }: AutoPlayer): number {
+  return island.interactables.filter((thing) => {
+    if (thing.type !== 'container' || !thing.guaranteed.some((stack) => stack.item === 'journal_page')) return false;
+    const site = island.sites[thing.siteId]!;
+    return distance(thing.tile, site.centre) > site.radius + STRAY_MARGIN;
+  }).length;
+}
+
+function describeImpasse(player: AutoPlayer): Impasse {
+  const { state } = player;
+  const quest = leadingQuest(player);
+  const step = quest?.objectives.find((objective) => !objective.hidden && !objective.done);
+  return {
+    quest: quest ? `${quest.title} (${quest.templateId})` : 'none leads the story', step: step ? `${step.description} (${step.kind}, ${step.progress}/${step.count})` : 'none',
+    intention: player.intention, tile: { ...state.player.tile }, day: Math.floor(state.clockMinutes / 1440) + 1,
+    recentRefusals: [...player.recentRefusals],
+    suspicion: suspect(player),
+  };
+}
+
+/**
+ * An informed guess at who is to blame, made after play has stopped and so free to look at
+ * what the player could not see. Something that cannot be walked to is the game's fault;
+ * something merely not found may be the player's.
+ */
+function suspect(player: AutoPlayer): string {
+  const { ctx, state, island } = player;
+  const canWalkTo = (tile: { x: number; y: number }): boolean =>
+    findWalkingPath(ctx, state.player.tile, tile, { stopWithin: 1, maxExpansions: island.size * island.size }) !== null;
+  for (const quest of state.quests.filter((candidate) => candidate.status === 'active')) {
+    const step = quest.objectives.find((objective) => !objective.hidden && !objective.done);
+    if (step?.kind !== 'kill_monsters') continue;
+    const shutIn = livingMonsters(state).find((monster) => monster.siteId === step.targetId && !monster.isHallucination && !canWalkTo(monster.tile));
+    if (shutIn) return `THE GAME: "${quest.title}" wants a ${shutIn.kind} dead that stands at (${shutIn.tile.x}, ${shutIn.tile.y}), where nobody can walk`;
+  }
+  const unopened = island.interactables.filter((thing) => thing.type === 'container' && !state.interactables[thing.id]?.opened).length;
+  const FEW = 15;
+  if (player.lastShortage && player.intention.includes('looking for') && unopened < FEW) {
+    return `THE ECONOMY: all but ${unopened} containers had been opened and there was still not enough ${player.lastShortage}`;
+  }
+  return 'UNCLEAR: probably the automated player, which is simple; play the seed by hand to be sure';
+}
