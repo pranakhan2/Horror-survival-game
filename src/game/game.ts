@@ -6,6 +6,7 @@
  * non-player turns of a fight so they can be watched, and translates the state into
  * what the renderer needs to draw.
  */
+import type { BackgroundId } from '../content/ids';
 import { EventBus } from '../core/events';
 import type { GridPoint } from '../core/grid';
 import { Rng, hashString } from '../core/rng';
@@ -33,6 +34,9 @@ const HURT_ANIMATION_SECONDS = 0.35;
 /** How far outside the screen's reach creatures are still handed to the renderer, in tiles. */
 const ENTITY_DRAW_DISTANCE = 45;
 
+/** Who the nephew was, when the player does not choose. */
+const DEFAULT_BACKGROUND: BackgroundId = 'merchant_seaman';
+
 /** Order matters for a new game: gameplay creates the player before the story reads it. */
 const SYSTEMS: readonly SimSystem[] = [gameplaySystem, storySystem];
 
@@ -59,10 +63,14 @@ export class Game {
     });
   }
 
-  /** Generates a fresh island from the seed and places the player on the dock. */
-  static startNew(seed: string, difficulty: DifficultyLevel = DEFAULT_DIFFICULTY): Game {
+  /** Generates a fresh island from the seed and places the player, with his chosen past, on the dock. */
+  static startNew(
+    seed: string,
+    difficulty: DifficultyLevel = DEFAULT_DIFFICULTY,
+    background: BackgroundId = DEFAULT_BACKGROUND,
+  ): Game {
     const island = generateIsland(seed);
-    const state = createEmptyGameState(seed, island, difficulty);
+    const state = createEmptyGameState(seed, island, difficulty, background);
     state.rngState = hashString(`${seed}/play`);
     const game = new Game(island, state);
     for (const system of SYSTEMS) system.populate?.(game.context);

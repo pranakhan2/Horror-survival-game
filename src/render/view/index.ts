@@ -48,7 +48,6 @@ export interface FrameStatistics {
 /** A `WorldView` that can also report on itself. */
 export interface MeasurableWorldView extends WorldView {
   readonly frameStatistics: FrameStatistics;
-  readonly debugScene: THREE.Scene;
 }
 
 /** Longest step the animation will take in one go, in seconds; hides hitches after a tab switch. */
@@ -133,7 +132,7 @@ export function createWorldView(
   };
 
   const view: MeasurableWorldView = {
-    frameStatistics, debugScene: scene,
+    frameStatistics,
 
     render(entityViews, conditions, deltaSeconds) {
       const step = Math.min(Math.max(deltaSeconds, 0), LONGEST_FRAME);

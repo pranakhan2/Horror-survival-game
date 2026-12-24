@@ -311,7 +311,7 @@ export function draftQuest(
   const plan = TEMPLATES[templateId].plan(ctx, giver, rng);
   if (!plan) return null;
   const text = QUEST_TEXT[templateId];
-  const site = plan.siteId === undefined ? {} : {
+  const site: Slots = plan.siteId === undefined ? {} : {
     site: siteName(siteById(ctx, plan.siteId)),
     where: whereabouts(giver.tile, siteById(ctx, plan.siteId).centre),
   };

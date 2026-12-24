@@ -7,6 +7,7 @@ import { STRUCTURES } from '../../content/structures';
 import type { Rng } from '../../core/rng';
 import { rectCentre } from '../../core/grid';
 import { ATTACK_AFTERMATH, NIGHT_ATTACK_TEXT } from '../../content/text/baseText';
+import type { StoryCard } from '../../content/text/storyText';
 import type { SimContext } from '../context';
 import { spawnMonster } from '../gameplay/monsters';
 import { difficultyOf } from '../difficulty';
@@ -94,7 +95,7 @@ function settleOnPaper(ctx: SimContext, strength: number): void {
   const aftermath: string[] = [];
   if (outcome !== 'repelled') aftermath.push(...damageStructures(ctx, outcome === 'damaged' ? 1 : 2));
   if (outcome === 'robbed' || outcome === 'terrible') aftermath.push(...robStash(ctx), ...woundResidents(ctx, outcome === 'terrible' ? 2 : 1));
-  const card = ctx.rng.pick(NIGHT_ATTACK_TEXT[outcome]);
+  const card = ctx.rng.pick<StoryCard>(NIGHT_ATTACK_TEXT[outcome]);
   const text = [card.text, ...aftermath].join(' ');
   changeHouseholdMorale(ctx, outcome === 'repelled' ? MORALE.attackSurvived : MORALE.attackBad);
   ctx.state.storyteller.history.push(`night_attack:${outcome}`);

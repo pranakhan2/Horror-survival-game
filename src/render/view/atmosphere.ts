@@ -243,7 +243,7 @@ const FRAGMENT_GROUND_DETAIL = /* glsl */ `
 const FRAGMENT_RIM = /* glsl */ `
 #ifdef SURFACE_HAS_RIM
   float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
-  gl_FragColor.rgb += (atmosphereFogColour * 0.8 + 0.012) * rim;
+  gl_FragColor.rgb += (atmosphereFogColour * 0.3 + 0.014) * rim;
 #endif
 `;
 
