@@ -50,6 +50,52 @@ export const PALETTE = {
   reeds: 0x7c8058,
   mushroom: 0xc2b59a,
 
+  // Vegetation accents
+  pineDark: 0x24382f,
+  oakAutumn: 0x6a5a38,    // the last turning leaves
+  birchLeaf: 0x77793f,
+  grassDry: 0x868257,
+  moss: 0x59683f,
+  lichen: 0x8f9a80,
+  flowerPale: 0xcfc9d6,
+  flowerDull: 0x8c6f86,
+  mushroomCap: 0x8a5f4a,
+
+  // Material accents
+  whitewash: 0xcfcbbf,
+  lighthouseRed: 0x8c4038,
+  brick: 0x77503f,
+  concrete: 0x8d8f8a,
+  brass: 0x9c8148,
+  metalPale: 0x8c9496,
+  tyre: 0x1f2122,
+  rope: 0x9b8a66,
+  canvas: 0x8b8a70,
+  paper: 0xd0c7ae,
+  bone: 0xc8bfa6,
+  earthFresh: 0x4a3a2c,
+  ash: 0x3a3837,
+  hay: 0x9f8a55,
+  salt: 0xdcdcd4,
+  seaweed: 0x3c4a34,
+  soot: 0x2a2826,
+  linen: 0xaaa392,
+  crossRed: 0x94423a,
+  hullBlue: 0x44596a,
+  carPaint: [0x6f7f78, 0x8a7a58, 0x6d4a42, 0x5a6b7c],
+
+  // Clothing
+  funeralSuit: 0x2a2c33,
+  overcoat: 0x3b3a3d,
+  shirtWhite: 0xc9c7bf,
+  cultRobe: 0x4a3437,
+  cultRobeDark: 0x2e2427,
+  bossRobe: 0x3a3042,
+  drownedSkin: 0x82938f,
+
+  // Fire
+  ember: 0xff7a35,
+
   // Creatures
   monsterFlesh: 0x56666a,   // drowned grey
   monsterDark: 0x1a2024,
