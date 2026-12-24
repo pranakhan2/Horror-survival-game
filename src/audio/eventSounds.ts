@@ -1,14 +1,18 @@
 /** The score: which sound answers which event of the game. */
 import type { EventBus } from '../core/events';
 import type { GameEventMap } from '../sim/events';
+import type { SiteKind } from '../world/types';
 import type { TerrainUnderfoot } from './conditions';
 import type { SoundName } from './effects/sounds';
+import type { Gesture } from './music/gestures';
 import type { Ending } from './soundscape';
 import type { PlayOptions } from './voices';
 
 /** The part of the soundscape that events can reach. */
 export interface EventStage {
   play(name: SoundName, options?: PlayOptions): void;
+  /** Has the musicians answer an event. */
+  gesture(gesture: Gesture): void;
   collapse(): void;
   end(ending: Ending): void;
 }
@@ -18,6 +22,8 @@ export interface EventSurroundings {
   terrainUnderfoot(): TerrainUnderfoot;
   /** The device's kind ("generator", "rune_stone"...), or null when unknown. */
   deviceKind(interactableId: number): string | null;
+  /** What kind of place a site is, or null when unknown. */
+  siteKind(siteId: number): SiteKind | null;
   isAtRitualSite(): boolean;
 }
 
@@ -79,10 +85,15 @@ export function connectEventSounds(
       foot = -foot;
       stage.play(FOOTSTEP_ON[surroundings.terrainUnderfoot()], { pan: foot * FOOT_PAN, loudness: 0.85 + Math.random() * 0.3 });
     }),
-    simple('siteDiscovered', 'siteDiscovered'),
+    events.on('siteDiscovered', ({ siteId }) => {
+      stage.play('siteDiscovered');
+      stage.gesture({ kind: 'siteDiscovered', siteKind: surroundings.siteKind(siteId) });
+    }),
     simple('doorUnlocked', 'doorUnlocked'),
     simple('dayBegan', 'dayBegan'),
+    events.on('dayBegan', () => stage.gesture({ kind: 'dayBreaks' })),
     simple('nightFell', 'nightFell'),
+    events.on('nightFell', () => stage.gesture({ kind: 'nightFalls' })),
 
     simple('itemAcquired', 'itemAcquired'),
     simple('itemUsed', 'itemUsed'),
@@ -96,6 +107,7 @@ export function connectEventSounds(
     events.on('combatEnded', ({ outcome }) => {
       const delaySeconds = outcome === 'defeat' ? 0 : COMBAT_OUTCOME_DELAY_SECONDS;
       stage.play(COMBAT_OUTCOME_SOUND[outcome], { delaySeconds });
+      stage.gesture({ kind: outcome });
     }),
     events.on('attackResolved', (attack) => playAttack(stage, attack)),
     simple('monsterKilled', 'monsterKilled', { delaySeconds: SWING_TO_IMPACT_SECONDS }),
@@ -103,9 +115,18 @@ export function connectEventSounds(
 
     simple('questStarted', 'questStarted', { delaySeconds: QUEST_MARK_DELAY_SECONDS }),
     simple('questCompleted', 'questCompleted', { delaySeconds: QUEST_MARK_DELAY_SECONDS }),
+    events.on('questCompleted', () => stage.gesture({ kind: 'questCompleted' })),
+    events.on('levelGained', () => stage.gesture({ kind: 'levelGained' })),
     simple('incident', 'incident'),
     simple('structureBuilt', 'structureBuilt'),
     simple('structureDamaged', 'structureDamaged'),
+    simple('barricadeBuilt', 'structureBuilt'),
+    simple('barricadeRemoved', 'timberCreak', { loudness: 4 }),
+    events.on('barricadeBattered', () => {
+      stage.play('barricadeBattered');
+      stage.gesture({ kind: 'barricadeStruck' });
+    }),
+    simple('barricadeBroken', 'barricadeBroken'),
 
     events.on('playerCollapsed', () => stage.collapse()),
     events.on('gameEnded', ({ ending }) => stage.end(ending)),

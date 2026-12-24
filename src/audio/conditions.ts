@@ -1,4 +1,6 @@
 /** What the audio needs to know about the player's situation, refreshed every frame by the game. */
+import type { MonsterKind } from '../content/ids';
+import type { SiteKind } from '../world/types';
 
 export type TerrainUnderfoot = 'grass' | 'road' | 'wood' | 'sand' | 'marsh' | 'stone' | 'floor';
 
@@ -15,4 +17,16 @@ export interface AudioConditions {
   nearRitualSite: number;
   moving: boolean;
   terrainUnderfoot: TerrainUnderfoot;
+  /** A monster has noticed the player and is closing in, but the fight has not begun. */
+  stalked: boolean;
+  /** 0..1: how badly the fight is going. */
+  combatIntensity: number;
+  /** The most dangerous creature fighting or hunting the player. */
+  threatKind: MonsterKind | null;
+  /** The place the player is standing in, or null in the open country between places. */
+  siteKind: SiteKind | null;
+  /** Inside the family house, once it is the player's. */
+  atHomeBase: boolean;
+  /** Barred in somewhere. */
+  inShelter: boolean;
 }

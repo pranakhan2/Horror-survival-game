@@ -10,7 +10,13 @@ export interface WorldLabel {
   y: number;
   /** Height above the ground, in tiles. */
   height: number;
+  /** A label that has to be tapped moves up rather than lie across another such label. */
+  needsRoom?: boolean;
 }
+
+const GAP_BETWEEN_LABELS = 4;
+
+interface PlacedLabel { x: number; bottom: number; halfWidth: number; height: number }
 
 export type Projector = Pick<WorldView, 'project'>;
 
@@ -35,10 +41,32 @@ export class WorldLabels {
 
   /** Follows the camera. Call once a frame, after the view has drawn. */
   update(view: Projector): void {
+    const placed: PlacedLabel[] = [];
     for (const [label, anchor] of this.labels) {
-      const place = view.project(label.x, label.y, label.height);
-      setShown(anchor, place.visible);
-      if (place.visible) anchor.style.transform = `translate(${place.x.toFixed(1)}px, ${place.y.toFixed(1)}px)`;
+      const { x, y, visible } = view.project(label.x, label.y, label.height);
+      setShown(anchor, visible);
+      if (!visible) continue;
+      let bottom = y;
+      if (label.needsRoom) {
+        const { offsetWidth, offsetHeight } = label.content;
+        const spot = clearSpot({ x, bottom: y, halfWidth: offsetWidth / 2, height: offsetHeight }, placed);
+        placed.push(spot);
+        bottom = spot.bottom;
+      }
+      anchor.style.transform = `translate(${x.toFixed(1)}px, ${bottom.toFixed(1)}px)`;
     }
   }
+}
+
+/** The label where it wants to be, or as far above that as it takes to be clear of those already placed. */
+function clearSpot(wanted: PlacedLabel, placed: readonly PlacedLabel[]): PlacedLabel {
+  const spot = { ...wanted };
+  // Lowest first, so that one pass upwards clears a whole stack of them.
+  for (const other of [...placed].sort((a, b) => b.bottom - a.bottom)) {
+    const isBeside = Math.abs(other.x - spot.x) >= other.halfWidth + spot.halfWidth + GAP_BETWEEN_LABELS;
+    const isAbove = spot.bottom <= other.bottom - other.height - GAP_BETWEEN_LABELS;
+    const isBelow = spot.bottom - spot.height >= other.bottom + GAP_BETWEEN_LABELS;
+    if (!isBeside && !isAbove && !isBelow) spot.bottom = other.bottom - other.height - GAP_BETWEEN_LABELS;
+  }
+  return spot;
 }

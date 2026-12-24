@@ -17,7 +17,8 @@ export function deviceSettings(settings: SettingsStore): HTMLElement {
     sectionHeading('Sound'),
     slider('Everything', settings.current.masterVolume, (masterVolume) => settings.update({ masterVolume })),
     slider('Sea and weather', settings.current.ambienceVolume, (ambienceVolume) => settings.update({ ambienceVolume })),
-    slider('Nearer things', settings.current.effectsVolume, (effectsVolume) => settings.update({ effectsVolume })));
+    slider('Nearer things', settings.current.effectsVolume, (effectsVolume) => settings.update({ effectsVolume })),
+    slider('Music', settings.current.musicVolume, (musicVolume) => settings.update({ musicVolume })));
   draw();
   return container;
 }

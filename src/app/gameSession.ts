@@ -186,6 +186,7 @@ export class GameSession {
     this.arrival = new ArrivalSequence(this.game.island);
     this.root.classList.add('is-arriving');
     this.root.append(this.arrival.element);
+    this.audio.playArrivalCue(() => this.arrival !== null);
     this.stage.view.setFerryVisible(true);
     const { x, y } = this.arrival.subject;
     this.stage.view.setCameraTarget(x, y, true);

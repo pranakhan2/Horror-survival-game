@@ -12,8 +12,8 @@ export class SessionAudio {
     this.audio = createGameAudio(game);
     const { director } = this.audio;
     const applyVolumes = (): void => {
-      const { masterVolume, ambienceVolume, effectsVolume } = settings.current;
-      director.setVolumes({ master: masterVolume, ambience: ambienceVolume, effects: effectsVolume });
+      const { masterVolume, ambienceVolume, effectsVolume, musicVolume } = settings.current;
+      director.setVolumes({ master: masterVolume, ambience: ambienceVolume, effects: effectsVolume, music: musicVolume });
     };
     applyVolumes();
     this.unsubscribe = settings.subscribe(applyVolumes);
@@ -29,7 +29,18 @@ export class SessionAudio {
 
   /** Call every frame, before the simulation advances. */
   update(seconds: number): void {
-    this.audio.update(seconds);
+    // Sound must never be able to stop the game: a fault here costs a frame of audio, nothing more.
+    try {
+      this.audio.update(seconds);
+    } catch (error) {
+      console.warn('Audio update failed', error);
+    }
+  }
+
+  /** Plays the ferry's phrase as soon as sound is allowed, unless the arrival is over by then. */
+  playArrivalCue(isStillArriving: () => boolean): void {
+    const { director } = this.audio;
+    void director.unlock().then(() => { if (isStillArriving()) director.playArrivalCue(); });
   }
 
   dispose(): void {

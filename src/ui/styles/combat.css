@@ -47,6 +47,7 @@
   .turn-order { top: calc(var(--edge-top) + 108px); }
   .combat__buttons { display: grid; grid-template-columns: repeat(5, 1fr); width: calc(100vw - 20px); }
   .action { width: auto; min-height: 60px; }
-  .hud.is-fighting .log { bottom: calc(var(--edge-bottom) + 200px); width: calc(100vw - 150px); max-height: 66px; }
+  .action--end { grid-column: span 2; }
+  .hud.is-fighting .log { bottom: calc(var(--edge-bottom) + 212px); width: calc(100vw - 150px); max-height: 84px; }
   .hud.is-fighting .hud__corner { bottom: calc(var(--edge-bottom) + 200px); }
 }

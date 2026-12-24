@@ -16,12 +16,17 @@ export interface Overtone {
   decaySeconds: number;
 }
 
+/** Digital sound cannot hold frequencies above half its sample rate; the ear loses interest sooner. */
+const HIGHEST_PARTIAL_SHARE_OF_SAMPLE_RATE = 0.4;
+
 /** A bell, key, latch or string being struck once: several partials dying away at their own rates. */
 export function strike(patch: Patch, options: {
   startTime: number; frequencyHertz: number; partials: readonly Overtone[]; level: number; attackSeconds?: number;
 }): void {
   const { startTime, frequencyHertz, partials, level, attackSeconds = 0.002 } = options;
+  const highestPlayable = patch.context.sampleRate * HIGHEST_PARTIAL_SHARE_OF_SAMPLE_RATE;
   for (const partial of partials) {
+    if (frequencyHertz * partial.ratio > highestPlayable) continue;
     const amplitude = patch.gain(0);
     const endTime = strikeEnvelope(amplitude.gain, startTime, attackSeconds, level * partial.level, partial.decaySeconds);
     const tone = patch.oscillator('sine', frequencyHertz * partial.ratio, startTime, endTime);
@@ -91,7 +96,7 @@ export function bow(patch: Patch, options: {
   const warmth = patch.filter('lowpass', frequencyHertz * 7);
   for (const detuneCents of [-9, 6]) {
     const string = patch.oscillator('sawtooth', frequencyHertz, startTime, endTime);
-    string.detune.value = detuneCents;
+    string.detune.value += detuneCents;
     slideFrequency(string.frequency, startTime, frequencyHertz, endFrequencyHertz, duration);
     string.connect(body);
   }
@@ -138,7 +143,7 @@ export function choir(
   for (const noteHertz of notesHertz) {
     for (const detuneCents of [randomBetween(-13, -6), randomBetween(5, 12)]) {
       const singer = patch.oscillator('sawtooth', noteHertz, startTime, stopTime);
-      singer.detune.value = detuneCents;
+      singer.detune.value += detuneCents;
       singer.connect(chest);
       singers.push(singer);
     }

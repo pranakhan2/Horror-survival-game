@@ -7,7 +7,8 @@ import { SOUND_NAMES, type SoundName } from '../effects/sounds';
 import { Mixer } from '../mixer';
 import { createNoiseBank } from '../noise';
 import { CONTROL_STEP_SECONDS, Soundscape } from '../soundscape';
-import { VoicePool } from '../voices';
+import { EffectPlayer } from '../voices';
+import type { AudioVolumes } from '../mixer';
 
 const SAMPLE_RATE_HERTZ = 44100;
 const RENDER_QUANTUM_FRAMES = 128;
@@ -48,10 +49,12 @@ export interface Scene {
   measureFromSeconds?: number;
 }
 
-const CALM_DAY: AudioConditions = {
+export const CALM_DAY: AudioConditions = {
+  stalked: false, combatIntensity: 0, threatKind: null, siteKind: null, atHomeBase: false, inShelter: false,
   hourOfDay: 12, sanity: 1, inCombat: false, indoors: false, nearSea: 0.1, nearRitualSite: 0, moving: false, terrainUnderfoot: 'grass',
 };
 const WORST_NIGHT: AudioConditions = {
+  stalked: false, combatIntensity: 1, threatKind: 'unraveled', siteKind: 'ritual_site', atHomeBase: false, inShelter: false,
   hourOfDay: 1, sanity: 0, inCombat: true, indoors: false, nearSea: 1, nearRitualSite: 1, moving: false, terrainUnderfoot: 'marsh',
 };
 const AFTER_ENDING_SECONDS = 19;
@@ -88,8 +91,7 @@ export const SCENES: readonly Scene[] = [
 export async function measureSound(name: SoundName): Promise<Levels> {
   const seconds = LONG_SOUNDS.includes(name) ? LONG_RENDER_SECONDS : ONE_SHOT_RENDER_SECONDS;
   const context = offlineContext(seconds);
-  const voices = new VoicePool(context, new Mixer(context), createNoiseBank(context));
-  voices.play(name);
+  new EffectPlayer(context, new Mixer(context), createNoiseBank(context)).play(name);
   return measureBuffer(name, await context.startRendering());
 }
 
@@ -102,7 +104,7 @@ export async function measureAllSounds(): Promise<Levels[]> {
 /** The worst case for the limiter: the loudest sounds in the game all starting on the same instant. */
 export async function measurePileUp(): Promise<Levels> {
   const context = offlineContext(ONE_SHOT_RENDER_SECONDS);
-  const voices = new VoicePool(context, new Mixer(context), createNoiseBank(context));
+  const voices = new EffectPlayer(context, new Mixer(context), createNoiseBank(context));
   const loudSounds: SoundName[] = [
     'gunshot', 'flareShot', 'fireBurst', 'heavyHit', 'hit', 'combatStarted', 'monsterKilled', 'monsterNoticed',
     'incident', 'nightFell', 'collapse', 'fallIntoVoid', 'choirResolves', 'ferryDeparts',
@@ -111,45 +113,63 @@ export async function measurePileUp(): Promise<Levels> {
   return measureBuffer('pile-up of every loud sound', await context.startRendering());
 }
 
-/** Runs the real ambience through a scene, pausing the rendering for each control step. */
+/** Runs a scene with the music off, to judge the ambience alone. */
 export async function measureScene(scene: Scene): Promise<Levels> {
-  const context = offlineContext(SCENE_SECONDS);
-  const soundscape = new Soundscape(context);
-  let actionPending = scene.action !== undefined;
-  const steps = Math.floor(SCENE_SECONDS / CONTROL_STEP_SECONDS) - 1;
+  const buffer = await renderPlay({
+    seconds: SCENE_SECONDS, volumes: { master: 1, ambience: 1, effects: 1, music: 0 }, conditionsAt: () => scene.conditions,
+    cues: scene.action ? [scene.action] : [],
+  });
+  return measureBuffer(scene.name, buffer, scene.measureFromSeconds ?? SCENE_SETTLING_SECONDS);
+}
+
+/** A little play for the whole soundscape: conditions that change with time, and things that happen on cue. */
+export interface Play {
+  seconds: number;
+  volumes: AudioVolumes;
+  conditionsAt: (seconds: number) => AudioConditions;
+  cues?: readonly { atSeconds: number; perform: (soundscape: Soundscape) => void }[];
+}
+
+/** Renders the real soundscape, pausing the rendering for each step of its control loop. */
+export async function renderPlay(play: Play): Promise<AudioBuffer> {
+  const context = offlineContext(play.seconds);
+  const soundscape = new Soundscape(context, TEST_MUSIC_SEED);
+  soundscape.mixer.setVolumes(play.volumes);
+  const waiting = [...(play.cues ?? [])].sort((one, other) => one.atSeconds - other.atSeconds);
+  const steps = Math.floor(play.seconds / CONTROL_STEP_SECONDS) - 1;
   for (let step = 0; step < steps; step++) {
     const quantum = Math.floor((step * CONTROL_STEP_SECONDS * SAMPLE_RATE_HERTZ) / RENDER_QUANTUM_FRAMES);
     const time = (quantum * RENDER_QUANTUM_FRAMES) / SAMPLE_RATE_HERTZ;
     void context.suspend(time).then(() => {
-      soundscape.update(scene.conditions, CONTROL_STEP_SECONDS);
-      if (actionPending && scene.action && time >= scene.action.atSeconds) {
-        actionPending = false;
-        scene.action.perform(soundscape);
-      }
+      while (waiting[0] && waiting[0].atSeconds <= time) waiting.shift()?.perform(soundscape);
+      soundscape.update(play.conditionsAt(time), CONTROL_STEP_SECONDS);
       return context.resume();
     });
   }
-  const buffer = await context.startRendering();
-  return measureBuffer(scene.name, buffer, scene.measureFromSeconds ?? SCENE_SETTLING_SECONDS);
+  return context.startRendering();
 }
+
+/** A fixed choice of music, so that measurements can be compared from one run to the next. */
+export const TEST_MUSIC_SEED = 1978;
 
 function offlineContext(seconds: number): OfflineAudioContext {
   return new OfflineAudioContext(2, seconds * SAMPLE_RATE_HERTZ, SAMPLE_RATE_HERTZ);
 }
 
-function measureBuffer(name: string, buffer: AudioBuffer, fromSeconds = 0): Levels {
+export function measureBuffer(name: string, buffer: AudioBuffer, fromSeconds = 0, toSeconds = buffer.duration): Levels {
   const channels = [buffer.getChannelData(0), buffer.getChannelData(1)];
   const windowLength = Math.floor(LOUDNESS_WINDOW_SECONDS * buffer.sampleRate);
   const quietPeak = Math.pow(10, SILENCE_DECIBELS / 20);
   const firstFrame = Math.floor(fromSeconds * buffer.sampleRate);
+  const lastFrame = Math.floor(toSeconds * buffer.sampleRate);
   let peak = 0;
   let totalEnergy = 0;
   let loudestEnergy = 0;
   let lastAudibleFrame = 0;
   let finite = true;
 
-  for (let start = firstFrame; start < buffer.length; start += windowLength) {
-    const end = Math.min(buffer.length, start + windowLength);
+  for (let start = firstFrame; start < lastFrame; start += windowLength) {
+    const end = Math.min(lastFrame, start + windowLength);
     let windowEnergy = 0;
     for (const samples of channels) {
       for (let frame = start; frame < end; frame++) {
@@ -168,7 +188,7 @@ function measureBuffer(name: string, buffer: AudioBuffer, fromSeconds = 0): Leve
     name, peak, finite,
     peakDecibels: toDecibels(peak),
     loudestDecibels: toDecibels(Math.sqrt(loudestEnergy)),
-    averageDecibels: toDecibels(Math.sqrt(totalEnergy / (buffer.length - firstFrame))),
+    averageDecibels: toDecibels(Math.sqrt(totalEnergy / (lastFrame - firstFrame))),
     audibleSeconds: lastAudibleFrame / buffer.sampleRate,
   };
 }

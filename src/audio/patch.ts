@@ -15,7 +15,10 @@ export class Patch {
   private readonly nodes: AudioNode[] = [];
   private readonly sources: AudioScheduledSourceNode[] = [];
 
-  constructor(readonly context: BaseAudioContext, private readonly noiseBank: NoiseBank) {
+  /** @param transposeCents moves every oscillator in the patch; add to `detune`, never overwrite it */
+  constructor(
+    readonly context: BaseAudioContext, private readonly noiseBank: NoiseBank, private readonly transposeCents = 0,
+  ) {
     this.output = this.gain(1);
   }
 
@@ -49,6 +52,7 @@ export class Patch {
     const node = this.remember(this.context.createOscillator());
     node.type = type;
     node.frequency.value = frequencyHertz;
+    node.detune.value = this.transposeCents;
     node.start(startTime);
     this.scheduleStop(node, stopTime);
     return node;

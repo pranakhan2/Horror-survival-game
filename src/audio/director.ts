@@ -5,6 +5,7 @@
  */
 import type { EventBus } from '../core/events';
 import type { GameEventMap } from '../sim/events';
+import type { SiteKind } from '../world/types';
 import type { AudioConditions, TerrainUnderfoot } from './conditions';
 import { createAudioContext, resumeContext, resumeOnGestures } from './context';
 import { connectEventSounds, type EventStage } from './eventSounds';
@@ -21,6 +22,11 @@ export interface AudioDirector {
   setVolumes(volumes: AudioVolumes): void;
   /** Silences and suspends (tab hidden) / resumes. */
   setPaused(paused: boolean): void;
+  /**
+   * For the start of a new game: the ferry's horn, then the hymn on solo piano as the fog closes.
+   * If sound is not unlocked yet, it waits for the first tap.
+   */
+  playArrivalCue(): void;
   dispose(): void;
 }
 
@@ -30,6 +36,10 @@ export interface AudioDirectorOptions {
    * can answer in its own voice. Without it, devices sound like stones near the ring and engines elsewhere.
    */
   deviceKind?: (interactableId: number) => string | null | undefined;
+  /** Looks up what kind of place a site is, so that finding it can have its own motif. */
+  siteKind?: (siteId: number) => SiteKind | null | undefined;
+  /** Fixes the music's choices, for testing. Random when absent, so that no two sittings are alike. */
+  musicSeed?: number;
 }
 
 /** Long enough for the pause fade to finish before the context is stopped. */
@@ -50,17 +60,22 @@ class WebAudioDirector implements AudioDirector {
   private suspendTimer: ReturnType<typeof setTimeout> | undefined;
   private terrainUnderfoot: TerrainUnderfoot = 'grass';
   private nearRitualSite = 0;
+  private arrivalIsDue = false;
+  private readonly musicSeed: number;
   private readonly disconnectors: (() => void)[];
 
   constructor(events: EventBus<GameEventMap>, options: AudioDirectorOptions) {
+    this.musicSeed = options.musicSeed ?? Math.floor(Math.random() * 2 ** 32);
     const stage: EventStage = {
       play: (name, playOptions) => this.audibleSoundscape()?.play(name, playOptions),
+      gesture: (gesture) => this.audibleSoundscape()?.gesture(gesture),
       collapse: () => this.audibleSoundscape()?.collapse(),
       end: (ending) => this.audibleSoundscape()?.end(ending),
     };
     this.disconnectors = connectEventSounds(events, stage, {
       terrainUnderfoot: () => this.terrainUnderfoot,
       deviceKind: (interactableId) => options.deviceKind?.(interactableId) ?? null,
+      siteKind: (siteId) => options.siteKind?.(siteId) ?? null,
       isAtRitualSite: () => this.nearRitualSite > AT_RITUAL_SITE,
     });
   }
@@ -74,7 +89,7 @@ class WebAudioDirector implements AudioDirector {
     // Resume first, while the browser still counts this as part of the tap; building the sounds takes a moment.
     const resumed = this.paused ? Promise.resolve() : resumeContext(context);
     this.disconnectors.push(resumeOnGestures(context, () => !this.paused && !this.disposed));
-    this.soundscape = new Soundscape(context);
+    this.soundscape = new Soundscape(context, this.musicSeed);
     this.soundscape.mixer.setVolumes(this.volumes);
     await resumed;
   }
@@ -82,12 +97,23 @@ class WebAudioDirector implements AudioDirector {
   update(conditions: AudioConditions, deltaSeconds: number): void {
     this.terrainUnderfoot = conditions.terrainUnderfoot;
     this.nearRitualSite = conditions.nearRitualSite;
-    this.audibleSoundscape()?.update(conditions, deltaSeconds);
+    const soundscape = this.audibleSoundscape();
+    if (!soundscape) return;
+    if (this.arrivalIsDue) {
+      this.arrivalIsDue = false;
+      soundscape.arrive();
+    }
+    soundscape.update(conditions, deltaSeconds);
+  }
+
+  playArrivalCue(): void {
+    this.arrivalIsDue = true;
   }
 
   setVolumes(volumes: AudioVolumes): void {
     this.volumes = {
       master: clampToUnit(volumes.master), ambience: clampToUnit(volumes.ambience), effects: clampToUnit(volumes.effects),
+      music: clampToUnit(volumes.music ?? volumes.ambience),
     };
     this.soundscape?.mixer.setVolumes(this.volumes);
   }

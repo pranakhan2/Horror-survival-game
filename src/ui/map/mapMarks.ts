@@ -4,22 +4,52 @@ import type { GridPoint } from '../../core/grid';
 const INK = '#2f281e';
 const PAPER = 'rgba(214, 203, 174, 0.92)';
 const LAMPLIGHT = '#b8651f';
+const LABEL_HEIGHT = 15;
 const DISPLAY_FACE = "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif";
 
-/** A place name in letter-spaced capitals, haloed with paper so it reads over anything. */
-export function drawLabel(pen: CanvasRenderingContext2D, { x, y }: GridPoint, name: string, isSelected: boolean): void {
+export interface MapLabel {
+  name: string;
+  /** Where the name would like to be centred. */
+  place: GridPoint;
+  isSelected: boolean;
+}
+
+/** Writes place names in letter-spaced capitals. A name that would run over an earlier one steps down or up out of its way. */
+export function drawLabels(pen: CanvasRenderingContext2D, labels: readonly MapLabel[], mapWidth: number): void {
   pen.save();
-  pen.font = `${isSelected ? '700' : '600'} 12.5px ${DISPLAY_FACE}`;
   pen.letterSpacing = '1.4px';
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
   pen.lineJoin = 'round';
   pen.lineWidth = 4;
   pen.strokeStyle = PAPER;
-  pen.fillStyle = isSelected ? LAMPLIGHT : INK;
-  const text = name.toUpperCase();
-  pen.strokeText(text, x, y);
-  pen.fillText(text, x, y);
+  const written: { x: number; y: number; halfWidth: number }[] = [];
+  for (const { name, place, isSelected } of labels) {
+    pen.font = `${isSelected ? '700' : '600'} 12.5px ${DISPLAY_FACE}`;
+    const text = name.toUpperCase();
+    const halfWidth = pen.measureText(text).width / 2;
+    const isInView = place.x > 0 && place.x < mapWidth;
+    const x = isInView ? Math.min(mapWidth - halfWidth - 6, Math.max(halfWidth + 6, place.x)) : place.x;
+    const isClear = (y: number): boolean =>
+      written.every((other) => Math.abs(other.y - y) >= LABEL_HEIGHT || Math.abs(other.x - x) >= other.halfWidth + halfWidth + 4);
+    const step = [0, 1, -1, 2, -2].find((candidate) => isClear(place.y + candidate * LABEL_HEIGHT)) ?? 0;
+    const y = place.y + step * LABEL_HEIGHT;
+    written.push({ x, y, halfWidth });
+    pen.fillStyle = isSelected ? LAMPLIGHT : INK;
+    pen.strokeText(text, x, y);
+    pen.fillText(text, x, y);
+  }
+  pen.restore();
+}
+
+/** The double ruled border of a printed chart. */
+export function drawNeatLine(pen: CanvasRenderingContext2D, { x, y }: GridPoint, extent: number): void {
+  pen.save();
+  pen.strokeStyle = INK;
+  pen.lineWidth = 1;
+  pen.strokeRect(x, y, extent, extent);
+  pen.lineWidth = 2.5;
+  pen.strokeRect(x - 5, y - 5, extent + 10, extent + 10);
   pen.restore();
 }
 

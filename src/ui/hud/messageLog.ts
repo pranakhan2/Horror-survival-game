@@ -17,11 +17,16 @@ export class MessageLog {
     this.lines.append(line);
     while (this.lines.childElementCount > LINES_KEPT) this.lines.firstElementChild?.remove();
     window.setTimeout(() => line.classList.remove('is-fresh'), FRESH_MILLISECONDS);
-    this.element.scrollTop = this.element.scrollHeight;
+    this.showNewest();
   }
 
   private toggle(): void {
     this.element.classList.toggle('is-expanded');
-    this.element.scrollTop = this.element.scrollHeight;
+    this.showNewest();
+  }
+
+  /** The list is stacked from the bottom (see hud.css), so its resting place is the newest line. */
+  private showNewest(): void {
+    this.element.scrollTop = 0;
   }
 }

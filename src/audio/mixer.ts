@@ -4,6 +4,7 @@
  *   outdoors -> walls -----+
  *   ambience --------------+-> ambience volume --+
  *   effects  ----------------> effects volume  --+-> ducking --+
+ *   music    -> dips under loud effects -> music volume +       |
  *   (reverb of all of them) ---------------------+             |
  *   foreground --------------> effects volume  ----------------+-> wobble -> compressor -> limiter -> master
  *
@@ -13,12 +14,14 @@ import { GlidingParameter } from './envelope';
 import { createReverb } from './reverb';
 
 /** outdoors: muffled by walls when the player is inside. foreground: unaffected by ducking. */
-export type BusName = 'outdoors' | 'ambience' | 'effects' | 'foreground';
+export type BusName = 'outdoors' | 'ambience' | 'effects' | 'foreground' | 'music';
 
 export interface AudioVolumes {
   master: number;
   ambience: number;
   effects: number;
+  /** Follows `ambience` when absent. */
+  music?: number;
 }
 
 /** The two inputs of a bus: the sound itself, and how much of it echoes in the fog. */
@@ -52,11 +55,14 @@ const LIMITER_KNEE = 0.6;
 const LIMITER_CURVE_POINTS = 4097;
 
 const DUCK_ATTACK_SECONDS = 0.06;
+const MUSIC_DUCK_ATTACK_SECONDS = 0.025;
+const MUSIC_DUCK_RETURN_SECONDS = 0.7;
 const PAUSE_FADE_SECONDS = 0.03;
 
 export class Mixer {
   private readonly buses: Readonly<Record<BusName, Bus>>;
   private readonly duckGain: GainNode;
+  private readonly musicDuckGain: GainNode;
   private readonly pauseGain: GainNode;
   private readonly nodes: AudioNode[] = [];
   private readonly wobbleOscillator: OscillatorNode;
@@ -64,6 +70,7 @@ export class Mixer {
   private readonly masterVolume: GlidingParameter;
   private readonly ambienceVolumes: readonly GlidingParameter[];
   private readonly effectsVolumes: readonly GlidingParameter[];
+  private readonly musicVolumes: readonly GlidingParameter[];
   private readonly mufflers: readonly GlidingParameter[];
   private readonly wallLevels: readonly GlidingParameter[];
   private readonly wobbleDepth: GlidingParameter;
@@ -89,15 +96,18 @@ export class Mixer {
     const ambience = this.busInto(this.duckGain, reverb);
     const effects = this.busInto(this.duckGain, reverb);
     const foreground = this.busInto(wobble, reverb);
+    this.musicDuckGain = this.gain(1, this.duckGain);
+    const music = this.busInto(this.musicDuckGain, reverb);
     const walls = [this.gain(1, ambience.dry), this.gain(1, ambience.reverb)] as const;
     const outdoorMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, walls[0]);
     const outdoorReverbMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, walls[1]);
-    this.buses = { outdoors: { dry: outdoorMuffler, reverb: outdoorReverbMuffler }, ambience, effects, foreground };
+    this.buses = { outdoors: { dry: outdoorMuffler, reverb: outdoorReverbMuffler }, ambience, effects, foreground, music };
 
     const volume = (node: GainNode): GlidingParameter => new GlidingParameter(node.gain, VOLUME_GLIDE_SECONDS, 1);
     this.masterVolume = volume(master);
     this.ambienceVolumes = [ambience.dry, ambience.reverb].map(volume);
     this.effectsVolumes = [effects.dry, effects.reverb, foreground.dry, foreground.reverb].map(volume);
+    this.musicVolumes = [music.dry, music.reverb].map(volume);
     this.mufflers = [outdoorMuffler, outdoorReverbMuffler].map(
       (filter) => new GlidingParameter(filter.frequency, MUFFLING_GLIDE_SECONDS, OPEN_AIR_CUTOFF_HERTZ),
     );
@@ -114,6 +124,15 @@ export class Mixer {
     this.masterVolume.glideTo(volumes.master, now);
     for (const volume of this.ambienceVolumes) volume.glideTo(volumes.ambience, now);
     for (const volume of this.effectsVolumes) volume.glideTo(volumes.effects, now);
+    for (const volume of this.musicVolumes) volume.glideTo(volumes.music ?? volumes.ambience, now);
+  }
+
+  /** Makes room in the music for something loud, then lets it well up again. */
+  duckMusic(level: number, startTime: number, holdSeconds: number): void {
+    const gain = this.musicDuckGain.gain;
+    gain.cancelScheduledValues(startTime);
+    gain.setTargetAtTime(level, startTime, MUSIC_DUCK_ATTACK_SECONDS);
+    gain.setTargetAtTime(1, startTime + holdSeconds, MUSIC_DUCK_RETURN_SECONDS);
   }
 
   /** Puts walls between the player and the weather, or takes them away. */

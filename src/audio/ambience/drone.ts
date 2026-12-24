@@ -21,8 +21,9 @@ const NIGHT_ADDS = 0.045;
 const RITUAL_ADDS = 0.12;
 const DAY_BRIGHTNESS_HERTZ = 130;
 const DARK_BRIGHTNESS_HERTZ = 330;
-/** By night, and closer still to the ring, the pitch sinks by up to a major third. */
-const DEEPEST_DETUNE_CENTS = -400;
+/** The drone sits on A by day, sinks to G at night, and to F by night at the ring: all at home in the music's key of D. */
+const NIGHT_DETUNE_CENTS = -200;
+const RITUAL_DETUNE_CENTS = -200;
 
 export class DroneLayer implements AmbienceLayer {
   private readonly breathing = new Wanderer(6, 18);
@@ -60,6 +61,7 @@ export class DroneLayer implements AmbienceLayer {
     this.level.glideTo(level * breathing, now);
     this.brightness.glideTo(DAY_BRIGHTNESS_HERTZ + (DARK_BRIGHTNESS_HERTZ - DAY_BRIGHTNESS_HERTZ) * darkness, now);
     this.tritoneLevel.glideTo(0.12 * mood.nearRitualSite, now);
-    for (const detune of this.detunes) detune.glideTo(DEEPEST_DETUNE_CENTS * darkness, now);
+    const pitch = NIGHT_DETUNE_CENTS * mood.night + RITUAL_DETUNE_CENTS * mood.nearRitualSite;
+    for (const detune of this.detunes) detune.glideTo(pitch, now);
   }
 }

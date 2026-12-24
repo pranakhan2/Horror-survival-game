@@ -1,4 +1,4 @@
-/** Turns the game's plain conditions into the handful of feelings the ambience layers respond to. */
+/** Turns the game's plain conditions into the handful of feelings the ambience and the music respond to. */
 import type { AudioConditions } from '../conditions';
 import { clampToUnit } from '../random';
 
@@ -15,6 +15,12 @@ export interface Mood {
   inMarsh: boolean;
   /** Standing still; the island seems a little louder when you stop to listen. */
   listening: boolean;
+  stalked: boolean;
+  combatIntensity: number;
+  threatKind: AudioConditions['threatKind'];
+  siteKind: AudioConditions['siteKind'];
+  atHomeBase: boolean;
+  inShelter: boolean;
 }
 
 const DAWN_BEGINS_HOUR = 5;
@@ -27,6 +33,7 @@ const UNEASE_BEGINS_AT_SANITY = 0.5;
 export function createMood(): Mood {
   return {
     night: 0, nearSea: 0, nearRitualSite: 0, unease: 0, sanity: 1, indoors: false, inCombat: false, inMarsh: false, listening: false,
+    stalked: false, combatIntensity: 0, threatKind: null, siteKind: null, atHomeBase: false, inShelter: false,
   };
 }
 
@@ -41,6 +48,12 @@ export function readMood(conditions: AudioConditions, mood: Mood): void {
   mood.inCombat = conditions.inCombat;
   mood.inMarsh = conditions.terrainUnderfoot === 'marsh' && !conditions.indoors;
   mood.listening = !conditions.moving;
+  mood.stalked = conditions.stalked;
+  mood.combatIntensity = clampToUnit(conditions.combatIntensity);
+  mood.threatKind = conditions.threatKind;
+  mood.siteKind = conditions.siteKind;
+  mood.atHomeBase = conditions.atHomeBase;
+  mood.inShelter = conditions.inShelter;
 }
 
 function nightness(hourOfDay: number): number {

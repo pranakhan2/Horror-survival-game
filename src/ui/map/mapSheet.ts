@@ -8,7 +8,7 @@ import type { UiContext } from '../uiContext';
 import { button } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
 import { paintChart } from './cartography';
-import { drawCompass, drawHomeMark, drawLabel, drawPersonMark, drawPlayerArrow, drawQuestMark } from './mapMarks';
+import { drawCompass, drawHomeMark, drawLabels, drawNeatLine, drawPersonMark, drawPlayerArrow, drawQuestMark, type MapLabel } from './mapMarks';
 import { paintUnexplored } from './unexplored';
 
 /** Zoom limit, relative to the whole island just fitting. */
@@ -94,6 +94,7 @@ export function createMapSheet(ui: UiContext): Sheet {
     const extent = island.size * camera.scale;
     pen.drawImage(chart, corner.x, corner.y, extent, extent);
     pen.drawImage(unexplored, corner.x, corner.y, extent, extent);
+    drawNeatLine(pen, corner, extent);
     drawMarks(pen);
     drawCompass(pen, width - 52, 58);
   };
@@ -103,13 +104,14 @@ export function createMapSheet(ui: UiContext): Sheet {
       if (!['resident', 'follower', 'met'].includes(survivor.status)) continue;
       drawPersonMark(pen, toScreen({ x: survivor.tile.x + 0.5, y: survivor.tile.y + 0.5 }));
     }
-    for (const site of known) {
+    const labels = known.map((site): MapLabel => {
       const place = toScreen(site.centre);
       const isHome = site.id === island.landmarks.familyHome;
       if (isHome) drawHomeMark(pen, place);
       const isMarked = isHome || questSites.has(site.id);
-      drawLabel(pen, { x: place.x, y: place.y + (isMarked ? 19 : 0) }, site.name, site.id === selected?.id);
-    }
+      return { name: site.name, place: { x: place.x, y: place.y + (isMarked ? 19 : 0) }, isSelected: site.id === selected?.id };
+    });
+    drawLabels(pen, labels, canvas.clientWidth);
     // A quest may point somewhere the player has only heard of, so its mark shows even on blank paper.
     for (const siteId of questSites) {
       const site = siteId === null ? undefined : island.sites[siteId];

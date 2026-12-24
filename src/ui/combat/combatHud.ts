@@ -89,7 +89,7 @@ export class CombatHud {
     this.forgetRiskyStep();
     if (option?.provokes && !isConfirmed) {
       const node = element('div', { class: 'risk-label' }, icon('warning'), element('span', { text: 'It will strike as you go. Tap again.' }));
-      this.riskyStep = { tile, label: this.worldLabels.add({ content: node, x: tile.x + 0.5, y: tile.y + 0.5, height: 0.3 }) };
+      this.riskyStep = { tile, label: this.worldLabels.add({ content: node, needsRoom: true, x: tile.x + 0.5, y: tile.y + 0.5, height: 0.3 }) };
       this.stage.view.setHighlights({ hover: tile });
       return;
     }
@@ -126,16 +126,17 @@ export class CombatHud {
     setShown(this.element, true);
   }
 
-  /** Safe ground is marked for walking; ground that costs a blow to reach is marked like a danger. */
+  /**
+   * Red is kept for enemies within reach. Ground that costs a blow to reach looks like any
+   * other, since beside an enemy that is most of it; the first tap on such a tile says so.
+   */
   private highlight(): void {
     const { context } = this.ui.game;
-    this.movement = this.mode.type === 'attack' ? movementOptions(context) : [];
-    const targets = this.mode.type === 'attack' ? attackableTargets(context).map((option) => option.tile) : [];
-    const reachable = this.mode.type === 'throw'
-      ? throwableTiles(context, this.mode.item)
-      : this.movement.filter((option) => !option.provokes).map((option) => option.tile);
-    const risky = this.movement.filter((option) => option.provokes).map((option) => option.tile);
-    this.stage.view.setHighlights({ reachable, attackable: [...targets, ...risky], path: [], hover: null });
+    const isAttacking = this.mode.type === 'attack';
+    this.movement = isAttacking ? movementOptions(context) : [];
+    const reachable = this.mode.type === 'throw' ? throwableTiles(context, this.mode.item) : this.movement.map((option) => option.tile);
+    const attackable = isAttacking ? attackableTargets(context).map((option) => option.tile) : [];
+    this.stage.view.setHighlights({ reachable, attackable, path: [], hover: null });
   }
 
   private feedFlames(seconds: number): void {

@@ -7,6 +7,10 @@ import { createModelLibrary } from '../render/models';
 import { type MeasurableWorldView, type RenderQuality, createWorldView } from '../render/view';
 import type { IslandData } from '../world/types';
 
+/** On a screen this narrow the usual framing leaves everyone too small to tap, so the view starts closer. */
+const NARROW_SCREEN_WIDTH = 600;
+const NARROW_SCREEN_ZOOM = 1.5;
+
 export class Stage {
   private currentView!: MeasurableWorldView;
   private canvas!: HTMLCanvasElement;
@@ -52,6 +56,7 @@ export class Stage {
     this.surface.append(this.canvas);
     this.currentView = createWorldView(this.canvas, this.island, createModelLibrary(), { quality: this.quality });
     this.fit();
+    if (this.surface.clientWidth < NARROW_SCREEN_WIDTH) this.currentView.zoomBy(NARROW_SCREEN_ZOOM);
     this.dress(this.currentView);
   }
 

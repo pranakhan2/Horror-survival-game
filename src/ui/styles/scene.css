@@ -16,7 +16,7 @@
 .nameplate { padding: 5px 11px; border: 1px solid var(--rule); border-radius: 3px; background: rgb(var(--slate) / 0.88); font: 600 15px/1.3 var(--sans); }
 
 .floating { font: 700 22px/1 var(--sans); text-shadow: 0 0 4px #000, 0 1px 3px #000; animation: float-away 1.5s ease-out forwards; }
-.floating--theirs { color: #ffe2b8; }
+.floating--theirs { color: #ffe2b8; margin-bottom: 52px; } /* clear of the hit chance */
 .floating--ours { color: #ff9c86; }
 .floating--final { font-size: 27px; }
 .floating--miss { color: var(--text-soft); font-weight: 600; font-size: 18px; }

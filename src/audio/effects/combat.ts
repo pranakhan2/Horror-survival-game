@@ -92,7 +92,8 @@ function fireBurst(patch: Patch, startTime: number): void {
 
 /** Something out there has turned its head: one cold bowed note, slightly out of true with itself. */
 function monsterNoticed(patch: Patch, startTime: number): void {
-  const frequencyHertz = randomBetween(300, 325);
+  // E flat: a semitone above the music's root, and so always the wrong note.
+  const frequencyHertz = 311;
   for (const ratio of [1, 1.06]) {
     bow(patch, {
       startTime, frequencyHertz: frequencyHertz * ratio, endFrequencyHertz: frequencyHertz * ratio * 1.03,
@@ -107,11 +108,6 @@ function combatStarted(patch: Patch, startTime: number): void {
   for (const frequencyHertz of [98, 138.6, 147, 208]) {
     bow(patch, { startTime, frequencyHertz, riseSeconds: 0.07, holdSeconds: 0.5, fallSeconds: 2.1, level: 0.75 });
   }
-}
-
-/** The pulse beneath a fight: almost felt rather than heard. */
-function combatPulse(patch: Patch, startTime: number): void {
-  thump(patch, { startTime, fromHertz: 92, toHertz: 52, decaySeconds: 0.5, level: 1, attackSeconds: 0.02 });
 }
 
 /** A long, slow draw of the bow somewhere behind the fight. */
@@ -199,18 +195,43 @@ function structureDamaged(patch: Patch, startTime: number): void {
   creak(patch, { startTime: startTime + 0.06, durationSeconds: 0.35, fromHertz: 120, toHertz: 45, resonanceHertz: 700, level: 1.5 });
 }
 
+/** A shoulder, or something used as one, against a barred door. You are on the other side of it. */
+function barricadeBattered(patch: Patch, startTime: number): void {
+  thump(patch, { startTime, fromHertz: 140, toHertz: 48, decaySeconds: 0.5, level: 1.4 });
+  noiseBurst(patch, {
+    startTime, colour: 'pink', filter: 'bandpass', fromHertz: 620, toHertz: 240, quality: 1.5, attackSeconds: 0.003, decaySeconds: 0.2, level: 1.2,
+  });
+  creak(patch, { startTime: startTime + 0.09, durationSeconds: 0.6, fromHertz: 70, toHertz: 32, resonanceHertz: 480, level: 1.4 });
+}
+
+/** The boards go: a crack, a long splintering, and pieces coming down on the floor. */
+function barricadeBroken(patch: Patch, startTime: number): void {
+  barricadeBattered(patch, startTime);
+  for (let piece = 0; piece < 6; piece++) {
+    const landsAt = startTime + 0.05 + piece * randomBetween(0.07, 0.16);
+    noiseBurst(patch, {
+      startTime: landsAt, colour: 'white', filter: 'bandpass', fromHertz: randomBetween(1100, 2600), toHertz: 700, quality: 2.5, attackSeconds: 0.002, decaySeconds: 0.09, level: 0.9,
+    });
+    thump(patch, { startTime: landsAt + 0.12, fromHertz: randomBetween(160, 260), toHertz: 90, decaySeconds: 0.1, level: 0.5 });
+  }
+}
+
+const UNDER_A_BLOW = { level: 0.6, seconds: 0.25 };
+const UNDER_A_STINGER = { level: 0.3, seconds: 0.9 };
+
 export const COMBAT_SOUNDS = {
   whoosh: defineSound(whoosh, { level: 0.75 }),
   hit: defineSound(hit, { level: 0.75, reverb: 0.15 }),
-  heavyHit: defineSound(heavyHit, { level: 0.75, reverb: 0.25, priority: PRIORITY.important }),
+  heavyHit: defineSound(heavyHit, { level: 0.75, reverb: 0.25, priority: PRIORITY.important, duckMusic: UNDER_A_BLOW }),
   mindAttack: defineSound(mindAttack, { level: 0.2, reverb: 0.6 }),
-  gunshot: defineSound(gunshot, { level: 2, reverb: 0.55, priority: PRIORITY.important }),
-  flareShot: defineSound(flareShot, { level: 1, reverb: 0.5, priority: PRIORITY.important }),
-  fireBurst: defineSound(fireBurst, { level: 0.5, reverb: 0.3, priority: PRIORITY.important }),
+  gunshot: defineSound(gunshot, { level: 2, reverb: 0.55, priority: PRIORITY.important, duckMusic: { level: 0.12, seconds: 0.6 } }),
+  flareShot: defineSound(flareShot, { level: 1, reverb: 0.5, priority: PRIORITY.important, duckMusic: { level: 0.3, seconds: 0.4 } }),
+  fireBurst: defineSound(fireBurst, { level: 0.5, reverb: 0.3, priority: PRIORITY.important, duckMusic: { level: 0.4, seconds: 0.4 } }),
   structureDamaged: defineSound(structureDamaged, { level: 0.4, reverb: 0.4 }),
-  monsterNoticed: defineSound(monsterNoticed, { level: 0.5, reverb: 0.6, priority: PRIORITY.important, shortestGapSeconds: 4 }),
-  combatStarted: defineSound(combatStarted, { level: 0.6, reverb: 0.5, priority: PRIORITY.important, shortestGapSeconds: 2 }),
-  combatPulse: defineSound(combatPulse, { level: 0.3, reverb: 0.05, bus: 'ambience' }),
+  barricadeBattered: defineSound(barricadeBattered, { level: 0.6, reverb: 0.3, priority: PRIORITY.important, duckMusic: UNDER_A_BLOW }),
+  barricadeBroken: defineSound(barricadeBroken, { level: 0.65, reverb: 0.35, priority: PRIORITY.important, duckMusic: UNDER_A_STINGER }),
+  monsterNoticed: defineSound(monsterNoticed, { level: 0.5, reverb: 0.6, priority: PRIORITY.important, shortestGapSeconds: 4, duckMusic: UNDER_A_STINGER, tuneToRootMidi: 62 }),
+  combatStarted: defineSound(combatStarted, { level: 0.6, reverb: 0.5, priority: PRIORITY.important, shortestGapSeconds: 2, duckMusic: UNDER_A_STINGER, tuneToRootMidi: 43 }),
   bowedMetalSwell: defineSound(bowedMetalSwell, { level: 0.16, reverb: 0.7, bus: 'ambience' }),
   breathOfRelief: defineSound(breathOfRelief, { level: 0.5, reverb: 0.1, priority: PRIORITY.important }),
   raggedBreaths: defineSound(raggedBreaths, { level: 0.6, reverb: 0.05, priority: PRIORITY.important }),

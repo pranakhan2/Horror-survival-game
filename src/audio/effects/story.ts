@@ -23,10 +23,10 @@ const OLD_PIANO_STRING: readonly Overtone[] = [
   { ratio: 7.2, level: 0.06, decaySeconds: 0.5 },
 ];
 
-/** Two quiet bell notes, a falling minor third: a place has been given its name. */
+/** Two quiet bell notes, A down to D: a place has been given its name. */
 function siteDiscovered(patch: Patch, startTime: number): void {
   strike(patch, { startTime, frequencyHertz: 440, partials: BELL, level: 0.8, attackSeconds: 0.006 });
-  strike(patch, { startTime: startTime + 0.62, frequencyHertz: 370, partials: BELL, level: 0.7, attackSeconds: 0.006 });
+  strike(patch, { startTime: startTime + 0.62, frequencyHertz: 293.7, partials: BELL, level: 0.7, attackSeconds: 0.006 });
 }
 
 /** One low bell-like note, more thought than heard. */
@@ -107,9 +107,9 @@ const MARK = { reverb: 0.55, priority: PRIORITY.important } as const;
 
 export const STORY_SOUNDS = {
   siteDiscovered: defineSound(siteDiscovered, { ...MARK, level: 0.22 }),
-  questStarted: defineSound(questStarted, { ...MARK, level: 0.15 }),
-  questCompleted: defineSound(questCompleted, { ...MARK, level: 0.17 }),
-  incident: defineSound(incident, { ...MARK, level: 0.32 }),
+  questStarted: defineSound(questStarted, { ...MARK, tuneToRootMidi: 57, level: 0.15 }),
+  questCompleted: defineSound(questCompleted, { ...MARK, tuneToRootMidi: 57, level: 0.17 }),
+  incident: defineSound(incident, { ...MARK, tuneToRootMidi: 36, duckMusic: { level: 0.35, seconds: 1.5 }, level: 0.32 }),
   nightFell: defineSound(nightFell, { ...MARK, level: 0.14, reverb: 0.8 }),
   dayBegan: defineSound(dayBegan, { ...MARK, level: 0.25, reverb: 0.6 }),
   heartbeat: defineSound(heartbeat, { level: 0.35, reverb: 0, bus: 'ambience' }),

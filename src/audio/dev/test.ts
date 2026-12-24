@@ -8,17 +8,23 @@ import type { GameEventMap } from '../../sim/events';
 import { connectEventSounds } from '../eventSounds';
 import { createAudioDirector, type AudioConditions, type AudioDirector, type TerrainUnderfoot } from '../index';
 import { Soundscape } from '../soundscape';
-import { measureAllSounds, measurePileUp, measureScene, SCENES, type Levels } from './measure';
+import { SITE_KINDS, THREAT_KINDS } from './choices';
+import { CALM_DAY, measureAllSounds, measurePileUp, measureBuffer, measureScene, renderPlay, SCENES, type Levels } from './measure';
+import { measureIntensities, measureJourneys, measureMusicStates } from './measureMusic';
+import { checkEveryState, EXPECTATIONS } from './musicChecks';
+import { HYMN_GUISES, playGuise } from './hymnGuises';
 import { sampleDeviceKind, SAMPLE_ENDINGS, SAMPLE_EVENTS, type Fire } from './sampleEvents';
 
 const TERRAINS: readonly TerrainUnderfoot[] = ['grass', 'road', 'wood', 'sand', 'marsh', 'stone', 'floor'];
 
 const conditions: AudioConditions = {
-  hourOfDay: 14, sanity: 1, inCombat: false, indoors: false, nearSea: 0.3, nearRitualSite: 0, moving: false, terrainUnderfoot: 'grass',
+  ...CALM_DAY, hourOfDay: 14, nearSea: 0.3,
 };
-const volumes = { master: 1, ambience: 1, effects: 1 };
+const volumes = { master: 1, ambience: 1, effects: 1, music: 1 };
 const events = new EventBus<GameEventMap>();
-let director: AudioDirector = createAudioDirector(events, { deviceKind: sampleDeviceKind });
+/** Finding a site plays the motif of whichever place is chosen in the music section. */
+const DIRECTOR_OPTIONS = { deviceKind: sampleDeviceKind, siteKind: () => conditions.siteKind };
+let director: AudioDirector = createAudioDirector(events, DIRECTOR_OPTIONS);
 let paused = false;
 
 function element(id: string): HTMLElement {
@@ -48,13 +54,45 @@ function addSlider(parentId: string, label: string, maximum: number, initial: nu
   element(parentId).append(row);
 }
 
-function addCheckbox(label: string, onChange: (checked: boolean) => void): void {
+function addCheckbox(parentId: string, label: string, onChange: (checked: boolean) => void): void {
   const row = document.createElement('label');
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
   checkbox.addEventListener('change', () => onChange(checkbox.checked));
   row.append(label, checkbox);
-  element('conditions').append(row);
+  element(parentId).append(row);
+}
+
+/** A drop-down whose first entry, "none", means null. */
+function addPicker<Choice extends string>(parentId: string, label: string, choices: readonly Choice[], onChange: (choice: Choice | null) => void): void {
+  const row = document.createElement('label');
+  const picker = document.createElement('select');
+  for (const choice of ['none', ...choices]) picker.append(new Option(choice));
+  picker.addEventListener('change', () => onChange(choices[picker.selectedIndex - 1] ?? null));
+  row.append(label, picker);
+  element(parentId).append(row);
+}
+
+/** One button per musical state, the fine controls, the hymn in each of its guises, and what to listen to alone. */
+function buildMusicSection(): void {
+  for (const { name, conditions: wanted } of EXPECTATIONS) {
+    if (!name.startsWith('site')) addButton('musicStates', name, () => Object.assign(conditions, CALM_DAY, wanted));
+  }
+  addSlider('musicControls', 'combatIntensity', 1, 0, (value) => (conditions.combatIntensity = value));
+  addPicker('musicControls', 'threatKind', THREAT_KINDS, (kind) => (conditions.threatKind = kind));
+  addPicker('musicControls', 'siteKind', SITE_KINDS, (kind) => (conditions.siteKind = kind));
+  for (const name of ['stalked', 'atHomeBase', 'inShelter'] as const) {
+    addCheckbox('musicControls', name, (checked) => (conditions[name] = checked));
+  }
+  for (const guise of HYMN_GUISES) addButton('hymnGuises', guise.name, () => void playGuise(guise));
+  addButton('hymnGuises', 'arrival cue', () => director.playArrivalCue());
+
+  const listenTo = (music: number, others: number) => (): void => {
+    director.setVolumes({ ...volumes, music: volumes.music * music, ambience: volumes.ambience * others, effects: volumes.effects * others });
+  };
+  addButton('solo', 'Music only', listenTo(1, 0));
+  addButton('solo', 'Everything but music', listenTo(0, 1));
+  addButton('solo', 'Everything', listenTo(1, 1));
 }
 
 function addTerrainPicker(): void {
@@ -77,17 +115,18 @@ function buildPage(): void {
   addSlider('conditions', 'sanity', 1, conditions.sanity, (value) => (conditions.sanity = value));
   addSlider('conditions', 'nearSea', 1, conditions.nearSea, (value) => (conditions.nearSea = value));
   addSlider('conditions', 'nearRitualSite', 1, conditions.nearRitualSite, (value) => (conditions.nearRitualSite = value));
-  addCheckbox('inCombat', (checked) => (conditions.inCombat = checked));
-  addCheckbox('indoors', (checked) => (conditions.indoors = checked));
-  addCheckbox('moving', (checked) => (conditions.moving = checked));
+  addCheckbox('conditions', 'inCombat', (checked) => (conditions.inCombat = checked));
+  addCheckbox('conditions', 'indoors', (checked) => (conditions.indoors = checked));
+  addCheckbox('conditions', 'moving', (checked) => (conditions.moving = checked));
   addTerrainPicker();
 
-  for (const name of ['master', 'ambience', 'effects'] as const) {
+  for (const name of ['master', 'ambience', 'effects', 'music'] as const) {
     addSlider('volumes', name, 1, 1, (value) => {
       volumes[name] = value;
       director.setVolumes(volumes);
     });
   }
+  buildMusicSection();
   for (const [label, fire] of Object.entries({ ...SAMPLE_EVENTS, ...SAMPLE_ENDINGS })) {
     addButton('events', label, () => fire(events));
   }
@@ -98,7 +137,7 @@ function buildPage(): void {
 async function startOver(): Promise<void> {
   director.dispose();
   paused = false;
-  director = createAudioDirector(events, { deviceKind: sampleDeviceKind });
+  director = createAudioDirector(events, DIRECTOR_OPTIONS);
   await director.unlock();
   director.setVolumes(volumes);
 }
@@ -143,15 +182,54 @@ export interface FloodReport {
   voicesAfter: number;
 }
 
+export interface MarathonReport {
+  seconds: number;
+  mostNodes: number;
+  mostVoices: number;
+  nodesAtEnd: number;
+  /** Peak level of the last minute, to be sure it was still playing. */
+  lastMinutePeak: number;
+}
+
+/** Ten minutes of game in one rendering, the state changing every few seconds, events going off throughout. */
+async function runMarathon(minutes: number): Promise<MarathonReport> {
+  const fires: Fire[] = Object.values(SAMPLE_EVENTS);
+  const marathonEvents = new EventBus<GameEventMap>();
+  const seconds = minutes * 60;
+  const report = { seconds, mostNodes: 0, mostVoices: 0, nodesAtEnd: 0, lastMinutePeak: 0 };
+  let eventIndex = 0;
+  let connected = false;
+  const step = (soundscape: Soundscape): void => {
+    if (!connected) {
+      connected = true;
+      connectEventSounds(marathonEvents, soundscape, {
+        terrainUnderfoot: () => 'grass', deviceKind: sampleDeviceKind, siteKind: () => 'lighthouse', isAtRitualSite: () => false,
+      });
+    }
+    fires[eventIndex++ % fires.length]?.(marathonEvents);
+    report.mostNodes = Math.max(report.mostNodes, soundscape.nodeCount);
+    report.mostVoices = Math.max(report.mostVoices, soundscape.voiceCount);
+    report.nodesAtEnd = soundscape.nodeCount;
+  };
+  const buffer = await renderPlay({
+    seconds, volumes: { master: 1, ambience: 1, effects: 1, music: 1 },
+    conditionsAt: (time) => ({ ...CALM_DAY, ...EXPECTATIONS[Math.floor(time / 7.3) % EXPECTATIONS.length]?.conditions }),
+    cues: Array.from({ length: Math.floor(seconds / 1.7) }, (_, index) => ({ atSeconds: index * 1.7, perform: step })),
+  });
+  report.lastMinutePeak = measureBuffer('last minute', buffer, seconds - 60).peak;
+  return report;
+}
+
 /** Fires hundreds of events at a live soundscape in one go, then checks that everything is cleared away again. */
 async function floodWithEvents(eventCount: number, settleSeconds: number): Promise<FloodReport> {
   const context = new AudioContext();
   await context.resume();
-  const soundscape = new Soundscape(context);
+  const soundscape = new Soundscape(context, 1);
   const floodEvents = new EventBus<GameEventMap>();
   connectEventSounds(floodEvents, soundscape, {
     terrainUnderfoot: () => TERRAINS[Math.floor(Math.random() * TERRAINS.length)] ?? 'grass',
     deviceKind: sampleDeviceKind,
+    siteKind: () => 'church',
     isAtRitualSite: () => false,
   });
   const fires: Fire[] = Object.values(SAMPLE_EVENTS);
@@ -161,25 +239,29 @@ async function floodWithEvents(eventCount: number, settleSeconds: number): Promi
   for (let index = 0; index < eventCount; index++) {
     fires[index % fires.length]?.(floodEvents);
     nodesDuring = Math.max(nodesDuring, soundscape.nodeCount);
-    voicesDuring = Math.max(voicesDuring, soundscape.voices.activeVoiceCount);
+    voicesDuring = Math.max(voicesDuring, soundscape.effects.activeVoiceCount);
     if (index % 10 === 9) await new Promise((resolve) => setTimeout(resolve, 16));
   }
   await new Promise((resolve) => setTimeout(resolve, settleSeconds * 1000));
-  soundscape.voices.releaseFinishedVoices();
+  soundscape.effects.tidy();
   const report = {
-    nodesBefore, nodesDuring, voicesDuring, nodesAfter: soundscape.nodeCount, voicesAfter: soundscape.voices.activeVoiceCount,
+    nodesBefore, nodesDuring, voicesDuring, nodesAfter: soundscape.nodeCount, voicesAfter: soundscape.effects.activeVoiceCount,
   };
   soundscape.dispose();
   await context.close();
   return report;
 }
 
+const audioTest = {
+  measureEverything, floodWithEvents, runMarathon, checkEveryState, measureMusicStates, measureIntensities, measureJourneys,
+};
+
 declare global {
   interface Window {
-    audioTest: { measureEverything: typeof measureEverything; floodWithEvents: typeof floodWithEvents };
+    audioTest: typeof audioTest;
   }
 }
-window.audioTest = { measureEverything, floodWithEvents };
+window.audioTest = audioTest;
 
 buildPage();
 runFrames();

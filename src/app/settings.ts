@@ -17,6 +17,7 @@ export interface Settings {
   masterVolume: number;
   ambienceVolume: number;
   effectsVolume: number;
+  musicVolume: number;
 }
 
 type Listener = (settings: Settings, previous: Settings) => void;
@@ -48,7 +49,7 @@ export class SettingsStore {
 
 function defaultSettings(): Settings {
   const isPhone = Math.min(window.innerWidth, window.innerHeight) < PHONE_WIDTH;
-  return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8 };
+  return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7 };
 }
 
 function loadSettings(): Settings {

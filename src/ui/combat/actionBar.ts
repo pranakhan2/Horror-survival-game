@@ -29,7 +29,7 @@ export class ActionBar {
   private readonly buttons = element('div', { class: 'combat__buttons' });
   readonly element = element('div', { class: 'combat__bar' }, this.tray.element, this.status, this.buttons);
 
-  constructor(private readonly ui: UiContext, private readonly setMode: (mode: CombatMode) => void) {}
+  constructor(private readonly ui: UiContext, private readonly onModeChosen: (mode: CombatMode) => void) {}
 
   show(mode: CombatMode): void {
     const { context } = this.ui.game;
@@ -46,6 +46,11 @@ export class ActionBar {
 
   close(): void {
     this.tray.close();
+  }
+
+  private setMode(mode: CombatMode): void {
+    this.tray.close();
+    this.onModeChosen(mode);
   }
 
   private describeStatus(mode: CombatMode, isPlayersTurn: boolean): Child[] {

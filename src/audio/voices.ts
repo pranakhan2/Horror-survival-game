@@ -1,44 +1,45 @@
 /**
- * Plays one-shot sounds and keeps their number in check. Each playing sound is a "voice";
- * when too many sound at once, the least important gives way.
+ * Keeps the number of simultaneous sounds in check. Each playing sound or note is a
+ * "voice"; when too many sound at once, the least important gives way.
  */
-import { SOUNDS, type SoundName } from './effects/sounds';
-import type { Mixer } from './mixer';
+import type { Bus, Mixer } from './mixer';
 import type { NoiseBank } from './noise';
 import { Patch } from './patch';
+import { SOUNDS, type SoundName } from './effects/sounds';
 
-export interface PlayOptions {
-  /** Seconds to wait before it sounds. */
-  delaySeconds?: number;
-  /** Scales the sound's own level. */
-  loudness?: number;
-  /** -1 left .. 1 right; when absent the sound sits in the centre. */
-  pan?: number;
+export interface VoiceRequest {
+  /** Builds the sound out of patch nodes, starting at the given context time. */
+  perform: (patch: Patch, startTime: number) => void;
+  startTime: number;
+  level: number;
+  /** -1 left .. 1 right */
+  pan: number;
+  /** How much of it echoes. */
+  reverb: number;
+  bus: Bus;
+  priority: number;
+  /** Moves the pitch of everything tuned in the sound. */
+  transposeCents: number;
 }
 
 interface Voice {
   patch: Patch;
+  bus: Bus;
   priority: number;
   endTime: number;
   beingSilenced: boolean;
 }
 
-const MOST_VOICES = 24;
 /** Voices still fading after being told to give way; they may briefly exceed the cap by this many. */
 const MOST_VOICES_BEING_SILENCED = 4;
 const SILENCING_SECONDS = 0.04;
-/** Web Audio needs a moment's notice to start a sound exactly on time. */
-const SCHEDULING_MARGIN_SECONDS = 0.005;
 const SPARE_SECONDS_BEFORE_DISPOSAL = 0.05;
 
 export class VoicePool {
   private readonly voices: Voice[] = [];
-  private readonly lastPlayedAt = new Map<SoundName, number>();
 
   constructor(
-    private readonly context: BaseAudioContext,
-    private readonly mixer: Mixer,
-    private readonly noiseBank: NoiseBank,
+    private readonly context: BaseAudioContext, private readonly noiseBank: NoiseBank, private readonly mostVoices: number,
   ) {}
 
   get activeVoiceCount(): number {
@@ -49,21 +50,20 @@ export class VoicePool {
     return this.voices.reduce((total, voice) => total + voice.patch.nodeCount, 0);
   }
 
-  /** Plays a sound, unless it has only just been played or everything sounding matters more. */
-  play(name: SoundName, options: PlayOptions = {}): boolean {
-    const sound = SOUNDS[name];
-    const now = this.context.currentTime;
-    const startTime = now + SCHEDULING_MARGIN_SECONDS + (options.delaySeconds ?? 0);
+  /** Starts a voice, unless everything already sounding matters more. */
+  start(request: VoiceRequest): boolean {
     this.releaseFinishedVoices();
-    if (Math.abs(startTime - (this.lastPlayedAt.get(name) ?? -Infinity)) < sound.shortestGapSeconds) return false;
-    if (!this.makeRoomFor(sound.priority)) return false;
-    this.lastPlayedAt.set(name, startTime);
-
-    const patch = new Patch(this.context, this.noiseBank);
-    patch.output.gain.value = sound.level * (options.loudness ?? 1);
-    sound.perform(patch, startTime);
-    this.connectToBus(patch, name, options.pan ?? 0);
-    this.voices.push({ patch, priority: sound.priority, endTime: patch.endTime, beingSilenced: false });
+    if (!this.makeRoomFor(request.priority)) return false;
+    const patch = new Patch(this.context, this.noiseBank, request.transposeCents);
+    patch.output.gain.value = request.level;
+    request.perform(patch, request.startTime);
+    const position = patch.panner(request.pan);
+    const reverbSend = patch.gain(request.reverb);
+    patch.output.connect(position);
+    position.connect(request.bus.dry);
+    position.connect(reverbSend);
+    reverbSend.connect(request.bus.reverb);
+    this.voices.push({ patch, bus: request.bus, priority: request.priority, endTime: patch.endTime, beingSilenced: false });
     return true;
   }
 
@@ -72,9 +72,15 @@ export class VoicePool {
     const finishedBefore = this.context.currentTime - SPARE_SECONDS_BEFORE_DISPOSAL;
     for (let index = this.voices.length - 1; index >= 0; index--) {
       const voice = this.voices[index];
-      if (!voice || voice.endTime > finishedBefore) continue;
-      voice.patch.dispose();
-      this.voices.splice(index, 1);
+      if (voice && voice.endTime <= finishedBefore) this.release(index, voice);
+    }
+  }
+
+  /** Drops every voice on a bus at once. For buses that have already faded to silence. */
+  releaseBus(bus: Bus): void {
+    for (let index = this.voices.length - 1; index >= 0; index--) {
+      const voice = this.voices[index];
+      if (voice?.bus === bus) this.release(index, voice);
     }
   }
 
@@ -83,15 +89,9 @@ export class VoicePool {
     this.voices.length = 0;
   }
 
-  private connectToBus(patch: Patch, name: SoundName, pan: number): void {
-    const sound = SOUNDS[name];
-    const bus = this.mixer.bus(sound.bus);
-    const position = patch.panner(pan);
-    const reverbSend = patch.gain(sound.reverb);
-    patch.output.connect(position);
-    position.connect(bus.dry);
-    position.connect(reverbSend);
-    reverbSend.connect(bus.reverb);
+  private release(index: number, voice: Voice): void {
+    voice.patch.dispose();
+    this.voices.splice(index, 1);
   }
 
   /** Ensures there is a free voice, silencing the oldest of the least important if need be. */
@@ -103,7 +103,7 @@ export class VoicePool {
       sounding++;
       if (!leastImportant || voice.priority < leastImportant.priority) leastImportant = voice;
     }
-    if (sounding < MOST_VOICES) return true;
+    if (sounding < this.mostVoices) return true;
     const alreadySilencing = this.voices.length - sounding;
     if (!leastImportant || leastImportant.priority > priority || alreadySilencing >= MOST_VOICES_BEING_SILENCED) return false;
     this.silence(leastImportant);
@@ -115,5 +115,62 @@ export class VoicePool {
     voice.patch.output.gain.setTargetAtTime(0, now, SILENCING_SECONDS / 4);
     voice.endTime = Math.min(voice.endTime, now + SILENCING_SECONDS);
     voice.beingSilenced = true;
+  }
+}
+
+export interface PlayOptions {
+  /** Seconds to wait before it sounds. */
+  delaySeconds?: number;
+  /** Scales the sound's own level. */
+  loudness?: number;
+  /** -1 left .. 1 right; when absent the sound sits in the centre. */
+  pan?: number;
+  /** Moves a tuned sound to agree with the music. */
+  transposeSemitones?: number;
+}
+
+const MOST_EFFECT_VOICES = 24;
+/** Web Audio needs a moment's notice to start a sound exactly on time. */
+const SCHEDULING_MARGIN_SECONDS = 0.005;
+const CENTS_PER_SEMITONE = 100;
+
+/** Plays the catalogue's one-shot sounds by name. */
+export class EffectPlayer {
+  private readonly pool: VoicePool;
+  private readonly lastPlayedAt = new Map<SoundName, number>();
+
+  constructor(private readonly context: BaseAudioContext, private readonly mixer: Mixer, noiseBank: NoiseBank) {
+    this.pool = new VoicePool(context, noiseBank, MOST_EFFECT_VOICES);
+  }
+
+  get activeVoiceCount(): number {
+    return this.pool.activeVoiceCount;
+  }
+
+  get activeNodeCount(): number {
+    return this.pool.activeNodeCount;
+  }
+
+  /** Plays a sound, unless it has only just been played or there is no room for it. */
+  play(name: SoundName, options: PlayOptions = {}): void {
+    const { perform, level, reverb, bus, priority, shortestGapSeconds, duckMusic } = SOUNDS[name];
+    const delaySeconds = SCHEDULING_MARGIN_SECONDS + (options.delaySeconds ?? 0);
+    const startTime = this.context.currentTime + delaySeconds;
+    if (Math.abs(startTime - (this.lastPlayedAt.get(name) ?? -Infinity)) < shortestGapSeconds) return;
+    const started = this.pool.start({
+      perform, startTime, reverb, priority, bus: this.mixer.bus(bus), level: level * (options.loudness ?? 1), pan: options.pan ?? 0,
+      transposeCents: (options.transposeSemitones ?? 0) * CENTS_PER_SEMITONE,
+    });
+    if (!started) return;
+    this.lastPlayedAt.set(name, startTime);
+    if (duckMusic) this.mixer.duckMusic(duckMusic.level, startTime, duckMusic.seconds);
+  }
+
+  tidy(): void {
+    this.pool.releaseFinishedVoices();
+  }
+
+  dispose(): void {
+    this.pool.dispose();
   }
 }

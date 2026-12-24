@@ -16,6 +16,10 @@ export interface SoundDefinition {
   priority: number;
   /** Repeats closer together than this are dropped. */
   shortestGapSeconds: number;
+  /** For sounds with a clear pitch: the note (MIDI number) that should fall on the root of the music's harmony. */
+  tuneToRootMidi?: number;
+  /** Loud sounds push the music down to `level` for so many seconds. */
+  duckMusic?: { level: number; seconds: number };
 }
 
 const ORDINARY_EFFECT = {
