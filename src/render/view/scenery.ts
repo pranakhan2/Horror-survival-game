@@ -23,7 +23,7 @@ const TALL_KINDS: ReadonlySet<PropKind> = new Set<PropKind>([
   'pine', 'oak', 'dead_tree', 'birch', 'boulder', 'standing_stone', 'antenna_mast', 'ship_hull', 'ritual_pillar', 'abandoned_truck',
 ]);
 /** Too small for their shadows to be worth drawing. */
-const SHADOWLESS_KINDS: ReadonlySet<PropKind> = new Set<PropKind>(['tall_grass', 'reeds', 'mushrooms', 'rug', 'bones', 'candles']);
+const SHADOWLESS_KINDS: ReadonlySet<PropKind> = new Set<PropKind>(['tall_grass', 'reeds', 'mushrooms', 'rug', 'bones', 'candles', 'rock', 'stump']);
 
 export class Scenery {
   readonly group = new THREE.Group();

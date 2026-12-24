@@ -19,10 +19,8 @@ export interface RouteRequest {
   /** Extra cost of each right-angle turn. */
   turnCost: number;
   isFinished: (x: number, y: number) => boolean;
-  /** The known destination, if there is one; it only makes the search faster. */
-  towards?: GridPoint;
-  /** Least cost any new tile can have; lets the search aim at the destination. */
-  minimumCost: number;
+  /** Estimates the cost still to come, which steers the search towards its end. */
+  estimateRemaining: (x: number, y: number) => number;
 }
 
 /** Binary min-heap of search states and their priorities. */
@@ -70,19 +68,17 @@ class StateHeap {
 
 /** Finds the cheapest orthogonal route, start and end included, or null when there is none. */
 export function findStraightRoute(request: RouteRequest): GridPoint[] | null {
-  const { size, start, costOf, turnCost, isFinished, towards, minimumCost } = request;
+  const { size, start, costOf, turnCost, isFinished, estimateRemaining } = request;
   const headingCount = HEADINGS.length;
   const costSoFar = new Float32Array(size * size * headingCount).fill(Infinity);
   const cameFrom = new Int32Array(size * size * headingCount).fill(-1);
   const settled = new Uint8Array(size * size * headingCount);
   const open = new StateHeap();
-  const remaining = (x: number, y: number): number =>
-    (towards ? (Math.abs(x - towards.x) + Math.abs(y - towards.y)) * minimumCost : 0);
 
   for (let heading = 0; heading < headingCount; heading++) {
     const state = (start.y * size + start.x) * headingCount + heading;
     costSoFar[state] = 0;
-    open.push(state, remaining(start.x, start.y));
+    open.push(state, estimateRemaining(start.x, start.y));
   }
   while (!open.isEmpty) {
     const state = open.pop();
@@ -105,7 +101,7 @@ export function findStraightRoute(request: RouteRequest): GridPoint[] | null {
       if (!(cost < costSoFar[nextState]!)) continue;
       costSoFar[nextState] = cost;
       cameFrom[nextState] = state;
-      open.push(nextState, cost + remaining(nextX, nextY));
+      open.push(nextState, cost + estimateRemaining(nextX, nextY));
     }
   }
   return null;

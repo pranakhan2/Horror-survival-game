@@ -26,7 +26,7 @@ export const FIRST_ADVICE = [
 export const NIGHT_ADVICE = [
   "Board up the windows and bar the door from inside. You need wood and nails for that. Then keep your lamp off, and don't make a sound.",
   "Don't open the door for a voice, even one you know. If it's a real person, they'll still be there in the morning.",
-  "They only break down a door if they know someone is inside. Cover the windows and put out your light. Most nights they'll walk past.",
+  "The changed people only break down a door if they know someone is inside. Cover the windows and put out your light. Most nights they'll walk past.",
   "A barricade wears out. Check it every evening and mend it. If people live with you, give one of them that job.",
 ] as const;
 

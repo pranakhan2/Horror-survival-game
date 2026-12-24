@@ -31,6 +31,7 @@ export const ARRIVAL_QUEST = {
   title: "Follow the road to your uncle's house",
   description: "My uncle's house is {house}. It is {houseWhere}, and I have marked it on my map. The road goes all the way. I should be indoors before it gets dark.",
   objective: "Follow the road to {house}",
+  enter: "Go inside your uncle's house",
   done: "I have reached {house}. The key fits. I knew which stair would creak before I had set foot on it.",
 } as const;
 
@@ -79,13 +80,29 @@ export const STUDY_JOURNALS: readonly StoryCard[] = [
 ];
 
 /** Where the pieces are believed to be, as one sentence. {sites} */
-export const PIECE_SITES_SENTENCE = "On my map that means {sites}.";
+export const PIECE_SITES_SENTENCE = "On my map, the places to look are {sites}.";
 
 export const FIRST_FAVOUR_QUEST = {
   title: "Meet a neighbour",
   description: "I cannot do this alone. {name} is still alive, at {site}. If I help {him}, {he} may help me. The house has room for others now.",
   objective: "Talk to {name} at {site}",
   done: "I have talked to {name}. I should ask what {he} needs. People who trust me may come to live at the house, or walk with me.",
+} as const;
+
+/** The first, easy fight. {neighbour} is one of the Changed, once somebody from the village. */
+export const FIRST_FIGHT = {
+  arrives: {
+    title: "Someone at the gate",
+    text: "Someone is standing at the gate. It is {neighbour} from the village, or it was. The fog has changed him, and he is coming toward the house. He is hurt and slow, and there is only one of him. Get your weapon ready.",
+  },
+  afterwards: {
+    title: "The man at the gate",
+    text: "His name was {neighbour}. My uncle's address book has him down for eggs, on Fridays. The fog had changed him, and he came at me, and I did what I had to. They are not strong when they are alone. I must try never to meet them when they are not.",
+  },
+  escaped: {
+    title: "The man at the gate",
+    text: "His name was {neighbour}. My uncle's address book has him down for eggs, on Fridays. The fog had changed him. He has gone from the gate now, and I do not know where. Next time I shall have a weapon in my hand, and a wall at my back.",
+  },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -114,7 +131,7 @@ export const KEY_HINT = " The door is locked. The key should be at {keySite}.";
 export const STONES_QUEST = {
   title: "Wake the stone circle",
   description: "Five of the stones at {stones} have signs on them. My uncle believed the circle was built to protect this island, and that it wakes when the signs are touched in the right order. He wrote down the first. The other four are written down in the chapel, the lighthouse, the wreck and the marsh.",
-  objectives: ["Learn the order of the five signs", "Touch the five stones at {stones} in the right order"],
+  objectives: ["Find the five clues to the order of the stones", "Touch the five stones at {stones} in the right order"],
   done: "I touched the stones in their order, and the circle noticed me. The thing in the gate cannot shut me out now.",
 } as const;
 /** One line of the order. {ordinal} {glyph} {side} */

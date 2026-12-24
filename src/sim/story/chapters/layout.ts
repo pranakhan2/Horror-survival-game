@@ -1,0 +1,121 @@
+/**
+ * Where each of the four chapters happens on this island: which piece of the seal it
+ * leads to, and which papers belong to it. World generation puts the pieces at the
+ * crypt, the lighthouse, the wreck and the inmost marsh shrine; if a piece is found
+ * anywhere else, the chapter that lacks one is told there instead.
+ */
+import { CHAPTER_IDS, ChapterId } from '../../../content/text/chapterText';
+import { distance } from '../../../core/grid';
+import type { ContainerSpot, DeviceSpot, IslandData, NoteSpot, Site, SiteKind } from '../../../world/types';
+
+export interface ChapterLayout {
+  id: ChapterId;
+  /** The place the chapter is about. */
+  place: Site;
+  /** Where the piece is; usually the same place. */
+  pieceSite: Site;
+  piece: ContainerSpot;
+  /** Papers that carry the chapter's texts, in the order the player is sent to them. At most three. */
+  notes: readonly NoteSpot[];
+  /** For the marsh: the shrines to be shut down, in order, the inmost last. */
+  shrines: readonly DeviceSpot[];
+}
+
+const NOTES_PER_CHAPTER = 3;
+const MOST_SHRINES = 3;
+/** Kinds of place where each chapter's piece belongs, best first. */
+const BELONGS_AT: Record<ChapterId, readonly SiteKind[]> = {
+  light: ['lighthouse'], chapel: ['cemetery', 'church'], wreck: ['shipwreck'], marsh: ['marsh_shrine'],
+};
+
+const remembered = new WeakMap<IslandData, readonly ChapterLayout[]>();
+
+/** The chapters this island can tell, in the order they are suggested to the player. Fixed by the island. */
+export function chapterLayouts(island: IslandData): readonly ChapterLayout[] {
+  const known = remembered.get(island);
+  if (known) return known;
+  const layouts = layOutChapters(island);
+  remembered.set(island, layouts);
+  return layouts;
+}
+
+export function layoutOf(island: IslandData, id: ChapterId): ChapterLayout | undefined {
+  return chapterLayouts(island).find((layout) => layout.id === id);
+}
+
+function layOutChapters(island: IslandData): ChapterLayout[] {
+  const pieces = assignPieces(island);
+  const taken = new Set<number>();
+  return CHAPTER_IDS.flatMap((id) => {
+    const piece = pieces.get(id);
+    if (!piece) return [];
+    const pieceSite = island.sites[piece.siteId]!;
+    const place = placeOf(island, id, pieceSite);
+    const notes = choosePapers(island, piece, place, taken);
+    for (const note of notes) taken.add(note.id);
+    return [{ id, place, pieceSite, piece, notes, shrines: id === 'marsh' ? chooseShrines(island, pieceSite) : [] }];
+  });
+}
+
+/** First every piece that lies where a chapter expects it, then whatever is left to whichever chapter has none. */
+function assignPieces(island: IslandData): Map<ChapterId, ContainerSpot> {
+  const spare = island.interactables.filter((i): i is ContainerSpot =>
+    i.type === 'container' && i.guaranteed.some((stack) => stack.item === 'ritual_fragment'));
+  const assigned = new Map<ChapterId, ContainerSpot>();
+  const assign = (id: ChapterId, index: number): void => {
+    if (index >= 0) assigned.set(id, spare.splice(index, 1)[0]!);
+  };
+  for (const id of CHAPTER_IDS) {
+    for (const kind of BELONGS_AT[id]) {
+      if (!assigned.has(id)) assign(id, spare.findIndex((piece) => island.sites[piece.siteId]!.kind === kind));
+    }
+  }
+  for (const id of CHAPTER_IDS) if (!assigned.has(id)) assign(id, spare.length > 0 ? 0 : -1);
+  return assigned;
+}
+
+function placeOf(island: IslandData, id: ChapterId, pieceSite: Site): Site {
+  if (id === 'light') return island.sites[island.landmarks.lighthouse]!;
+  if (id === 'chapel') return island.sites[island.landmarks.church]!;
+  if (id === 'marsh') return pieceSite;
+  return island.sites.find((site) => site.kind === 'shipwreck') ?? pieceSite;
+}
+
+/** The papers that tell the piece's lock, or, where it has none, the nearest papers with nothing else to say. */
+function choosePapers(island: IslandData, piece: ContainerSpot, place: Site, taken: ReadonlySet<number>): NoteSpot[] {
+  const free = island.interactables.filter((i): i is NoteSpot => i.type === 'note' && !taken.has(i.id));
+  const own = free.filter((note) => note.revealsCodeFor === piece.id);
+  const landing = nearestToLanding(island)?.id;
+  const others = free
+    .filter((note) => note.revealsCodeFor === null && note.id !== landing && isReadable(island, note, place))
+    .sort((a, b) => distance(a.tile, place.centre) - distance(b.tile, place.centre));
+  return spreadOut([...own, ...others].slice(0, Math.max(NOTES_PER_CHAPTER, own.length))).slice(0, NOTES_PER_CHAPTER);
+}
+
+/** Puts papers from different places first, so that following them is a journey. */
+function spreadOut(notes: readonly NoteSpot[]): NoteSpot[] {
+  const firstAtEachSite = notes.filter((note, index) => notes.findIndex((other) => other.siteId === note.siteId) === index);
+  return [...firstAtEachSite, ...notes.filter((note) => !firstAtEachSite.includes(note))];
+}
+
+/** Not shut in some other building whose key the chapter knows nothing about. */
+function isReadable(island: IslandData, note: NoteSpot, place: Site): boolean {
+  if (note.siteId === place.id || note.buildingId === null) return true;
+  const { keyItem } = island.buildings[note.buildingId]!;
+  return keyItem === null || keyItem === 'family_home_key';
+}
+
+/** The paper a newcomer is likeliest to come upon first; it has a job of its own (see notes.ts). */
+export function nearestToLanding(island: IslandData): NoteSpot | undefined {
+  return island.interactables
+    .filter((i): i is NoteSpot => i.type === 'note' && i.revealsCodeFor === null)
+    .sort((a, b) => distance(a.tile, island.playerStart) - distance(b.tile, island.playerStart))[0];
+}
+
+/** The outer shrines from the far side inward, and the inmost last. */
+function chooseShrines(island: IslandData, inmost: Site): DeviceSpot[] {
+  const howFar = (shrine: DeviceSpot): number => (shrine.siteId === inmost.id ? -1 : distance(shrine.tile, inmost.centre));
+  return island.interactables
+    .filter((i): i is DeviceSpot => i.type === 'device' && i.kind === 'shrine')
+    .sort((a, b) => howFar(a) - howFar(b)).slice(0, MOST_SHRINES).reverse();
+}

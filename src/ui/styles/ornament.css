@@ -1,0 +1,57 @@
+/* Limbs, signs, eyes and runes: how the ornaments are coloured, placed and stirred. */
+.ornament-art { pointer-events: none; overflow: visible; }
+.tentacle__flesh { fill: var(--limb-flesh); }
+.tentacle__belly { fill: var(--limb-belly); }
+.tentacle__edge { fill: none; stroke: var(--limb-edge); stroke-width: 1; stroke-linejoin: round; stroke-linecap: round; }
+.tentacle__suckers { fill: var(--limb-sucker); stroke: var(--limb-edge); stroke-width: 0.6; }
+.tentacle__tip { animation: stir 9s ease-in-out infinite alternate; }
+@keyframes stir { from { transform: rotate(-3deg); } 45% { transform: rotate(1deg); } to { transform: rotate(5deg); } }
+
+.ornament-art__line, .ornament-art__sign, .ornament-art__milling { fill: none; stroke: var(--gold); stroke-width: 1.4; stroke-linecap: round; }
+.ornament-art__milling { stroke-dasharray: 1.5 2.5; opacity: 0.6; }
+.ornament-art__plate { fill: rgb(var(--slate)); }
+.ornament-art__seal { fill: #2c2818; stroke: var(--gold); stroke-width: 1; }
+
+/* Panel corners. The limbs ride on the frame, half outside it, and creep further in as sanity falls. */
+.ornament-art--corner { position: absolute; z-index: 2; width: calc(172px * (1 + 0.45 * var(--dread))); filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45)); }
+.ornament-art--corner-sign { position: absolute; z-index: 2; width: 50px; }
+.ornament-art--top-left { top: -13px; left: -14px; }
+.ornament-art--top-right { top: -13px; right: -14px; transform: scaleX(-1); }
+.ornament-art--bottom-left { bottom: -13px; left: -14px; transform: scaleY(-1); }
+.ornament-art--bottom-right { bottom: -13px; right: -14px; transform: scale(-1); }
+.ornament-art--corner-sign.ornament-art--top-left, .ornament-art--corner-sign.ornament-art--top-right { top: -4px; }
+.ornament-art--corner-sign.ornament-art--bottom-left, .ornament-art--corner-sign.ornament-art--bottom-right { bottom: -4px; }
+.ornament-art--corner-sign.ornament-art--top-left, .ornament-art--corner-sign.ornament-art--bottom-left { left: -4px; }
+.ornament-art--corner-sign.ornament-art--top-right, .ornament-art--corner-sign.ornament-art--bottom-right { right: -4px; }
+.ornament-art--runes { flex: none; width: 100%; height: 16px; margin-top: 7px; opacity: 0.5; animation: breathe 7s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.85; } }
+
+.ornament-art--divider { display: block; flex: none; width: 210px; height: 23px; margin: 0 auto; }
+.ornament-art--divider .ornament-art__sign { stroke: var(--gold); }
+
+/* On the HUD. */
+.ornament-art--grip { position: absolute; right: -5px; bottom: -4px; width: 34px; }
+.navigation__button:nth-child(even) .ornament-art--grip { right: auto; left: -5px; transform: scaleX(-1); }
+.navigation__button:nth-child(3n) .ornament-art--grip { width: 29px; }
+.ornament-art--cradle { position: absolute; left: -10px; bottom: -14px; z-index: -1; width: calc(100% + 24px); }
+.ornament-art--ring, .ornament-art--coin { position: absolute; inset: -3px; width: 56px; height: 56px; }
+.ornament-art--ring { --limb-flesh: #3a2723; --limb-belly: #6d4a3f; --limb-edge: #b98a72; --limb-sucker: #1c100e; }
+.token.is-acting .ornament-art--coin { filter: brightness(1.3); }
+
+/* The eye: --lid opens it, --pupil rounds its pupil. */
+.ornament-art--eye { --lid: 0.5; --pupil: 1; }
+.eye__opening, .eye__lid { transform-origin: 20px 12px; transform: scaleY(var(--lid)); transition: transform 0.6s; }
+.eye__white { fill: #cfc391; }
+.eye__iris { fill: #48775f; }
+.eye__pupil { fill: #070d0b; transform-origin: 20px 12px; transform: scaleX(calc(0.16 + 0.84 * var(--pupil))); transition: transform 0.6s; }
+.eye__lid { fill: none; stroke: var(--gold); stroke-width: 1.8; stroke-linecap: round; }
+
+/* The journal's: shut, and out of sight, until there is something new to read. */
+.navigation__button .ornament-art--eye { --lid: 0.04; position: absolute; top: 3px; right: 3px; width: 23px; opacity: 0; transition: opacity 0.4s; }
+.navigation__button.has-news .ornament-art--eye { --lid: 0.95; opacity: 1; }
+
+[data-quality='low'] :is(.tentacle__tip, .ornament-art--runes, .title-picture__deep) { animation: none; }
+@media (max-width: 700px) {
+  .ornament-art--corner { width: calc(128px * (1 + 0.45 * var(--dread))); }
+  .ornament-art--bottom-left.ornament-art--corner, .ornament-art--bottom-right.ornament-art--corner { display: none; }
+}

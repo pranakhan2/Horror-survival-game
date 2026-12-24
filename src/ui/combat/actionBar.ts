@@ -4,9 +4,11 @@ import { ITEMS } from '../../content/items';
 import {
   attemptFlee, combatBrace, combatGuard, combatUseItem, endTurn, equipWeapon, fleeChance, isPlayerTurn, throwableTiles,
 } from '../../sim/gameplay';
+import { UNARMED_WEAPON } from '../../sim/gameplay/tuning';
 import { PLAYER_ACTION_POINTS } from '../../sim/types';
 import { type Child, element, fillWith } from '../dom';
 import { type IconName, icon } from '../icons';
+import { cornerLimbs } from '../ornament/ornaments';
 import { itemIcon } from '../itemIcons';
 import type { UiContext } from '../uiContext';
 import { percent } from '../wording';
@@ -14,6 +16,8 @@ import type { CombatMode } from './combatMode';
 import { ItemTray } from './itemTray';
 
 interface ActionOptions {
+  /** Lets the tutorial point at it. */
+  id: string;
   label: string;
   /** A second line: a chance, a cost. */
   note?: string;
@@ -37,7 +41,7 @@ export class ActionBar {
     this.element.classList.toggle('is-waiting', !isPlayersTurn);
     fillWith(this.status, ...this.describeStatus(mode, isPlayersTurn));
     if (!isPlayersTurn) this.tray.close();
-    fillWith(this.buttons, ...this.createActions(mode).map((options) => {
+    fillWith(this.buttons, cornerLimbs('top-left'), cornerLimbs('top-right'), ...this.createActions(mode).map((options) => {
       const node = createAction(options);
       node.disabled = !isPlayersTurn;
       return node;
@@ -69,15 +73,15 @@ export class ActionBar {
     const { equippedWeapon } = state.player;
     const isAttacking = mode.type === 'attack';
     return [
-      { label: weaponName(equippedWeapon), note: 'Weapon', icon: equippedWeapon ? itemIcon(equippedWeapon) : icon('shove'), onPress: () => this.chooseWeapon() },
-      { label: 'Aim', note: '+1 point', icon: 'aim', isOn: isAttacking && mode.aimed, onPress: () => this.setMode({ type: 'attack', aimed: !(isAttacking && mode.aimed) }) },
-      { label: 'Shove', icon: 'shove', isOn: mode.type === 'shove', onPress: () => this.setMode(mode.type === 'shove' ? { type: 'attack', aimed: false } : { type: 'shove' }) },
-      { label: 'Throw', icon: 'throwing', isOn: mode.type === 'throw', onPress: () => this.chooseThrow(mode) },
-      { label: 'Use', icon: 'pills', onPress: () => this.chooseRemedy() },
-      { label: 'Guard', icon: 'guard', onPress: () => attempt(combatGuard(context)) },
-      { label: 'Brace', icon: 'brace', onPress: () => attempt(combatBrace(context)) },
-      { label: 'Flee', note: percent(fleeChance(context)), icon: 'flee', onPress: () => attempt(attemptFlee(context)) },
-      { label: 'End turn', icon: 'endTurn', class: 'action--end', onPress: () => attempt(endTurn(context)) },
+      { id: 'weapon', label: weaponName(equippedWeapon), note: attackCost(equippedWeapon), icon: equippedWeapon ? itemIcon(equippedWeapon) : icon('shove'), onPress: () => this.chooseWeapon() },
+      { id: 'aim', label: 'Aim', note: '+1 point', icon: 'aim', isOn: isAttacking && mode.aimed, onPress: () => this.setMode({ type: 'attack', aimed: !(isAttacking && mode.aimed) }) },
+      { id: 'shove', label: 'Shove', icon: 'shove', isOn: mode.type === 'shove', onPress: () => this.setMode(mode.type === 'shove' ? { type: 'attack', aimed: false } : { type: 'shove' }) },
+      { id: 'throw', label: 'Throw', icon: 'throwing', isOn: mode.type === 'throw', onPress: () => this.chooseThrow(mode) },
+      { id: 'use', label: 'Use', icon: 'pills', onPress: () => this.chooseRemedy() },
+      { id: 'guard', label: 'Guard', icon: 'guard', onPress: () => attempt(combatGuard(context)) },
+      { id: 'brace', label: 'Brace', icon: 'brace', onPress: () => attempt(combatBrace(context)) },
+      { id: 'flee', label: 'Flee', note: percent(fleeChance(context)), icon: 'flee', onPress: () => attempt(attemptFlee(context)) },
+      { id: 'end', label: 'End turn', icon: 'endTurn', class: 'action--end', onPress: () => attempt(endTurn(context)) },
     ];
   }
 
@@ -113,14 +117,20 @@ export class ActionBar {
   }
 }
 
-function createAction({ label, note, icon: picture, isOn, class: extraClass, onPress }: ActionOptions): HTMLButtonElement {
+function createAction({ id, label, note, icon: picture, isOn, class: extraClass, onPress }: ActionOptions): HTMLButtonElement {
   return element('button', {
     class: `action${isOn ? ' is-on' : ''}${extraClass ? ` ${extraClass}` : ''}`,
-    attributes: { type: 'button', ...(isOn === undefined ? {} : { 'aria-pressed': String(isOn) }) }, onClick: onPress,
+    attributes: { type: 'button', 'data-action': id, ...(isOn === undefined ? {} : { 'aria-pressed': String(isOn) }) }, onClick: onPress,
   },
   typeof picture === 'string' ? icon(picture) : picture,
   element('span', { class: 'action__label', text: label }),
   note !== undefined && element('span', { class: 'action__note', text: note }));
+}
+
+/** "2 points": what one ordinary attack takes. */
+function attackCost(weapon: ItemId | null): string {
+  const cost = weapon ? ITEMS[weapon].weapon!.actionCost : UNARMED_WEAPON.actionCost;
+  return `${cost} points`;
 }
 
 function weaponName(weapon: ItemId | null): string {

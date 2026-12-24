@@ -41,6 +41,11 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
   const { events, island, state } = game;
   const noteGains = gatherGains((gains) => log.add(`In your pack: ${gains.map(stackInWords).join(', ')}`, 'note'));
 
+  const placeFound = gatherPlaces((sites) => {
+    if (sites.length === 1) banner.show(island.sites[sites[0]!]!.name, 'place');
+    else banner.show(`${sites.length} places found`, 'place');
+  });
+
   /** The decisions last put before the player, so that the same ones are not pressed on him twice. */
   let lastOffered = '';
   const offerChoices = (): void => panels.queueCard((close) => {
@@ -55,7 +60,7 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
     events.on('itemAcquired', ({ item, quantity }) => noteGains(item, quantity)),
     events.on('experienceGained', ({ amount, reason }) => log.add(`${reason}. +${Math.round(amount)} discovery`, 'note')),
 
-    events.on('siteDiscovered', ({ siteId }) => banner.show(island.sites[siteId]!.name, 'place')),
+    events.on('siteDiscovered', ({ siteId }) => placeFound(siteId)),
     events.on('levelGained', ({ level }) => banner.show('You are learning', 'relief', `Level ${level}. There is a talent to choose.`)),
 
     events.on('containerOpened', ({ interactableId }) => panels.openSheet(createContainerSheet(ui, interactableId))),
@@ -111,5 +116,14 @@ function gatherGains(tell: (gains: { item: ItemId; quantity: number }[]) => void
       });
     }
     gains.set(item, (gains.get(item) ?? 0) + quantity);
+  };
+}
+
+/** Collects places discovered in one moment, as when the whole map is revealed at once. */
+function gatherPlaces(tell: (siteIds: number[]) => void): (siteId: number) => void {
+  let found: number[] = [];
+  return (siteId) => {
+    if (found.length === 0) queueMicrotask(() => { tell(found); found = []; });
+    found.push(siteId);
   };
 }

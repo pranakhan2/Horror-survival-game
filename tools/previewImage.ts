@@ -15,7 +15,7 @@ const TERRAIN_COLOURS: Record<Terrain, Colour> = {
   [Terrain.Grass]: [122, 142, 98], [Terrain.Forest]: [74, 100, 70], [Terrain.Marsh]: [98, 104, 70],
   [Terrain.Rock]: [142, 142, 140], [Terrain.Cliff]: [70, 66, 66], [Terrain.Road]: [214, 200, 170],
   [Terrain.Path]: [172, 146, 108], [Terrain.Farmland]: [150, 120, 70], [Terrain.Planks]: [160, 116, 72],
-  [Terrain.Floor]: [232, 214, 190],
+  [Terrain.Floor]: [232, 214, 190], [Terrain.Pavement]: [150, 156, 176],
 };
 
 const SITE_COLOURS: Partial<Record<SiteKind, Colour>> = {
@@ -29,6 +29,10 @@ const TREE_KINDS: ReadonlySet<PropKind> = new Set(['pine', 'oak', 'birch', 'dead
 const TREE_COLOUR: Colour = [38, 62, 42];
 const SMALL_PLANT_COLOUR: Colour = [104, 128, 84];
 const OBJECT_COLOUR: Colour = [50, 46, 60];
+const LIT_LAMP_COLOUR: Colour = [255, 236, 60];
+const DARK_LAMP_COLOUR: Colour = [120, 90, 20];
+const VEHICLE_KINDS: ReadonlySet<PropKind> = new Set(['wrecked_car', 'abandoned_truck']);
+const VEHICLE_COLOUR: Colour = [40, 60, 110];
 const WALL_COLOUR: Colour = [84, 34, 30];
 const DOOR_COLOUR: Colour = [250, 160, 60];
 const INTERACTABLE_COLOURS: Record<'container' | 'note' | 'device', Colour> = {
@@ -52,6 +56,10 @@ export function renderIslandPng(island: IslandData): Uint8Array {
   const paintAt = (x: number, y: number, size: number, colour: Colour): void =>
     paint(x * PIXELS_PER_TILE - size / 2, y * PIXELS_PER_TILE - size / 2, size, colour);
 
+  const paintVehicle = ({ x, y, rotation }: { x: number; y: number; rotation: number }): void => {
+    for (const step of [-1, 0, 1]) paintAt(x + Math.sin(rotation) * step, y + Math.cos(rotation) * step, 5, VEHICLE_COLOUR);
+  };
+
   for (let y = 0; y < island.size; y++) {
     for (let x = 0; x < island.size; x++) {
       paint(x * PIXELS_PER_TILE, y * PIXELS_PER_TILE, PIXELS_PER_TILE, shadedTerrain(island, x, y));
@@ -61,13 +69,16 @@ export function renderIslandPng(island: IslandData): Uint8Array {
   for (const prop of island.props) {
     if (TREE_KINDS.has(prop.kind)) paintAt(prop.x, prop.y, 4, TREE_COLOUR);
     else if (['tall_grass', 'reeds', 'bush', 'mushrooms'].includes(prop.kind)) paintAt(prop.x, prop.y, 2, SMALL_PLANT_COLOUR);
-    else paintAt(prop.x, prop.y, 3, prop.emitsLight ? [255, 220, 110] : OBJECT_COLOUR);
+    else if (prop.kind === 'lamppost') paintAt(prop.x, prop.y, 5, prop.emitsLight ? LIT_LAMP_COLOUR : DARK_LAMP_COLOUR);
+    else if (VEHICLE_KINDS.has(prop.kind)) paintVehicle(prop);
+    else paintAt(prop.x, prop.y, 3, prop.emitsLight ? LIT_LAMP_COLOUR : OBJECT_COLOUR);
   }
   for (const building of island.buildings) paintAt(building.door.x + 0.5, building.door.y + 0.5, 6, DOOR_COLOUR);
   for (const spot of island.interactables) paintAt(spot.tile.x + 0.5, spot.tile.y + 0.5, 4, INTERACTABLE_COLOURS[spot.type]);
   for (const spawn of island.monsterSpawns) paintAt(spawn.tile.x + 0.5, spawn.tile.y + 0.5, 5, MONSTER_COLOUR);
   for (const spawn of island.survivorSpawns) paintAt(spawn.tile.x + 0.5, spawn.tile.y + 0.5, 5, SURVIVOR_COLOUR);
   for (const site of island.sites) paintAt(site.centre.x + 0.5, site.centre.y + 0.5, 11, SITE_COLOURS[site.kind] ?? OPTIONAL_SITE_COLOUR);
+  paintVehicle(island.playerCar);
   paintAt(island.playerStart.x + 0.5, island.playerStart.y + 0.5, 6, [255, 255, 0]);
   return encodePng(pixels, width, width);
 }

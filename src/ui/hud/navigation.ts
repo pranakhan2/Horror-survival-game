@@ -1,5 +1,6 @@
 /** The buttons that open panels, top right. */
 import { element, setShown } from '../dom';
+import { eye, grip } from '../ornament/ornaments';
 import { type IconName, icon } from '../icons';
 
 export type PanelName = 'pack' | 'map' | 'journal' | 'base' | 'character' | 'menu';
@@ -21,8 +22,8 @@ export class Navigation {
 
   constructor(onOpen: (panel: PanelName) => void) {
     this.element = element('nav', { class: 'navigation' }, ...BUTTONS.map(({ panel, label, icon: name }) => {
-      const node = element('button', { class: 'navigation__button', attributes: { type: 'button' }, onClick: () => onOpen(panel) },
-        icon(name), element('span', { class: 'navigation__label', text: label }), element('span', { class: 'news-dot' }));
+      const node = element('button', { class: 'navigation__button', attributes: { type: 'button', 'data-panel': panel }, onClick: () => onOpen(panel) },
+        icon(name), element('span', { class: 'navigation__label', text: label }), panel === 'journal' ? eye() : element('span', { class: 'news-dot' }), grip());
       this.buttons.set(panel, node);
       return node;
     }));

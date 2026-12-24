@@ -5,7 +5,7 @@
 import {
   BLOOD_ANSWERS, CULT_LORE, CULT_NEEDS_TRUST, CULT_NOTHING_MORE, FOG_ACCOUNTS, FRAGMENT_LEAD_ANSWERS,
   HYMN_ORDER_ANSWERS, MOOD_ANSWERS, NOTICE_CONFESSIONS, NOTICE_DENIALS, NOTICE_EVASIONS, NO_FRAGMENT_LEADS,
-  NO_MORE_SITES, RING_ORDER_ANSWERS, SELF_ANSWERS, SITE_DESCRIPTIONS, UNCLE_BY_REPUTATION, UNCLE_MEMORIES,
+  NO_MORE_SITES, SELF_ANSWERS, SITE_DESCRIPTIONS, UNCLE_BY_REPUTATION, UNCLE_MEMORIES, WAY_TO_THE_HOUSE,
 } from '../../../content/text/dialogueTopics';
 import { NIGHT_ADVICE } from '../../../content/text/shelterText';
 import { distance } from '../../../core/grid';
@@ -17,16 +17,16 @@ import { changeSanity, changeTrust, revealSite } from '../effects';
 import { FLAGS, flagNumber, flagSet } from '../flags';
 import { fragmentSlots, learnOfFragment, unknownFragments } from '../fragments';
 import { writeJournal } from '../journal';
-import { capitalise, fill, firstName, siteName, worldSlots } from '../phrases';
-import { whereabouts } from '../places';
-import { describeRuneOrder, learnRuneOrder } from '../runes';
+import { capitalise, fill, firstName, personSlots, siteName, worldSlots } from '../phrases';
+import { siteById, whereabouts } from '../places';
 import { isNoticeSender, isOfTheBlood, knewUncle, livesAtHouse } from '../survivors';
 import {
-  SANITY, TRUST_FOR_FRAGMENT_LEAD, TRUST_FOR_HYMN_ORDER, TRUST_FOR_RING_ORDER, TRUST_PER_NEW_TOPIC, TRUST_TO_CONFESS_NOTICE,
+  SANITY, TRUST_FOR_FRAGMENT_LEAD, TRUST_FOR_HYMN_ORDER, TRUST_PER_NEW_TOPIC, TRUST_TO_CONFESS_NOTICE,
 } from '../tuning';
 
 interface Topic {
   id: string;
+  /** What the button says; {he} {him} {his} are the person spoken to. */
   label: string;
   /** Whether it can be raised at all; undefined means always. */
   available?: (ctx: SimContext, survivor: SurvivorState) => boolean;
@@ -34,28 +34,35 @@ interface Topic {
   blocked?: (ctx: SimContext, survivor: SurvivorState) => string | undefined;
   /** Topics asked once are not offered again; others stay until `available` says no. */
   once: boolean;
+  /** An account of what they went through, rather than something to be acted on. */
+  isStory?: boolean;
   answer: (ctx: SimContext, survivor: SurvivorState, rng: Rng) => string;
 }
 
-const NEEDS_TRUST = 'They do not trust you enough yet.';
+export const NEEDS_TRUST = 'Not enough trust yet. Help with a task, give a gift or trade.';
 
 export const TOPICS: readonly Topic[] = [
   {
-    id: 'self', label: 'Tell me about yourself.', once: true,
+    id: 'way', label: "Ask the way to my uncle's house", once: false,
+    available: (ctx) => !ctx.state.base.established,
+    answer: (ctx, survivor, rng) => fill(rng.pick(WAY_TO_THE_HOUSE), { ...worldSlots(ctx), houseWhere: wayToTheHouse(ctx, survivor) }),
+  },
+  {
+    id: 'self', label: 'Ask about {his} life on the island', once: true,
     answer: (_, survivor, rng) => rng.pick(SELF_ANSWERS[survivor.profession]),
   },
   {
-    id: 'night', label: 'What happened here?', once: true,
+    id: 'night', label: 'Ask what happened to the island', once: true, isStory: true,
     answer: (ctx, survivor, rng) => fill(rng.pick(FOG_ACCOUNTS[survivor.profession]), worldSlots(ctx)),
   },
-  { id: 'boards', label: 'How do you get through the nights?', once: true, answer: (_ctx, _survivor, rng) => rng.pick(NIGHT_ADVICE) },
+  { id: 'boards', label: 'Ask how to stay safe at night', once: true, answer: (_ctx, _survivor, rng) => rng.pick(NIGHT_ADVICE) },
   {
-    id: 'island', label: 'Is there anywhere I should look?', once: false,
+    id: 'island', label: 'Ask about places to search', once: false,
     available: (_, survivor) => !survivor.toldTopics.includes('island:done'),
     answer: tellOfPlace,
   },
   {
-    id: 'uncle', label: 'Did you know my uncle?', once: true,
+    id: 'uncle', label: 'Ask about my uncle', once: true,
     answer: (ctx, survivor, rng) => {
       const pool = knewUncle(survivor) ? UNCLE_MEMORIES : UNCLE_BY_REPUTATION;
       const told = new Set(ctx.state.survivors.flatMap((s) => s.toldTopics));
@@ -65,9 +72,9 @@ export const TOPICS: readonly Topic[] = [
       return fill(line, worldSlots(ctx));
     },
   },
-  { id: 'cult', label: 'Who were the Third Oath?', once: false, available: (_, s) => !s.toldTopics.includes('cult:done'), answer: tellOfTheOath },
+  { id: 'cult', label: 'Ask about the chapel and the Third Oath', once: false, available: (_, s) => !s.toldTopics.includes('cult:done'), answer: tellOfTheOath },
   {
-    id: 'fragments', label: 'The green stones. Where did they go?', once: true,
+    id: 'fragments', label: 'Ask about the green stone pieces', once: true,
     available: (ctx) => ['the_study', 'gathering'].includes(ctx.state.storyteller.mainStoryStage),
     blocked: (_, survivor) => (survivor.trust < TRUST_FOR_FRAGMENT_LEAD ? NEEDS_TRUST : undefined),
     answer(ctx, _survivor, rng) {
@@ -79,24 +86,18 @@ export const TOPICS: readonly Topic[] = [
     },
   },
   {
-    id: 'hymn', label: 'What does the hymn mean?', once: true,
+    id: 'hymn', label: 'Ask what the hymn means', once: true,
     available: (ctx, survivor) => survivor.profession === 'ex_cultist' && ctx.island.runeOrder.length > 0,
     blocked: (_, survivor) => (survivor.trust < TRUST_FOR_HYMN_ORDER ? NEEDS_TRUST : undefined),
-    answer: (ctx, survivor, rng) => tellRuneOrder(ctx, survivor, rng.pick(HYMN_ORDER_ANSWERS)),
+    answer: (ctx, _survivor, rng) => fill(rng.pick(HYMN_ORDER_ANSWERS), worldSlots(ctx)),
   },
   {
-    id: 'ring', label: 'Did you ever see him at the ring?', once: true,
-    available: (ctx, survivor) => survivor.profession !== 'ex_cultist' && knewUncle(survivor)
-      && survivor.trust >= TRUST_FOR_RING_ORDER && !flagSet(ctx.state, FLAGS.runeOrderKnown) && ctx.island.runeOrder.length > 0,
-    answer: (ctx, survivor, rng) => tellRuneOrder(ctx, survivor, rng.pick(RING_ORDER_ANSWERS)),
-  },
-  {
-    id: 'notice', label: 'Someone sent me a funeral notice.', once: false,
+    id: 'notice', label: 'Ask who sent the funeral notice', once: false,
     available: (ctx, survivor) => !flagSet(ctx.state, FLAGS.noticeConfessed) && !survivor.toldTopics.includes('notice:denied'),
     answer: askAboutNotice,
   },
   {
-    id: 'blood', label: 'Your family came from Innsmouth.', once: true,
+    id: 'blood', label: 'Ask about {his} family', once: true,
     available: (_, survivor) => isOfTheBlood(survivor),
     blocked: (_, survivor) => (survivor.trust < TRUST_FOR_HYMN_ORDER ? NEEDS_TRUST : undefined),
     answer(ctx, _survivor, rng) {
@@ -105,7 +106,7 @@ export const TOPICS: readonly Topic[] = [
     },
   },
   {
-    id: 'mood', label: 'How are things at the house?', once: false,
+    id: 'mood', label: 'Ask how things are at the house', once: false,
     available: (_, survivor) => livesAtHouse(survivor),
     answer: (_, survivor, rng) => rng.pick(MOOD_ANSWERS[survivor.morale >= 65 ? 'high' : survivor.morale >= 35 ? 'middling' : 'low']),
   },
@@ -115,6 +116,16 @@ export const TOPICS: readonly Topic[] = [
 export function openTopics(ctx: SimContext, survivor: SurvivorState): Topic[] {
   return TOPICS.filter((topic) =>
     !(topic.once && survivor.toldTopics.includes(topic.id)) && (topic.available?.(ctx, survivor) ?? true));
+}
+
+/** The words on a topic's button, for this person. */
+export function topicLabel(survivor: SurvivorState, topic: Topic): string {
+  return fill(topic.label, personSlots(survivor));
+}
+
+/** Where the family home lies from where this person stands. */
+export function wayToTheHouse(ctx: SimContext, survivor: SurvivorState): string {
+  return whereabouts(survivor.tile, siteById(ctx, ctx.island.landmarks.familyHome).centre);
 }
 
 /** Raises a topic. Being listened to is itself worth a little trust, once per subject. */
@@ -166,14 +177,6 @@ function tellOfTheOath(ctx: SimContext, survivor: SurvivorState, rng: Rng): stri
   writeJournal(ctx, 'lore', next.title, fill(next.journal, slots));
   changeSanity(ctx, SANITY.loreHeard);
   return fill(next.spoken, slots);
-}
-
-function tellRuneOrder(ctx: SimContext, survivor: SurvivorState, line: string): string {
-  const order = describeRuneOrder(ctx);
-  const spoken = fill(line, { ...worldSlots(ctx), order });
-  writeJournal(ctx, 'lore', 'The order of the stones', `From ${survivor.name}. ${order}.`);
-  learnRuneOrder(ctx);
-  return spoken;
 }
 
 function askAboutNotice(ctx: SimContext, survivor: SurvivorState, rng: Rng): string {

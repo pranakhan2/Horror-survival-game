@@ -8,6 +8,9 @@ import type { LootTableId } from '../content/ids';
 import { ContainerKind, PropKind, Site, SiteKind, Terrain } from '../world/types';
 import { IslandDraft, ORTHOGONAL_STEPS, forEachTile, forEachTileInCircle, rectAround } from './draft';
 import { Enclosure } from './layouts';
+import { VEHICLE_LINE_LENGTH, findOutdoorSpot, nearestSite, parkVehicle, placeContainerAt } from './outdoorSpots';
+import { placePointsOfInterest } from './pointsOfInterest';
+import { furnishStreets } from './town';
 
 interface OutdoorContainerPlan {
   kind: ContainerKind;
@@ -44,23 +47,33 @@ const OUTDOOR_CONTAINERS: Partial<Record<SiteKind, readonly OutdoorContainerPlan
 };
 
 /** How many searchable things a typical island should hold before the final top-up stops. */
-const WANTED_CONTAINER_COUNT = 98;
-const WRECKED_CAR_COUNT = 6;
-const ABANDONED_TRUCK_COUNT = 2;
-const STREET_LAMP_SPACING = 7;
+const WANTED_CONTAINER_COUNT = 165;
+const WRECKED_CAR_COUNT = 5;
+const ABANDONED_TRUCK_COUNT = 3;
+const ROAD_LAMP_SPACING = 7;
+const LIT_LAMP_CHANCE = 0.75;
+/** Lonely places that kept a lamp of their own. */
+const SITES_WITH_LAMPS: ReadonlySet<SiteKind> = new Set(['lighthouse', 'radio_tower', 'farm']);
 /** No wrecks this close to the pier: the player's own car needs the room. */
 const DOCK_CLEARANCE = 8;
 /** Fraction of a full segment that closes an enclosure's corner diagonally. */
 const CORNER_SEGMENT_SCALE = 0.8;
+/** Now and then a length of fence or wall has fallen down. */
+const COLLAPSE_CHANCE = 0.05;
+/** Small boulders fill one tile; the largest fill a 2x2 patch. */
+export const BOULDER_SCALES: readonly number[] = [0.62, 0.7, 0.8, 1.3];
 
 /** Adds all man-made and uncanny clutter, then the outdoor containers. */
 export function dressSites(draft: IslandDraft, enclosures: readonly Enclosure[], rng: Rng): void {
   for (const enclosure of enclosures) raiseBarrier(draft, enclosure, rng);
   for (const site of draft.sites) dressSite(draft, site, rng.fork(`dress ${site.id}`));
-  placeStreetLamps(draft, rng);
+  furnishStreets(draft, draft.town!, rng.fork('streets'));
+  lightDockRoad(draft, rng);
+  lightLonelySites(draft, rng);
   placeSignposts(draft, rng);
   for (const site of draft.sites) placeOutdoorContainers(draft, site, rng.fork(`containers ${site.id}`));
   placeWrecks(draft, rng.fork('wrecks'));
+  placePointsOfInterest(draft, rng.fork('points of interest'));
   topUpContainers(draft, rng.fork('extra containers'));
 }
 
@@ -69,13 +82,11 @@ function dressSite(draft: IslandDraft, site: Site, rng: Rng): void {
     scatterProps(draft, rng, site.centre, kind, count, reach, options);
   switch (site.kind) {
     case 'ferry_dock':
-      scatter('fishing_nets', 2, 9);
+      scatter('fishing_nets', 2, 9, { solid: true });
       scatter('rowboat', 1, 11, { solid: true, on: Terrain.Beach });
       break;
     case 'village':
-      scatter('bench', 2, 12, { solid: true });
-      scatter('woodpile', 4, 16, { solid: true });
-      scatter('cart', 1, 14, { solid: true });
+            scatter('woodpile', 5, 20, { solid: true });
       break;
     case 'family_home':
       scatter('woodpile', 1, 10, { solid: true });
@@ -114,7 +125,7 @@ function dressSite(draft: IslandDraft, site: Site, rng: Rng): void {
       break;
     case 'cabin':
       scatter('woodpile', 2, 5, { solid: true });
-      scatter('stump', 4, 7);
+      scatter('stump', 4, 7, { solid: true });
       break;
     case 'quarry':
       scatter('boulder', 14, 10, { solid: true, opaque: true });
@@ -123,15 +134,15 @@ function dressSite(draft: IslandDraft, site: Site, rng: Rng): void {
       break;
     case 'fishing_camp':
       scatter('rowboat', 3, 11, { solid: true, on: Terrain.Beach });
-      scatter('fishing_nets', 4, 9);
+      scatter('fishing_nets', 4, 9, { solid: true });
       break;
     case 'shipwreck':
-      scatter('fishing_nets', 2, 8);
+      scatter('fishing_nets', 2, 8, { solid: true });
       scatter('bones', 3, 8);
       scatter('rowboat', 1, 9, { solid: true, on: Terrain.Beach });
       break;
     case 'campsite':
-      scatter('fallen_log', 2, 4);
+      scatter('fallen_log', 2, 4, { solid: true });
       scatter('woodpile', 1, 5, { solid: true });
       break;
     case 'marsh_shrine':
@@ -162,40 +173,46 @@ function scatterProps(
     const isFree = options.onKeptGround ? draft.isOpenGround(x, y) : draft.canPlaceObject(x, y);
     if (isFree && (options.on === undefined || draft.terrainAt(x, y) === options.on)) candidates.push({ x, y });
   });
-  for (const tile of rng.shuffled(candidates).slice(0, count)) {
-    const appearance = {
-      rotation: rng.range(0, Math.PI * 2), variant: rng.int(0, 3), scale: rng.range(0.88, 1.12), emitsLight: options.emitsLight,
-    };
-    if (options.solid) draft.addSolidProp(kind, tile, options.opaque ?? false, appearance);
-    else draft.addPropOnTile(kind, tile, appearance);
+  let placedCount = 0;
+  for (const tile of rng.shuffled(candidates)) {
+    if (placedCount >= count) return;
+    const rotation = rng.range(0, Math.PI * 2);
+    const scale = kind === 'boulder' ? rng.pick(BOULDER_SCALES) : rng.range(0.9, 1);
+    const appearance = { rotation, scale, variant: rng.int(0, 3), emitsLight: options.emitsLight };
+    if (!options.solid) draft.addPropOnTile(kind, tile, appearance);
+    else if (draft.canPlaceSolidProp(kind, tile, rotation, scale)) draft.addSolidProp(kind, tile, options.opaque ?? false, appearance);
+    else continue;
+    placedCount++;
   }
 }
 
-/** Runs a fence or wall round an outline, leaving gates wherever a road or path crosses it. */
+/** Runs a fence or wall round an outline, leaving gates wherever a road, path or gateway crosses it. */
 function raiseBarrier(draft: IslandDraft, enclosure: Enclosure, rng: Rng): void {
   const { outline, barrier } = enclosure;
   const right = outline.x + outline.w - 1;
   const bottom = outline.y + outline.h - 1;
   const isOpaque = barrier === 'stone_wall';
-  /** Now and then a length has fallen down. */
-  const collapseChance = 0.05;
+  const isBuilding = (x: number, y: number): boolean => draft.buildingAt[draft.index(x, y)] !== -1;
   forEachTile(outline, (x, y) => {
     const isOnSide = x === outline.x || x === right;
     const isOnTopOrBottom = y === outline.y || y === bottom;
     if (!isOnSide && !isOnTopOrBottom) return;
-    if (!draft.canPlaceObject(x, y) || rng.chance(collapseChance)) return;
-    if (draft.coastDistance[draft.index(x, y)]! < 2) return;
+    if (!draft.canPlaceObject(x, y) || rng.chance(COLLAPSE_CHANCE) || draft.coastDistance[draft.index(x, y)]! < 2) return;
+    // A house wall already closes any stretch it stands along.
+    const isWalledAcross = isOnTopOrBottom && isBuilding(x, y === outline.y ? y - 1 : y + 1);
+    const isWalledBeside = isOnSide && isBuilding(x === outline.x ? x - 1 : x + 1, y);
     const variant = rng.int(0, 3);
-    if (isOnSide && isOnTopOrBottom) {
+    if (isOnSide && isOnTopOrBottom && !isWalledAcross && !isWalledBeside) {
       // Corners are closed by one diagonal segment joining the two runs.
       const inwardX = x === outline.x ? 0.25 : -0.25;
       const inwardY = y === outline.y ? 0.25 : -0.25;
       const rotation = inwardX * inwardY > 0 ? Math.PI / 4 : -Math.PI / 4;
-      draft.addProp(barrier, x + 0.5 + inwardX, y + 0.5 + inwardY, { rotation, scale: CORNER_SEGMENT_SCALE, variant });
-      draft.block(x, y, isOpaque);
-    } else {
-      draft.addSolidProp(barrier, { x, y }, isOpaque, { rotation: isOnSide ? Math.PI / 2 : 0, variant });
+      draft.addSolidPropAt(barrier, x + 0.5 + inwardX, y + 0.5 + inwardY, isOpaque, { rotation, scale: CORNER_SEGMENT_SCALE, variant });
+      return;
     }
+    if ((isWalledAcross && !isOnSide) || (isWalledBeside && !isOnTopOrBottom)) return;
+    const runsNorthToSouth = isOnSide && !isWalledBeside;
+    draft.addSolidProp(barrier, { x, y }, isOpaque, { rotation: runsNorthToSouth ? Math.PI / 2 : 0, variant });
   });
 }
 
@@ -222,23 +239,36 @@ function placeScarecrows(draft: IslandDraft, site: Site, rng: Rng): void {
   }
 }
 
-/** Lamps along the village streets and the dock road, spaced out on the verge. */
-function placeStreetLamps(draft: IslandDraft, rng: Rng): void {
-  const litSites = [draft.landmark('village'), draft.landmark('ferry_dock')];
-  const lamps: GridPoint[] = [];
-  /** Most lamps still work. */
-  const litChance = 0.7;
-  for (const site of litSites) {
-    forEachTileInCircle(site.centre, site.radius, (x, y) => {
-      if (!draft.canPlaceObject(x, y)) return;
-      const roadside = ORTHOGONAL_STEPS.find((step) => draft.terrainAt(x + step.x, y + step.y) === Terrain.Road);
-      if (!roadside || lamps.some((lamp) => distance(lamp, { x, y }) < STREET_LAMP_SPACING)) return;
-      lamps.push({ x, y });
-      draft.addSolidProp('lamppost', { x, y }, false, {
-        rotation: facingAngle({ x: 0, y: 0 }, roadside), emitsLight: rng.chance(litChance), variant: rng.int(0, 3),
-      });
-    });
+/** Lamps on alternate verges of the road from the landing to the town. */
+function lightDockRoad(draft: IslandDraft, rng: Rng): void {
+  let side = 0;
+  for (let step = 2; step < draft.dockRoad.length; step += ROAD_LAMP_SPACING) {
+    const block = draft.dockRoad[step]!;
+    const verges = side++ % 2 === 0
+      ? [{ x: block.x - 1, y: block.y }, { x: block.x, y: block.y - 1 }]
+      : [{ x: block.x + 2, y: block.y }, { x: block.x, y: block.y + 2 }];
+    const verge = verges.find((tile) => draft.canPlaceObject(tile.x, tile.y));
+    if (verge) raiseLamp(draft, rng, verge, block);
   }
+}
+
+/** One lamp at the family home's gate, and one at each place that needed a light to work by. */
+function lightLonelySites(draft: IslandDraft, rng: Rng): void {
+  const places = [draft.homeGateCorner, ...draft.sites.filter((site) => SITES_WITH_LAMPS.has(site.kind)).map((site) => draft.siteAnchors[site.id]!)];
+  for (const place of places) {
+    let nearest: GridPoint | null = null;
+    forEachTileInCircle(place, 4, (x, y) => {
+      const tile = { x, y };
+      if (draft.canPlaceObject(x, y) && (!nearest || distance(tile, place) < distance(nearest, place))) nearest = tile;
+    });
+    if (nearest) raiseLamp(draft, rng, nearest, place);
+  }
+}
+
+function raiseLamp(draft: IslandDraft, rng: Rng, tile: GridPoint, towards: GridPoint): void {
+  draft.addSolidProp('lamppost', tile, false, {
+    rotation: facingAngle(tile, towards), emitsLight: rng.chance(LIT_LAMP_CHANCE), variant: rng.int(0, 3),
+  });
 }
 
 function placeSignposts(draft: IslandDraft, rng: Rng): void {
@@ -255,37 +285,9 @@ function placeOutdoorContainers(draft: IslandDraft, site: Site, rng: Rng): void 
   for (const { kind, lootTable, count } of OUTDOOR_CONTAINERS[site.kind] ?? []) {
     for (let i = 0; i < count; i++) {
       const tile = findOutdoorSpot(draft, rng, site.centre, site.radius);
-      if (tile) addOutdoorContainer(draft, rng, tile, site, kind, lootTable);
+      if (tile) placeContainerAt(draft, tile, site, kind, lootTable, rng.range(0, Math.PI * 2));
     }
   }
-}
-
-function addOutdoorContainer(
-  draft: IslandDraft, rng: Rng, tile: GridPoint, site: Site, kind: ContainerKind, lootTable: LootTableId,
-): void {
-  draft.addContainer({
-    kind, lootTable, tile, siteId: site.id, buildingId: null, rotation: rng.range(0, Math.PI * 2),
-    richness: site.danger, lock: null, guaranteed: [],
-  });
-  keepSurroundingsClear(draft, tile);
-}
-
-/** Leaves the free tiles beside an object open, so it can always be used. */
-export function keepSurroundingsClear(draft: IslandDraft, tile: GridPoint): void {
-  for (const step of ORTHOGONAL_STEPS) {
-    if (draft.isOpenGround(tile.x + step.x, tile.y + step.y)) draft.keepClear(tile.x + step.x, tile.y + step.y);
-  }
-}
-
-/** Picks a random free outdoor tile with open ground on at least three sides. */
-export function findOutdoorSpot(draft: IslandDraft, rng: Rng, centre: GridPoint, reach: number, on?: Terrain): GridPoint | null {
-  const candidates: GridPoint[] = [];
-  forEachTileInCircle(centre, reach, (x, y) => {
-    if (!draft.canPlaceObject(x, y) || (on !== undefined && draft.terrainAt(x, y) !== on)) return;
-    const openSides = ORTHOGONAL_STEPS.filter((step) => draft.isOpenGround(x + step.x, y + step.y)).length;
-    if (openSides >= 3) candidates.push({ x, y });
-  });
-  return candidates.length > 0 ? rng.pick(candidates) : null;
 }
 
 /** Tries random places across the whole island for a free tile of the given terrain. */
@@ -322,41 +324,21 @@ function placeWrecks(draft: IslandDraft, rng: Rng): void {
   }
 }
 
-/** Vehicles fill three tiles (cars) or four (trucks) in a line; the trunk is the tile behind. */
+/** Pulls a vehicle onto the verge beside a road tile, if there is a clear line of ground. */
 function placeWreckBeside(draft: IslandDraft, rng: Rng, roadTile: GridPoint, isTruck: boolean): boolean {
-  const length = isTruck ? 4 : 3;
   for (const side of rng.shuffled(ORTHOGONAL_STEPS)) {
     const along = { x: Math.abs(side.y), y: Math.abs(side.x) };
-    const line = Array.from({ length: length + 1 }, (_, step) => ({
+    const line = Array.from({ length: VEHICLE_LINE_LENGTH }, (_, step) => ({
       x: roadTile.x + side.x + along.x * step, y: roadTile.y + side.y + along.y * step,
     }));
     const isRoadside = line.every((tile) => draft.canPlaceObject(tile.x, tile.y)
       && draft.reserved[draft.index(tile.x, tile.y)] === 0
       && draft.terrainAt(tile.x - side.x, tile.y - side.y) === Terrain.Road);
     if (!isRoadside) continue;
-    const trunkTile = line[length]!;
-    const body = line.slice(0, length);
-    const rotation = facingAngle(trunkTile, body[0]!);
-    const middle = (length - 1) / 2;
-    draft.addProp(
-      isTruck ? 'abandoned_truck' : 'wrecked_car',
-      body[0]!.x + along.x * middle + 0.5, body[0]!.y + along.y * middle + 0.5,
-      { rotation: rotation + rng.range(-0.06, 0.06), variant: rng.int(0, 3) },
-    );
-    for (const tile of body) draft.block(tile.x, tile.y, true);
-    const site = nearestSite(draft, trunkTile);
-    draft.addContainer({
-      kind: isTruck ? 'crate' : 'car_trunk', lootTable: 'vehicle', tile: trunkTile, siteId: site.id, buildingId: null, rotation,
-      richness: site.danger, lock: null, guaranteed: [],
-    });
-    keepSurroundingsClear(draft, trunkTile);
+    parkVehicle(draft, rng, line, isTruck ? 'abandoned_truck' : 'wrecked_car');
     return true;
   }
   return false;
-}
-
-function nearestSite(draft: IslandDraft, tile: GridPoint): Site {
-  return draft.sites.reduce((best, site) => (distance(site.centre, tile) < distance(best.centre, tile) ? site : best));
 }
 
 /** Adds the lost and the washed-up across the wilds until the island holds enough to search. */
@@ -368,7 +350,8 @@ function topUpContainers(draft: IslandDraft, rng: Rng): void {
     const tile = findWildSpot(draft, rng, isBeachFind ? Terrain.Beach : Terrain.Forest);
     if (!tile) continue;
     const site = nearestSite(draft, tile);
-    if (isBeachFind) addOutdoorContainer(draft, rng, tile, site, 'washed_up_debris', rng.pick<LootTableId>(['shipwreck', 'fishing', 'junk']));
-    else addOutdoorContainer(draft, rng, tile, site, 'corpse', 'corpse');
+    const rotation = rng.range(0, Math.PI * 2);
+    if (isBeachFind) placeContainerAt(draft, tile, site, 'washed_up_debris', rng.pick<LootTableId>(['shipwreck', 'fishing', 'junk']), rotation);
+    else placeContainerAt(draft, tile, site, 'corpse', 'corpse', rotation);
   }
 }

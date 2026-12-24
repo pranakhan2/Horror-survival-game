@@ -5,9 +5,14 @@ import { findSurvivor } from '../../queries';
 import { spawnMonster } from '../../gameplay/monsters';
 import type { QuestState } from '../../types';
 import { announce, changeSanity } from '../effects';
+import { onChapterCompleted } from '../chapters/index';
+import { startRadioQuest } from '../ferry';
 import { cureIllness, patientOf, settleUntreatedIllness } from '../illness';
 import { writeJournal } from '../journal';
+import { startStudyQuest } from '../mainStory';
 import { fill, siteName, worldSlots } from '../phrases';
+import { pointToNextPage } from '../trueLine';
+import { advancePersonalStory } from './personal';
 import { boardWindows, houseOf } from './templates';
 import { randomTileAround, siteById } from '../places';
 import { NOWHERE, joinHousehold, leaveHousehold } from '../survivors';
@@ -56,6 +61,13 @@ export function onQuestCompleted(ctx: SimContext, questId: number): void {
     if (house) boardWindows(ctx, house.id);
   }
   if (quest.templateId === 'escort') settleAtDestination(ctx, quest);
+  if (quest.templateId === 'main:settle') startStudyQuest(ctx);
+  if (quest.templateId.startsWith('chapter:')) {
+    onChapterCompleted(ctx, quest);
+    startRadioQuest(ctx);
+    pointToNextPage(ctx);
+  }
+  advancePersonalStory(ctx, quest);
 }
 
 /** Someone who has been walked where they wanted to go stops there. */

@@ -3,6 +3,7 @@ import type { CombatantSummary } from '../../sim/gameplay';
 import type { CombatCondition, CombatStance } from '../../sim/types';
 import { element, fillWith } from '../dom';
 import { icon } from '../icons';
+import { coinRing, limbRing } from '../ornament/ornaments';
 
 const STANCE_NAMES: Record<CombatStance, string> = { guarding: 'on guard', braced: 'braced' };
 const CONDITION_NAMES: Record<CombatCondition, string> = { bleeding: 'bleeding', burning: 'on fire', staggered: 'staggered', afraid: 'afraid' };
@@ -24,7 +25,7 @@ export class TurnOrder {
       class: `token token--${combatant.ref.type} token--${combatant.healthWord}${index === acting ? ' is-acting' : ''}`,
       attributes: { 'aria-current': String(index === acting) },
     },
-    element('span', { class: 'token__face' }, icon(combatant.ref.type === 'monster' ? 'creature' : 'person')),
+    element('span', { class: 'token__face' }, icon(combatant.ref.type === 'monster' ? 'creature' : 'person'), combatant.ref.type === 'monster' ? limbRing() : coinRing()),
     element('span', { class: 'token__name', text: combatant.name }),
     element('span', { class: 'token__state', text: tagsOf(combatant)[0] ?? combatant.healthWord }))));
     this.element.children[acting]?.scrollIntoView({ block: 'nearest', inline: 'center' });

@@ -15,16 +15,32 @@ export const FLAGS = {
   ferryArrived: 'ferry_arrived',
   /** (public) number: absolute minute until which the fog is thicker; 0 when clear. */
   fogSurgeUntil: 'fogSurgeUntil',
-  /** (public) boolean: the stones were touched rightly; the Unravelled cannot bar the altar. */
+  /** (public) boolean: the stones were touched rightly, and the seal can be joined. */
   stonesBoon: 'stones_boon',
+  /** (public) boolean: the four pieces have been joined at the desk. */
+  sealAssembled: 'seal_assembled',
+  /**
+   * (public) boolean: true from the moment the one easy, guided fight at the house begins until it
+   * is over, when it goes back to false. The interface hangs its combat lessons on it.
+   */
+  firstFight: 'tutorial.firstFight',
+  /** boolean: that fight has been and gone. */
+  firstFightOver: 'tutorial.firstFightOver',
+  firstFightDue: 'firstFightDue',
+  firstFightMonster: 'firstFightMonster',
+  /** number: the day on which the player reached the house; threats are counted from it. */
+  houseReachedDay: 'houseReachedDay',
   runeOrderKnown: 'rune_order_known',
-  altarKnown: 'altar_procedure_known',
+  /** boolean: the approach to the gate has been set. */
+  approachMade: 'approachMade',
   loreTold: 'loreTold',
   noticeSender: 'noticeSender',
   noticeConfessed: 'noticeConfessed',
   pagesFound: 'pagesFound',
   /** boolean: someone has told the player to board the windows before dark. */
   boardingAdvised: 'boardingAdvised',
+  /** boolean: a debug jump is under way, and its story cards are not to be shown. */
+  cardsHeld: 'debug.cardsHeld',
   openingShown: 'openingShown',
   activeDevice: 'activeDevice',
   nextIncidentAt: 'nextIncidentAt',
@@ -43,6 +59,14 @@ export const flagFor = {
   offerCooldown: (survivorId: number) => `offerCooldown:${survivorId}`,
   ill: (survivorId: number) => `ill:${survivorId}`,
   questLines: (questId: number) => `questLines:${questId}`,
+  /** Which step is which in a story quest, and where each is to be done. */
+  questTrack: (questId: number) => `questTrack:${questId}`,
+  /** Set while a quest waits for the player to arrive before its monsters do. */
+  guardianAwaited: (questId: number) => `guardianAwaited:${questId}`,
+  runeClue: (position: number) => `runeClue:${position}`,
+  /** How many of someone's three personal favours have been done. */
+  personalStage: (survivorId: number) => `personalStage:${survivorId}`,
+  personalQuest: (questId: number) => `personalQuest:${questId}`,
   questEscort: (questId: number) => `questEscort:${questId}`,
   stowed: (interactableId: number) => `stowed:${interactableId}`,
   fragmentKnown: (interactableId: number) => `fragmentKnown:${interactableId}`,

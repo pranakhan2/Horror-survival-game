@@ -4,7 +4,7 @@ import type { DifficultyLevel } from '../src/sim/difficulty';
 import { changeSanity } from '../src/sim/story/effects';
 import { FLAGS } from '../src/sim/story/flags';
 import { partySize } from '../src/sim/story/incidents/pressure';
-import { allWriting, brokenLines, enterHome, passTime, settleResident, startStoryGame, StoryGame } from './helpers/storyIsland';
+import { allWriting, brokenLines, enterHome, passTime, settleIn, settleResident, startStoryGame, StoryGame } from './helpers/storyIsland';
 
 const DAYS = 5;
 
@@ -27,8 +27,8 @@ describe('storyteller', () => {
     for (let i = 0; i < 12; i++) {
       const game = liveFiveDays(`five-days-${i}`);
       const incidents = told(game);
-      expect(incidents.length / DAYS).toBeGreaterThan(3);
-      expect(incidents.length / DAYS).toBeLessThan(20);
+      expect(incidents.length / DAYS).toBeGreaterThan(2.5);
+      expect(incidents.length / DAYS).toBeLessThan(5.5);
       expect(new Set(incidents).size).toBeGreaterThanOrEqual(6);
       incidents.forEach((id, index) => { if (index > 0) expect(id).not.toBe(incidents[index - 1]); });
       expect(brokenLines(allWriting(game))).toEqual([]);
@@ -70,7 +70,7 @@ describe('storyteller', () => {
   it('leaves the player in peace after a collapse, and writes it down', () => {
     for (const cause of ['health', 'sanity'] as const) {
       const game = startStoryGame(`collapse-${cause}`, 'wanderer');
-      enterHome(game);
+      settleIn(game);
       passTime(game, 300);
       game.state.storyteller.tension = 90;
       game.state.flags[FLAGS.homeBreached] = true;

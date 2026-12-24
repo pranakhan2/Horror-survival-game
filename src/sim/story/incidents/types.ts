@@ -11,6 +11,8 @@ export interface Incident {
   id: IncidentTextId;
   /** Quiet beats fill calm stretches; pressure answers too long a calm; people keep the household alive. */
   mood: 'eerie' | 'quiet' | 'pressure' | 'people';
+  /** May happen before the player has reached the house. Only small, harmless things should. */
+  mayPrecedeHouse?: true;
   /** Relative likelihood just now; 0 when it does not fit the circumstances. */
   weight: (ctx: SimContext) => number;
   /** Makes it happen. Returns false if it could not after all, and nothing was changed. */

@@ -5,7 +5,8 @@
  *  - Props, containers, devices, structures and vehicles are a Group with one mesh per
  *    surface material (usually just one). ALL TRANSFORMS ARE BAKED: the group and its
  *    child meshes have identity transforms, so geometry can go straight into an InstancedMesh.
- *  - Geometry is non-indexed with flat normals and vertex colours. Materials and
+ *  - Geometry is non-indexed with vertex colours; normals are flat except on people and the
+ *    bodies of what people become, which are smooth. Materials and
  *    geometries are cached and shared; never dispose of them or edit them for one object.
  *    Clone a material first to make a ghostly copy.
  *  - Meshes named 'glow' shine by themselves (`userData.surface` says how: 'glow' is
@@ -13,6 +14,11 @@
  *  - Buildings are not cached, since no two are alike. See buildings/index.ts for the
  *    names of their parts (wall_north..., door with its open and closed angles, tower).
  *  - Creatures are jointed hierarchies sharing cached geometry. Move, turn and scale `root` freely.
+ *  - The player and survivors read what they hold from `root.userData` on every pose:
+ *    carriesLight (default false), lightKind 'flashlight' | 'lantern', carriesWeapon (default
+ *    false) and attackStyle 'melee' | 'firearm' (default 'melee'). The items hang from joints named
+ *    'held_light' (the player's only) and 'held_weapon'. Set the flags rather than `visible`,
+ *    which has no effect once a figure's parts are merged into one skin. See humans/heldItems.ts.
  */
 import type * as THREE from 'three';
 import { hashString, mixSeeds, Rng } from '../../core/rng';

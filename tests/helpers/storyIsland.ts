@@ -105,7 +105,9 @@ function furnish(island: IslandData): void {
   RUNE_ORDER.map((_, glyph) => device('standing_stones', 'rune_stone', Math.round(Math.sin(glyph * 1.26) * 4), Math.round(-Math.cos(glyph * 1.26) * 4), glyph));
 
   const holding = (...guaranteed: ItemStack[]): Partial<ContainerSpot> => ({ guaranteed });
-  for (const site of ['cemetery', 'farm', 'shipwreck', 'church'] as const) container(site, 'chest', 3, 3, holding({ item: 'ritual_fragment', quantity: 1 }));
+  for (const site of ['lighthouse', 'cemetery', 'shipwreck', 'marsh_shrine'] as const) container(site, 'chest', 3, 3, holding({ item: 'ritual_fragment', quantity: 1 }));
+  for (const site of ['village', 'church', 'farm'] as const) container(site, 'crate', -5, -5, holding({ item: 'journal_page', quantity: 1 }));
+  container('ferry_dock', 'crate', -4, 4, holding({ item: 'fuse', quantity: 2 }, { item: 'fuel_can', quantity: 2 }, { item: 'radio_part', quantity: 1 }));
   const barn = island.buildings[2]!;
   const shop = island.buildings[1]!;
   container('village', 'cupboard', -3, -1, { buildingId: shop.id, tile: { x: 22, y: 48 } });
@@ -122,7 +124,7 @@ function furnish(island: IslandData): void {
   (island.interactables[safe] as ContainerSpot).lock = { type: 'code', digits: SAFE_DIGITS, clueNoteId: codeNote };
 
   const themes: readonly NoteSpot['theme'][] = ['villager', 'cult', 'uncle', 'official', 'warning'];
-  for (let i = 0; i < 12; i++) note(i % 2 === 0 ? 'church' : 'farm', themes[i % themes.length]!, -5 + (i % 6), 5 + Math.floor(i / 6));
+  for (let i = 0; i < 20; i++) note(i % 2 === 0 ? 'church' : 'farm', themes[i % themes.length]!, -5 + (i % 6), 5 + Math.floor(i / 6));
 }
 
 export interface StoryGame {
@@ -136,18 +138,29 @@ export interface StoryGame {
 
 /** A new game on the fixture island with the story attached. Defaults to the difficulty whose multipliers are all 1. */
 export function startStoryGame(seed: string, difficulty: DifficultyLevel = 'islander'): StoryGame {
-  const island = makeStoryIsland(seed);
-  const state = createEmptyGameState(seed, island);
-  state.difficulty = difficulty;
-  state.fortifications = {};
-  Object.assign(state.player, { background: 'reporter', level: 1, experience: 0, unspentPerkPoints: 0, perks: [] });
-  const ctx: SimContext = { state, island, events: new EventBus<GameEventMap>(), rng: new Rng(`${seed}:play`) };
+  return startStoryGameOn(makeStoryIsland(seed), seed, difficulty, stockWithMonsters);
+}
+
+function stockWithMonsters(ctx: SimContext): void {
+  const { island } = ctx;
   for (const [kind, site] of [['fogwalker', 'village'], ['fogwalker', 'village'], ['fogwalker', 'cemetery'], ['gaunt_hound', 'cemetery'], ['gaunt_hound', 'cemetery'], ['gaunt_hound', 'cemetery']] as const) {
     const { centre, id } = island.sites[siteId(site)]!;
     spawnMonster(ctx, kind, { x: centre.x + 6, y: centre.y - 6 }, { siteId: id });
   }
   const { centre } = island.sites[siteId('ritual_site')]!;
   spawnMonster(ctx, 'unraveled', { x: centre.x + 4, y: centre.y }, { siteId: siteId('ritual_site') });
+}
+
+/** The same on any island, such as a generated one. */
+export function startStoryGameOn(
+  island: IslandData, seed: string, difficulty: DifficultyLevel = 'islander', addMonsters: (ctx: SimContext) => void = () => {},
+): StoryGame {
+  const state = createEmptyGameState(seed, island);
+  state.difficulty = difficulty;
+  state.fortifications = {};
+  Object.assign(state.player, { background: 'reporter', level: 1, experience: 0, unspentPerkPoints: 0, perks: [] });
+  const ctx: SimContext = { state, island, events: new EventBus<GameEventMap>(), rng: new Rng(`${seed}:play`) };
+  addMonsters(ctx);
   storySystem.populate!(ctx);
   storySystem.attach!(ctx);
   const game: StoryGame = { ctx, state, incidents: [], notes: [], logs: [] };
@@ -169,8 +182,17 @@ export function goToSite(game: StoryGame, id: number): void {
 }
 
 export function enterHome(game: StoryGame): void {
-  walkTo(game, { x: 50, y: 50 });
-  game.ctx.events.emit('buildingEntered', { buildingId: 0 });
+  const { island } = game.ctx;
+  const { x, y, w, h } = island.buildings[island.familyHomeBuildingId]!.footprint;
+  walkTo(game, { x: x + Math.floor(w / 2), y: y + Math.floor(h / 2) });
+  game.ctx.events.emit('buildingEntered', { buildingId: island.familyHomeBuildingId });
+}
+
+/** Arranges things as they are once the first evening is over: a house, and a fire in the yard to come home to. */
+export function settleIn(game: StoryGame): void {
+  enterHome(game);
+  game.state.base.structures.push({ kind: 'campfire', plotId: 10, condition: 100 });
+  game.state.flags['tutorial.firstFightOver'] = true;
 }
 
 /** Walks up to a device and uses it. */
@@ -180,6 +202,13 @@ export function useDevice(game: StoryGame, kind: DeviceSpot['kind'], accept: (de
   walkTo(game, { x: found.tile.x + 1, y: found.tile.y });
   game.ctx.events.emit('interactableUsed', { interactableId: found.id });
   return found;
+}
+
+/** Uses a particular thing from beside it. */
+export function useThing(game: StoryGame, interactableId: number): void {
+  const { tile } = game.ctx.island.interactables[interactableId]!;
+  walkTo(game, { x: tile.x + 1, y: tile.y });
+  game.ctx.events.emit('interactableUsed', { interactableId });
 }
 
 /** Puts things in the pack as gameplay would. */

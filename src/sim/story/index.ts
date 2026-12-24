@@ -23,6 +23,16 @@ export { assignJob, jobRefusal, JOB_LABELS } from './base/jobs';
 export { rest, restAtBase } from './base/rest';
 export type { RestResult } from './base/rest';
 
+// What gameplay asks before it opens a container: why a piece of the seal cannot be reached yet, or null.
+export { pieceBarredReason } from './chapters/barriers';
+
+// Testing a long game
+export {
+  debugStoryStatus, debugListCheckpoints, debugJumpTo, debugCompleteObjective, debugCompleteQuest, debugListIncidents, debugTriggerIncident,
+  debugListQuestTemplates, debugOfferQuest, debugRecruit, debugSetTrust, debugSetTension, debugBuildAll, debugFillStash,
+} from './debugTools';
+export type { DebugCheckpoint, DebugStoryStatus } from './debugTools';
+
 // Reading
 export { currentObjective } from './quests/engine';
 export { isWoman } from './phrases';

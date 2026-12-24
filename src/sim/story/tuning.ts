@@ -16,11 +16,11 @@ export const EX_CULTIST_CHANCE = 0.65;
 export const ORDER_SURNAME_CHANCE = 0.2;
 export const KNEW_UNCLE_CHANCE = 0.45;
 export const TRUST_PER_NEW_TOPIC = 3;
-export const TRUST_TO_FOLLOW = 30;
+/** Below this, someone walks with the player only once he has done them a favour. */
+export const TRUST_TO_FOLLOW = 40;
 export const TRUST_TO_INVITE = 50;
 export const TRUST_TO_CONFESS_NOTICE = 45;
 export const TRUST_FOR_HYMN_ORDER = 40;
-export const TRUST_FOR_RING_ORDER = 60;
 export const TRUST_FOR_FRAGMENT_LEAD = 40;
 /** At or above this a survivor greets you warmly. */
 export const WARM_TRUST = 40;
@@ -48,31 +48,34 @@ export const TRUST_PER_TRADE = 2;
 
 // --- Quests -------------------------------------------------------------------
 export const MAX_ACTIVE_FAVOURS = 5;
-export const OFFER_COOLDOWN_MINUTES = 6 * MINUTES_PER_HOUR;
-export const MEDICINE_DEADLINE_MINUTES = 36 * MINUTES_PER_HOUR;
+export const OFFER_COOLDOWN_MINUTES = 4 * MINUTES_PER_HOUR;
+export const MEDICINE_DEADLINE_MINUTES = 48 * MINUTES_PER_HOUR;
 export const FAILED_QUEST_TRUST = -10;
 export const FAILED_QUEST_MORALE = -4;
 export const COMPLETED_QUEST_MORALE = 4;
 export const FRAGMENTS_NEEDED = 4;
 
 // --- Storyteller ------------------------------------------------------------
+/*
+ * A game day is 48 real minutes, so an hour here is two minutes of play.
+ */
 export const TENSION_DECAY_PER_MINUTE = 0.14;
 export const TENSION = {
   combatStarted: 10, noticedByMonster: 3, perPointOfDamage: 0.6, perPointOfSanityLost: 0.5,
   frighteningIncident: 8, nightAttack: 25,
 };
-export const INCIDENT_GAP_MINUTES = { min: 110, max: 200 };
+export const INCIDENT_GAP_MINUTES = { min: 220, max: 360 };
 /** No incident ever follows another sooner than this. */
-export const MINIMUM_INCIDENT_GAP = 60;
+export const MINIMUM_INCIDENT_GAP = 150;
 /** The first hours on the island belong to the island. */
 export const FIRST_INCIDENT_MINUTES = 110;
 export const HIGH_TENSION = 60;
 export const LOW_TENSION = 20;
 /** Gaps stretch by this when nerves are already raw. */
-export const HIGH_TENSION_GAP_FACTOR = 1.6;
+export const HIGH_TENSION_GAP_FACTOR = 1.4;
 export const LIGHTHOUSE_GAP_FACTOR = 1.2;
 /** Relative weight of deliberately letting nothing happen. */
-export const STILLNESS_WEIGHT = 6;
+export const STILLNESS_WEIGHT = 3;
 /** An incident's weight is multiplied by this for each time it has already happened. */
 export const REPEAT_PENALTY = 0.5;
 export const FOG_SURGE_MINUTES = { min: 120, max: 300 };
@@ -81,7 +84,7 @@ export const WANDERER_DISTANCE = { min: 16, max: 28 };
 export const WANDERER_BASE_CLEARANCE = 14;
 /** The director adds no more wanderers while this many homeless monsters are abroad (scaled by difficulty). */
 export const MAX_WANDERERS = 8;
-export const SHRINE_PROTECTION_RADIUS = 26;
+export const SHRINE_PROTECTION_RADIUS = 34;
 export const WHISPER_SANITY = -3;
 export const FOOTPRINT_SANITY = -2;
 export const FIRESIDE_SANITY = 6;
@@ -117,10 +120,10 @@ export const REST_SANITY_PER_HOUR = { base: 2, campfire: 1.5, infirmary: 1, watc
 export const REST_DANGER_RADIUS = 10;
 
 // --- Night attacks --------------------------------------------------------------
-/** Attacks begin after this day. */
+/** No attack comes on this many nights after the house is reached, that night included. */
 export const QUIET_DAYS = 2;
-export const ATTACK_CHANCE = { base: 0.45, perDay: 0.05, afterAttack: -0.35, watchLamp: -0.12, lighthouse: -0.12, max: 0.85 };
-export const ATTACK_STRENGTH = { base: 5, perDay: 2.2, spread: 5, lighthouseFactor: 0.75 };
+export const ATTACK_CHANCE = { base: 0.35, perDay: 0.02, afterAttack: -0.35, watchLamp: -0.12, lighthouse: -0.12, max: 0.75 };
+export const ATTACK_STRENGTH = { base: 6, perDay: 1.3, spread: 5, lighthouseFactor: 0.75 };
 /** Attack begins this many minutes after nightfall. */
 export const ATTACK_DELAY_MINUTES = { min: 90, max: 420 };
 export const ATTACKERS = { min: 2, max: 5 };
@@ -129,8 +132,33 @@ export const ATTACKER_SPAWN_DISTANCE = { min: 7, max: 13 };
 export const AT_BASE_RADIUS = 14;
 
 // --- Main story ---------------------------------------------------------------
-export const FERRY_WAIT_MINUTES = 2 * MINUTES_PER_DAY;
-export const RADIO_SET_FERRY_HASTE_MINUTES = 12 * MINUTES_PER_HOUR;
+/** How long the ferry feels her way through the fog once called, before waiting for daylight. */
+export const FERRY_WAIT_MINUTES = 30 * MINUTES_PER_HOUR;
+/** The uncle's loose pages, and the true line they spell between them. */
+export const PAGES_NEEDED = 3;
+/** Wards the last quest advises carrying to the altar. */
+export const WARDS_FOR_THE_GATE = 2;
+/** Acolytes who come out to stop the seal reaching the altar (scaled by difficulty). */
+export const APPROACH_GUARDS = 4;
+/** Trust earned by hearing out someone's whole story. */
+export const PERSONAL_STORY_TRUST = 15;
+
+// --- The four chapters ----------------------------------------------------------
+export const PLANK_WOOD = 8;
+/** People who should be living at the house before the darker chapters. */
+export const CHAPTER_HOUSEHOLD = 2;
+/** Where a guardian appears, in tiles from the player. */
+export const GUARDIAN_DISTANCE = { min: 6, max: 11 };
+
+// --- The first fight --------------------------------------------------------------
+/** Quiet given after the desk is read before someone comes to the gate. */
+export const FIRST_FIGHT_QUIET_MINUTES = 30;
+/** The same after the first dusk at the house. */
+export const FIRST_FIGHT_AFTER_DUSK_MINUTES = 10;
+export const FIRST_FIGHT_HEALTH_SHARE = 0.5;
+/** The one who comes must come alone: anything else this near slips away. */
+export const FIRST_FIGHT_CLEARANCE = 26;
+
 /** Sanity at or below which the third ending can be chosen. */
 export const JOIN_THE_FOG_SANITY = 25;
 /** Below this the journal begins to say "we". */
@@ -147,9 +175,9 @@ export const MISSING_DEADLINE_MINUTES = 2 * MINUTES_PER_DAY;
 /** Extra trust from someone who has come to the door of their own accord. */
 export const STRANGER_AT_DOOR_TRUST = 15;
 /** From this day wandering parties are one stronger. */
-export const LARGER_PARTIES_FROM_DAY = 6;
+export const LARGER_PARTIES_FROM_DAY = 9;
 /** How long nothing at all happens after the player has blacked out and been brought home. */
-export const QUIET_AFTER_COLLAPSE_MINUTES = 4 * MINUTES_PER_HOUR;
+export const QUIET_AFTER_COLLAPSE_MINUTES = 5 * MINUTES_PER_HOUR;
 
 // --- Barricades and shelters -----------------------------------------------------
 /** The strength of an ordinary sound door barricade, against which defence is reckoned. */

@@ -2,7 +2,8 @@
  * The sculpting toolkit: coloured low-poly primitives that merge as they are made.
  *
  * A `Sculptor` collects flat-shaded, vertex-coloured triangles from simple parts
- * (boxes, lathed cylinders, lumps, struts, extrusions, sheets) and finally bakes
+ * (boxes, lathed cylinders, lumps, struts, extrusions, sheets) or smooth skins
+ * stretched over a grid of points (shells, for bodies and clothing), and finally bakes
  * them into one mesh per surface kind. Because everything is written straight into
  * its final position, the meshes a sculptor builds always have identity transforms.
  *
@@ -35,6 +36,19 @@ export interface StrutOptions extends PartOptions {
   sides?: number;
   /** Leaves out the end caps when they would be buried or too small to see. */
   isOpenEnded?: boolean;
+}
+
+export interface ShellOptions extends PartOptions {
+  /** Joins the last column of each row back to the first: a tube rather than a strip. */
+  isClosed?: boolean;
+  /** Closes the first and last rows of a closed shell with flat ends. */
+  isCapped?: boolean;
+  /** Draws the back of an open shell as well: coat tails, a hood. */
+  isDoubleSided?: boolean;
+  /** Keeps every facet crisp, as the rest of the island is; otherwise light flows smoothly over the form. */
+  isFaceted?: boolean;
+  /** Colour at one point of the grid, blended between points; defaults to the plain colour. */
+  paint?: (row: number, column: number) => number;
 }
 
 /** How a finished model is toned before it becomes meshes. */
@@ -136,10 +150,19 @@ export class Sculptor {
 
   /**
    * Spins a profile of (radius, height) points, listed bottom to top, around the vertical axis.
-   * `stretch` squashes the result along x and z, for oval bodies. Ends are capped unless `isOpenEnded`.
+   * `stretch` squashes the result along x and z, for oval bodies. Ends are capped unless `isOpenEnded`;
+   * `isSmooth` rounds the light over the sides, for cloth and flesh.
    */
-  lathe(profile: readonly Vec2[], sides: number, colour: number, options: PartOptions & { stretch?: Vec2; isOpenEnded?: boolean } = {}): void {
+  lathe(profile: readonly Vec2[], sides: number, colour: number, options: PartOptions & { stretch?: Vec2; isOpenEnded?: boolean; isSmooth?: boolean } = {}): void {
     const [stretchX, stretchZ] = options.stretch ?? [1, 1];
+    if (options.isSmooth) {
+      const rows = profile.map(([radius, height]) => Array.from({ length: sides }, (_, side): Vec3 => {
+        const angle = ((side + 0.5) / sides) * Math.PI * 2;
+        return [Math.cos(angle) * radius * stretchX, height, Math.sin(angle) * radius * stretchZ];
+      }));
+      this.shell(rows, colour, { ...options, isClosed: true, isCapped: !options.isOpenEnded });
+      return;
+    }
     const vertices: Vec3[] = [];
     const rings: number[][] = profile.map(([radius, height]) => {
       const isPoint = radius < 1e-4;
@@ -236,6 +259,52 @@ export class Sculptor {
     this.mesh(corners, [corners.map((_, index) => index)], colour, options);
   }
 
+  /**
+   * A skin stretched over a grid of points: the primitive for bodies and the cloth on them.
+   * Each row must have the same number of points. Front faces point away from the middle
+   * of a closed shell, or away from the local vertical axis for an open one.
+   */
+  shell(rows: readonly (readonly Vec3[])[], colour: number, options: ShellOptions = {}): void {
+    const matrix = this.partFrame(options);
+    const columns = rows[0]!.length;
+    const wobble = options.wobble ?? 0;
+    const placed = rows.map((row) => row.map(([x, y, z]) =>
+      new THREE.Vector3(x + this.jitter(wobble), y + this.jitter(wobble), z + this.jitter(wobble)).applyMatrix4(matrix)));
+    const colours = rows.map((row, rowIndex) => row.map((_, column) => new THREE.Color(options.paint?.(rowIndex, column) ?? colour)));
+    const triangles: ShellTriangle[] = [];
+    let outwardness = 0;
+    for (let row = 0; row + 1 < rows.length; row++) {
+      const axis = options.isClosed
+        ? averageVector([...placed[row]!, ...placed[row + 1]!])
+        : new THREE.Vector3(0, rows[row]![0]![1], 0).applyMatrix4(matrix);
+      for (let column = 0; column < (options.isClosed ? columns : columns - 1); column++) {
+        const next = (column + 1) % columns;
+        const corner = (r: number, c: number): ShellCorner => ({ position: placed[r]![c]!, colour: colours[r]![c]! });
+        const [a, b, c, d] = [corner(row, column), corner(row, next), corner(row + 1, next), corner(row + 1, column)];
+        for (const corners of [[a, b, c], [a, c, d]] as const) {
+          const normal = areaNormal(corners[0].position, corners[1].position, corners[2].position);
+          if (normal.lengthSq() < 1e-14) continue;
+          outwardness += normal.dot(corners[0].position.clone().sub(axis));
+          triangles.push({ corners, normal });
+        }
+      }
+    }
+    const buffer = this.bufferFor(options.surface ?? 'matte');
+    const outward = outwardness < 0 ? -1 : 1;
+    pushShell(buffer, triangles, outward, options.isFaceted ?? false);
+    if (options.isDoubleSided) pushShell(buffer, triangles, -outward, options.isFaceted ?? false);
+    if (options.isClosed && options.isCapped) {
+      const middle = averageVector(placed.flat());
+      for (const index of [0, rows.length - 1]) this.capShell(buffer, placed[index]!, colours[index]![0]!, middle);
+    }
+  }
+
+  private capShell(buffer: TriangleBuffer, ring: readonly THREE.Vector3[], colour: THREE.Color, middle: THREE.Vector3): void {
+    const facesOut = polygonNormal(ring).dot(ring[0]!.clone().sub(middle)) > 0;
+    const corners = facesOut ? ring : [...ring].reverse();
+    for (let index = 1; index + 1 < corners.length; index++) pushTriangle(buffer, corners[0]!, corners[index]!, corners[index + 1]!, colour);
+  }
+
   // -------------------------------------------------------------------------
   // Finishing
   // -------------------------------------------------------------------------
@@ -275,12 +344,7 @@ export class Sculptor {
   /** Transforms, tints and stores a set of polygons whose windings already face outwards. */
   private mesh(vertices: readonly Vec3[], faces: readonly (readonly number[])[], colour: number, options: PartOptions): void {
     const wobble = options.wobble ?? 0;
-    const local = new THREE.Matrix4().compose(
-      new THREE.Vector3(...(options.at ?? [0, 0, 0])),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(options.turn ?? [0, 0, 0]))),
-      new THREE.Vector3(1, 1, 1),
-    );
-    const matrix = this.currentFrame().clone().multiply(local);
+    const matrix = this.partFrame(options);
     const placed = vertices.map(([x, y, z]) =>
       new THREE.Vector3(x + this.jitter(wobble), y + this.jitter(wobble), z + this.jitter(wobble)).applyMatrix4(matrix),
     );
@@ -295,6 +359,16 @@ export class Sculptor {
         pushTriangle(buffer, corners[0]!, corners[index]!, corners[index + 1]!, faceColour);
       }
     }
+  }
+
+  /** Where a part's own space ends up, after its placement and every enclosing frame. */
+  private partFrame(options: PartOptions): THREE.Matrix4 {
+    const local = new THREE.Matrix4().compose(
+      new THREE.Vector3(...(options.at ?? [0, 0, 0])),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(...(options.turn ?? [0, 0, 0]))),
+      new THREE.Vector3(1, 1, 1),
+    );
+    return this.currentFrame().clone().multiply(local);
   }
 
   private jitter(amount: number): number {
@@ -372,6 +446,50 @@ function pushTriangle(buffer: TriangleBuffer, a: THREE.Vector3, b: THREE.Vector3
     buffer.positions.push(corner.x, corner.y, corner.z);
     buffer.normals.push(normal.x, normal.y, normal.z);
     buffer.colours.push(colour.r, colour.g, colour.b);
+  }
+}
+
+interface ShellCorner {
+  position: THREE.Vector3;
+  colour: THREE.Color;
+}
+
+interface ShellTriangle {
+  corners: readonly [ShellCorner, ShellCorner, ShellCorner];
+  /** Length is twice the area, so that large faces weigh more in the smoothed normals. */
+  normal: THREE.Vector3;
+}
+
+function averageVector(points: readonly THREE.Vector3[]): THREE.Vector3 {
+  return points.reduce((sum, point) => sum.add(point), new THREE.Vector3()).divideScalar(points.length);
+}
+
+function areaNormal(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): THREE.Vector3 {
+  return new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+}
+
+/** Stores a shell's triangles facing one way; `side` is 1 for the listed winding and -1 for the other. */
+function pushShell(buffer: TriangleBuffer, triangles: readonly ShellTriangle[], side: number, isFaceted: boolean): void {
+  // Points that coincide share a normal, which also hides the seam of a closed shell.
+  const keyOf = ({ x, y, z }: THREE.Vector3): string => `${Math.round(x * 1e5)},${Math.round(y * 1e5)},${Math.round(z * 1e5)}`;
+  const smoothed = new Map<string, THREE.Vector3>();
+  if (!isFaceted) {
+    for (const { corners, normal } of triangles) {
+      for (const { position } of corners) {
+        const key = keyOf(position);
+        const sum = smoothed.get(key);
+        if (sum) sum.add(normal);
+        else smoothed.set(key, normal.clone());
+      }
+    }
+  }
+  for (const { corners, normal } of triangles) {
+    for (const { position, colour } of side > 0 ? corners : [corners[0], corners[2], corners[1]]) {
+      const facing = (smoothed.get(keyOf(position)) ?? normal).clone().normalize().multiplyScalar(side);
+      buffer.positions.push(position.x, position.y, position.z);
+      buffer.normals.push(facing.x, facing.y, facing.z);
+      buffer.colours.push(colour.r, colour.g, colour.b);
+    }
   }
 }
 

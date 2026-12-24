@@ -8,7 +8,7 @@
  * person as {other} {otherHe} {otherHim} {otherHis}; {site} {where} {item} {count}
  * {creatures} {creatureNote} {structure} {reward} {deadline}; and the world slots.
  */
-import type { MonsterKind } from '../ids';
+import type { ItemId, MonsterKind } from '../ids';
 
 export interface QuestText {
   titles: readonly string[];
@@ -31,8 +31,8 @@ export type QuestTemplateId = (typeof QUEST_TEMPLATE_IDS)[number];
 
 /** Plural names for creatures in prose. */
 export const CREATURE_PLURALS: Record<MonsterKind, string> = {
-  fogwalker: 'the Changed', thrall: 'Acolytes', gaunt_hound: 'Ghouls', mire_lurker: 'Shoggoth-spawn',
-  whisperer: 'Colours', tide_horror: 'Deep Ones', unraveled: 'the Unravelled',
+  fogwalker: 'the Changed', thrall: 'the Acolytes', gaunt_hound: 'the Ghouls', mire_lurker: 'the Shoggoth-spawn',
+  whisperer: 'the Colours', tide_horror: 'the Deep Ones', unraveled: 'the Unravelled',
 };
 
 /** A sentence that tells someone who has never met them what they are. */
@@ -44,6 +44,19 @@ export const CREATURE_NOTES: Record<MonsterKind, string> = {
   whisperer: "Colours are drifting lights. They hurt your mind before they hurt your body.",
   tide_horror: "Deep Ones are the sea people. They're bigger than a man.",
   unraveled: "The Unravelled used to be the chapel's leader.",
+};
+
+/** Rewards and goods as people name them aloud. Anything not listed goes by its ordinary name. */
+export const SPOKEN_GOODS: Partial<Record<ItemId, string>> = {
+  tea_tin: 'a tin of tea', whiskey: 'a bottle of whiskey', revolver_rounds: 'some revolver rounds', shotgun_shells: 'some shotgun shells',
+  first_aid_kit: 'a first-aid kit', preserves: 'some preserves', candle: 'some candles', matches: 'a box of matches',
+  batteries: 'some batteries', canned_food: 'some canned food', bandage: 'some bandages', salt_ward: 'an Elder Sign ward',
+  laudanum: 'a bottle of laudanum', lamp_oil: 'some lamp oil', nails: 'some nails', molotov: 'a couple of fire bottles',
+};
+/** What people ask to have fetched, and how much of it. */
+export const WANTED_GOODS: Partial<Record<ItemId, { name: string; amount: string }>> = {
+  scrap_wood: { name: 'scrap wood', amount: 'six pieces' }, cloth: { name: 'cloth', amount: 'four pieces' }, nails: { name: 'nails', amount: 'eight of them' },
+  salt: { name: 'salt', amount: 'three bags' }, candle: { name: 'candles', amount: 'three of them' }, lamp_oil: { name: 'lamp oil', amount: 'two cans' },
 };
 
 export const QUEST_TEXT: Record<QuestTemplateId, QuestText> = {
@@ -83,7 +96,7 @@ export const QUEST_TEXT: Record<QuestTemplateId, QuestText> = {
   clear_site: {
     titles: ["Trouble at {site}"],
     description: ["{giver} says {creatures} have taken over {site}. {He} asked me to kill {count} of them, so that people can use the place again. {creatureNote}"],
-    offer: ["There are {creatures} at {site}. That's {where}. {creatureNote} Nobody can get past them. Will you kill {count} of them? I'll give you {reward}."],
+    offer: ["{creatures} have taken over {site}. That's {where}. {creatureNote} Nobody can get past them. Will you kill {count} of them? I'll give you {reward}."],
     accept: "Good. Take a light and a weapon, and don't let them surround you.",
     decline: "I don't blame you. We'll keep away from there.",
     remind: "{site} still isn't safe. I asked you to kill {count} of {creatures} there.",
@@ -137,8 +150,8 @@ export const QUEST_TEXT: Record<QuestTemplateId, QuestText> = {
   },
   cleanse_shrine: {
     titles: ["The shrine at {site}"],
-    description: ["The chapel left a shrine at {site}. It draws creatures to the marsh. {giver} gave me salt and a candle to shut it down."],
-    offer: ["The chapel built a small shrine at {site}. That's {where}. It draws those creatures to us. Will you shut it down? Put salt and a candle on it. I'll give you both now, and {reward} afterwards."],
+    description: ["There is a chapel shrine at {site}. It draws creatures to the marsh. {giver} gave me salt and a candle to shut it down."],
+    offer: ["There's a chapel shrine at {site}. That's {where}. It draws those creatures to us. Will you shut it down? Put salt and a candle on it. I'll give you both now, and {reward} afterwards."],
     accept: "Here's the salt and the candle. Go in daylight, and don't take anything from the bowl.",
     decline: "I can't blame you. It's a bad place.",
     remind: "The shrine at {site} is still working. Use the salt and the candle on it.",
@@ -159,11 +172,11 @@ export const QUEST_TEXT: Record<QuestTemplateId, QuestText> = {
   },
   constables_revolver: {
     titles: ["The police revolver"],
-    description: ["There is a police revolver in a drawer at {site}. {giver} thinks that I should have it."],
+    description: ["There is a police revolver locked away at {site}. {giver} thinks that I should have it."],
     offer: ["There's a police revolver at {site}. That's {where}. It was locked away the night of the ceremony. You should have it. Go and find it, then come back, and I'll give you {reward}."],
-    accept: "Good. Look in the drawers. It pulls a little to the left.",
+    accept: "Good. It's a sound gun, but it shoots a little to the left.",
     decline: "Leave it there, then. It's your choice.",
-    remind: "The revolver is at {site}, in a drawer or a locker.",
+    remind: "The revolver is still at {site}, locked away.",
     thanks: ["You found it. Good. Keep it. These will go with it."],
     done: "I have the constable's revolver. I hope I never need it.",
     failed: "The revolver can stay where it is.",
@@ -180,12 +193,12 @@ export const QUEST_TEXT: Record<QuestTemplateId, QuestText> = {
     failed: "I never went to look at the light at {site}. It has stopped now.",
   },
   raise_structure: {
-    titles: ["{structure} for the house"],
-    description: ["{giver} thinks we should build this at the house: {structure}. {He} is probably right."],
-    offer: ["I've been thinking about the house. We should build this next: {structure}. If you bring the materials and build it, I'll give you {reward}."],
+    titles: ["Build {structure}"],
+    description: ["{giver} thinks we should build {structure} at the house. {He} is probably right."],
+    offer: ["I've been thinking about the house. We should build {structure} next. If you bring the materials and build it, I'll give you {reward}."],
     accept: "Good. I'll help you hold it straight.",
     decline: "All right. Maybe later.",
-    remind: "We still need to build this: {structure}.",
+    remind: "We still need to build {structure}.",
     thanks: ["Look at that. We made something. Thank you. These were left over."],
     done: "It is built. We all went outside to look at it, one after another.",
     failed: "{giver}'s plan for the yard will not be carried out now.",
@@ -267,7 +280,7 @@ export const OBJECTIVE_TEXT = {
   gather: "Find {item}",
   cleanse: "Shut down the shrine at {site}",
   walk: "Walk with {giver} to {site}",
-  build: "Build this at the house: {structure}",
+  build: "Build {structure} at the house",
   survive: "Stay alive until morning",
   grave: "Visit your uncle's grave at {site}",
 } as const;

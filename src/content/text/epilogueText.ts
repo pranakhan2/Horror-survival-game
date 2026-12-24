@@ -42,6 +42,9 @@ export const EPILOGUE_DEEDS = {
   many: "You had fetched and carried and sat up and walked beside, for whoever asked, until it was simply what you did there. No one kept count. You had been given a great many cups of tea.",
 } as const;
 
+/** The very last line. {playTime} {days} */
+export const EPILOGUE_TIME = "({days} on the island. {playTime} of play.)";
+
 /** The journal's last entry when the player dies or breaks. */
 export const DEATH_ENTRY = {
   title: "In another hand",

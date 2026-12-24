@@ -1,6 +1,7 @@
 /* The whole interface, in the order it is layered. */
 @import './base.css';
 @import './controls.css';
+@import './ornament.css';
 @import './scene.css';
 @import './hud.css';
 @import './panels.css';
@@ -10,5 +11,7 @@
 @import './map.css';
 @import './combat.css';
 @import './screens.css';
+@import './tutorial.css';
 @import './debug.css';
+@import './unease.css';
 @import './motion.css';

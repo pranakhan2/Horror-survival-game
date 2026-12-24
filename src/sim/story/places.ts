@@ -32,13 +32,14 @@ export function compassDirection(from: GridPoint, to: GridPoint): string {
   return COMPASS[(Math.round(angle / (Math.PI / 4)) + 8) % 8]!;
 }
 
-/** "away to the north-east", "a short way south": how someone standing at `from` would put it. */
+/** "a short walk south": how someone standing at `from` would put it. */
 export function whereabouts(from: GridPoint, to: GridPoint): string {
   const tiles = distance(from, to);
   if (tiles < 8) return 'right here';
   const direction = compassDirection(from, to);
-  if (tiles < 30) return `a short way ${direction}`;
-  if (tiles < 70) return `some way ${direction}`;
+  if (tiles < 40) return `a short walk ${direction}`;
+  if (tiles < 90) return `some way ${direction}`;
+  if (tiles < 150) return `a long walk ${direction}`;
   return `right across the island to the ${direction}`;
 }
 

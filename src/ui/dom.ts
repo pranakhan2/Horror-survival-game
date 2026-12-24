@@ -44,7 +44,7 @@ export function setShown(node: HTMLElement, isShown: boolean): void {
 }
 
 /** Sets a CSS custom property only when it differs. */
-export function setVariable(node: HTMLElement, name: string, value: string): void {
+export function setVariable(node: HTMLElement | SVGElement, name: string, value: string): void {
   if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
 }
 

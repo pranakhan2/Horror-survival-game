@@ -15,15 +15,17 @@ import { Frame } from './frame';
 import { parkVehicle } from './outdoorSpots';
 
 /** Main Street runs from -MAIN_STREET_REACH to MAIN_STREET_REACH + 1 along. */
-export const MAIN_STREET_REACH = 17;
-/** How far cross streets reach to either side of Main Street. */
-export const CROSS_STREET_REACH = 16;
+export const MAIN_STREET_REACH = 18;
+/** How far cross streets reach to either side; always less than Main Street, which must stay the longest. */
+export const CROSS_STREET_REACH = 14;
 /** All streets are two tiles wide, at offsets 0 and 1, with a sidewalk at -1 and 2. */
 const SIDEWALK_OFFSETS = [-1, 2] as const;
 /** Where house fronts stand on either side of a street. */
 const LEFT_FRONT = -2;
 const RIGHT_FRONT = 3;
 
+/** Fewest houses that still make a town; damp or broken ground may leave no room for all that were planned. */
+export const FEWEST_VILLAGE_HOUSES = 8;
 const MINIMUM_HOUSES = 9;
 const MAXIMUM_HOUSES = 12;
 const YARD_DEPTH = 4;
@@ -280,7 +282,9 @@ function parkKerbCars(draft: IslandDraft, plan: TownPlan, rng: Rng): void {
     const end = start + carLength;
     const isNearCrossing = plan.crossStreets.some((crossing) =>
       end >= crossing - clearOfCrossing && start <= crossing + 1 + clearOfCrossing);
-    if (isNearCrossing || parked.some((other) => Math.abs(other - start) < KERB_CAR_SPACING)) continue;
+    // The middle of town stays open: it is where the town's own marker stands.
+    const isOnTownCentre = start <= 0 && end >= 0;
+    if (isNearCrossing || isOnTownCentre || parked.some((other) => Math.abs(other - start) < KERB_CAR_SPACING)) continue;
     const lane = rng.int(0, 1);
     // Cars point the way their side of the street would have driven.
     const steps = Array.from({ length: carLength + 1 }, (_, step) => (lane === 0 ? start + step : end - step));

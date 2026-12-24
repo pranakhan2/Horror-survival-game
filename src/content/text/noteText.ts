@@ -101,15 +101,6 @@ export const CODE_CLOSINGS: Record<NoteSpot['theme'], readonly string[]> = {
   ],
 };
 
-/** Closings that give the order of the ring stones. {order} */
-export const RUNE_CLOSINGS: Record<NoteSpot['theme'], readonly string[]> = {
-  villager: ["At the foot, copied out like a recipe: 'What the old man did at {stones} of a morning. {order}. He never once varied it.'"],
-  cult: ["At the foot, for the infants' class: 'The signs, as sung. Point to each on the wall. {order}.'"],
-  uncle: ["The order in which the fragments join is the order of the verses, and is the order of the stones at {stones}. {order}. The children have been singing it for fifty years. I laughed till {personA} came in to see what was wrong."],
-  official: ["Someone has used the back for a list, in my uncle's writing: 'The ring at {stones}. {order}. Touch, do not press.'"],
-  warning: ["Lower down: 'THE STONES AT {stones} GO IN ORDER. {order}. GET IT WRONG & IT COMES INTO YOUR HEAD & LOOKS ROUND'"],
-};
-
 /** Closings that say where a piece of the seal went. {fragmentSite} */
 export const FRAGMENT_CLOSINGS: Record<NoteSpot['theme'], readonly string[]> = {
   villager: ["Under the last line, in a different pencil: 'He came by with something green wrapped in his robe, and wouldn't set it down. He'd have gone to {fragmentSite}. He had a cousin there.'"],

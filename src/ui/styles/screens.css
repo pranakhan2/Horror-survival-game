@@ -8,28 +8,32 @@
 .title-picture__beam { animation: beam 7s ease-in-out infinite; }
 @keyframes lamp { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
 @keyframes beam { 0%, 25%, 75%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.title-picture__deep { animation: deep 34s ease-in-out infinite alternate; }
+@keyframes deep { from { transform: translate(-14px, 10px); } to { transform: translate(16px, -12px); } }
 .title-picture__fog { position: absolute; left: -50%; width: 200%; }
-.title-picture__fog--far { top: 62%; height: 24%; background: radial-gradient(ellipse 26% 50% at 25% 50%, rgb(160 178 176 / 0.5), transparent), radial-gradient(ellipse 30% 42% at 62% 55%, rgb(160 178 176 / 0.45), transparent); animation: drift 60s ease-in-out infinite alternate; }
-.title-picture__fog--near { top: 74%; height: 34%; background: radial-gradient(ellipse 34% 50% at 35% 55%, rgb(120 140 140 / 0.42), transparent), radial-gradient(ellipse 28% 46% at 72% 45%, rgb(120 140 140 / 0.4), transparent); animation: drift 42s ease-in-out infinite alternate-reverse; }
+.title-picture__fog--far { top: 48%; height: 24%; background: radial-gradient(ellipse 26% 50% at 25% 50%, rgb(160 178 176 / 0.5), transparent), radial-gradient(ellipse 30% 42% at 62% 55%, rgb(160 178 176 / 0.45), transparent); animation: drift 60s ease-in-out infinite alternate; }
+.title-picture__fog--near { top: 58%; height: 26%; background: radial-gradient(ellipse 34% 50% at 35% 55%, rgb(120 140 140 / 0.42), transparent), radial-gradient(ellipse 28% 46% at 72% 45%, rgb(120 140 140 / 0.4), transparent); animation: drift 42s ease-in-out infinite alternate-reverse; }
 @keyframes drift { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
 
 .title__content { position: absolute; inset: 0; padding: var(--edge-top) var(--edge-right) var(--edge-bottom) var(--edge-left); display: flex; }
 .title__content--front { flex-direction: column; align-items: center; justify-content: space-between; padding-top: 11vh; padding-bottom: 7vh; }
 .title__masthead { text-align: center; padding: 0 16px; }
-.title__name { font-size: clamp(44px, 8.4vw, 92px); font-weight: 500; letter-spacing: 0.01em; text-shadow: 0 2px 24px rgb(0 0 0 / 0.6); }
+.title__name { width: min(860px, 92vw); margin: 0 auto; }
+.title__name svg { display: block; width: 100%; overflow: visible; filter: drop-shadow(0 3px 10px rgb(0 0 0 / 0.75)); }
+.title__lettering { font-family: var(--display); font-weight: 600; font-variant-caps: small-caps; }
 .title__epigraph { margin-top: 14px; font: italic clamp(18px, 2.2vw, 23px)/1.4 var(--display); color: #c6c2ae; }
 .title__menu { display: flex; flex-direction: column; gap: 10px; width: 270px; }
 .title__button { min-height: 54px; font: 600 19px/1.2 var(--display); }
 .title__continue { flex-direction: column; gap: 3px; }
 .title__continue small { font: 14px/1.2 var(--sans); }
-.title__button.button--plain { background: rgb(var(--slate) / 0.72); }
 .title__button.button--quiet { color: var(--text); }
+.title__notice:empty { display: none; }
 .title__notice { padding: 10px 12px; background: rgb(var(--slate) / 0.85); font: 16px/1.4 var(--display); text-align: center; }
 
 .title__content--page { align-items: center; justify-content: center; }
-.title__page { display: flex; flex-direction: column; gap: 14px; width: min(900px, 100%); max-height: 100%; padding: 24px 26px 18px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+.title__page { position: relative; display: flex; flex-direction: column; gap: 14px; width: min(900px, 100%); max-height: 100%; padding: 24px 26px 18px; border: 1px solid var(--rule); border-radius: 3px; background: var(--stains), var(--surface); }
 .title__page--narrow { width: min(480px, 100%); }
-.title__page h2 { font-size: 29px; }
+.title__page h2 { font-size: 30px; color: var(--gold); }
 .title__scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding-right: 6px; }
 .title__scroll > * { flex: none; }
 .title__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
@@ -72,6 +76,8 @@
 @media (max-width: 700px) {
   .title__content--page { align-items: stretch; padding: var(--edge-top) 0 0; }
   .title__page { padding: 18px 16px max(14px, env(safe-area-inset-bottom)); border-radius: 10px 10px 0 0; }
+  .title__footer { flex-wrap: wrap; }
+  .title__warning { order: -1; flex: 1 0 100%; text-align: center; }
   .title__page--narrow { align-self: flex-end; }
   .arrival__text .prose { font-size: 19px; }
 }

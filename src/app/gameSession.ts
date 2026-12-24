@@ -29,6 +29,8 @@ import { storyChoiceCard } from '../ui/panels/storyCards';
 import { ReadingMarks } from '../ui/readingMarks';
 import { ArrivalSequence } from '../ui/screens/arrival';
 import { createEpilogue } from '../ui/screens/epilogue';
+import { Tutorial } from '../ui/tutorial/tutorial';
+import { Unease } from '../ui/unease/unease';
 import type { UiContext } from '../ui/uiContext';
 import { Banner } from '../ui/widgets/banner';
 import { Curtain } from '../ui/widgets/curtain';
@@ -80,6 +82,8 @@ export class GameSession {
   private readonly combatHud: CombatHud;
   private readonly explorer: Explorer;
   private readonly nameplate: Nameplate;
+  private readonly unease: Unease;
+  private readonly tutorial: Tutorial;
   private readonly worldLabels = new WorldLabels();
   private readonly toasts = new Toasts();
   private readonly keyboard: Keyboard;
@@ -104,6 +108,8 @@ export class GameSession {
     this.isFerryShown = isFerryAtDock(game.state);
 
     this.combatHud = new CombatHud(this.ui, this.stage, this.worldLabels);
+    this.unease = new Unease(this.root, settings);
+    this.tutorial = new Tutorial({ game, settings, isNew, panels: this.ui.panels });
     this.debugReadout = new DebugReadout(this.ui);
     this.hud = new Hud(this.ui, {
       openPanel: (panel) => this.openPanel(panel),
@@ -112,7 +118,7 @@ export class GameSession {
       openDebug: () => this.openDebug(),
       turnCamera: (quarterTurns) => this.turnCamera(quarterTurns),
     });
-    this.root.prepend(this.worldLabels.element, this.hud.element, this.combatHud.element, this.ui.banner.element, this.debugReadout.element);
+    this.root.prepend(this.unease.element, this.worldLabels.element, this.hud.element, this.combatHud.element, this.ui.banner.element, this.debugReadout.element, this.tutorial.element);
     this.root.append(this.toasts.element, this.ui.curtain.element);
     interfaceRoot.replaceChildren(this.root);
 
@@ -146,6 +152,7 @@ export class GameSession {
     this.rememberCamera();
     this.cleanUps.forEach((cleanUp) => cleanUp());
     this.ui.debug.dispose();
+    this.tutorial.dispose();
     this.keyboard.dispose();
     this.gestures.dispose();
     this.autosave.dispose();
@@ -180,7 +187,9 @@ export class GameSession {
     view.setCameraTarget(subject.x, subject.y);
     view.render(game.entityViews(), game.sceneConditions(), seconds);
     this.hud.update(seconds);
+    this.unease.update(seconds, game.state.player.sanity / game.state.player.maxSanity);
     this.worldLabels.update(view);
+    this.tutorial.update(seconds, view, this.isPaused || this.arrival !== null);
     this.debugReadout.update(seconds, view.frameStatistics);
     ui.debug.frames.record(milliseconds, performance.now() - startedAt);
   };

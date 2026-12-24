@@ -11,7 +11,7 @@ export class ContextActions {
   readonly element: HTMLElement;
 
   constructor(private readonly game: Game, private readonly story: StoryPort, onShelter: () => void, onDecide: () => void) {
-    this.shelter = button({ label: 'Shelter', icon: 'shelter', class: 'context-action', onPress: onShelter });
+    this.shelter = button({ label: 'Shelter', icon: 'shelter', class: 'context-action context-action--shelter', onPress: onShelter });
     this.decide = button({ label: 'Decide', icon: 'elderSign', kind: 'primary', class: 'context-action', onPress: onDecide });
     this.element = element('div', { class: 'context-actions' }, this.decide, this.shelter);
   }

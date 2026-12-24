@@ -3,23 +3,27 @@
  * become the "active device", and choices.ts offers what can be done with them.
  */
 import {
-  ALTAR_CARD, DEVICE_LINES, FERRY_ARRIVES, GRAVE_BEAT, GRAVE_JOURNAL, HIEROPHANT_STANDS, LAMP_LIT, RADIO_CONTACT, SHRINE_CARD,
-  STONES_RIGHT, STONES_WRONG,
+  ALTAR_CARD, DEVICE_LINES, FERRY_ARRIVES, GRAVE_BEAT, GRAVE_JOURNAL, HIEROPHANT_STANDS, LAMP_LIT, SHRINE_CARD, STONES_RIGHT,
+  STONES_WRONG, TRANSMITTER_WORKS,
 } from '../../content/text/storyText';
 import { glyphName } from '../../content/text/runes';
 import type { DeviceSpot } from '../../world/types';
 import type { SimContext } from '../context';
-import { countItem } from '../inventory';
-import { livingMonsters } from '../queries';
 import type { LogTone } from '../events';
 import type { InteractableState } from '../types';
+import { showCard } from './cards';
+import { shrineOutOfOrder } from './choices';
+import { activate, isActivated, isHierophantAlive } from './deviceState';
 import { changeSanity, takeFromPack } from './effects';
+import { callMainland, hasRadioSet, startRadioQuest } from './ferry';
 import { FLAGS, flagSet } from './flags';
 import { writeJournal } from './journal';
-import { readUnclesDesk, recallFerry, showCard } from './mainStory';
+import { readUnclesDesk } from './mainStory';
 import { fill, worldSlots } from './phrases';
 import { devicesOfKind } from './places';
+import { findQuest, settleQuest } from './quests/engine';
 import { startStonesQuest } from './runes';
+import { assemblyRefusal } from './seal';
 import { SANITY } from './tuning';
 
 export function useDevice(ctx: SimContext, device: DeviceSpot): void {
@@ -27,29 +31,18 @@ export function useDevice(ctx: SimContext, device: DeviceSpot): void {
   switch (device.kind) {
     case 'generator': return tendGenerator(ctx, device);
     case 'lighthouse_lamp': return lightLamp(ctx, device);
-    case 'radio_transmitter': return callMainland(ctx, device);
+    case 'radio_transmitter': return mendTransmitter(ctx, device);
     case 'rune_stone': return touchStone(ctx, device);
     case 'uncle_desk': return searchDesk(ctx, device);
     case 'grave': return visitGrave(ctx, device);
-    case 'ritual_altar': return standAtAltar(ctx, device);
-    case 'shrine': return isActivated(ctx, device) ? say(ctx, DEVICE_LINES.shrineQuiet) : showCard(ctx, 'shrine', SHRINE_CARD);
+    case 'ritual_altar': return standAtAltar(ctx);
+    case 'shrine': return approachShrine(ctx, device);
     case 'ferry_ramp': return standAtRamp(ctx, device);
   }
 }
 
 function progressOf(ctx: SimContext, device: DeviceSpot): InteractableState {
   return (ctx.state.interactables[device.id] ??= {});
-}
-
-export function isActivated(ctx: SimContext, device: DeviceSpot): boolean {
-  return ctx.state.interactables[device.id]?.activated === true;
-}
-
-/** Marks a device as having done its work, and announces it the first time. */
-export function activate(ctx: SimContext, device: DeviceSpot): void {
-  if (isActivated(ctx, device)) return;
-  progressOf(ctx, device).activated = true;
-  ctx.events.emit('deviceActivated', { interactableId: device.id });
 }
 
 function say(ctx: SimContext, text: string, tone: LogTone = 'neutral'): void {
@@ -92,15 +85,23 @@ function lightLamp(ctx: SimContext, lamp: DeviceSpot): void {
   activate(ctx, lamp);
 }
 
-function callMainland(ctx: SimContext, radio: DeviceSpot): void {
-  if (isActivated(ctx, radio)) return say(ctx, DEVICE_LINES.radioAgain, 'eerie');
+/** The mast reaches the mainland, but there is nothing here to speak into: that is the radio set's part. */
+function mendTransmitter(ctx: SimContext, radio: DeviceSpot): void {
+  if (isActivated(ctx, radio)) return say(ctx, hasRadioSet(ctx) ? DEVICE_LINES.radioAgain : DEVICE_LINES.radioNeedsSet, 'eerie');
+  startRadioQuest(ctx);
   if (!hasPower(ctx, radio.siteId)) return say(ctx, DEVICE_LINES.noPower);
   if (!takeFromPack(ctx, [{ item: 'radio_part', quantity: 1 }])) return say(ctx, DEVICE_LINES.radioNeedsPart);
-  changeSanity(ctx, SANITY.radio);
-  writeJournal(ctx, 'event', RADIO_CONTACT.title, RADIO_CONTACT.text);
-  showCard(ctx, 'radio_contact', RADIO_CONTACT);
   activate(ctx, radio);
-  recallFerry(ctx);
+  if (hasRadioSet(ctx)) return callMainland(ctx);
+  writeJournal(ctx, 'event', TRANSMITTER_WORKS.title, TRANSMITTER_WORKS.text);
+  showCard(ctx, 'transmitter_works', TRANSMITTER_WORKS);
+}
+
+function approachShrine(ctx: SimContext, shrine: DeviceSpot): void {
+  if (isActivated(ctx, shrine)) return say(ctx, DEVICE_LINES.shrineQuiet);
+  showCard(ctx, 'shrine', SHRINE_CARD);
+  const warning = shrineOutOfOrder(ctx, shrine);
+  if (warning) say(ctx, warning, 'eerie');
 }
 
 /** The puzzle of the ring. A wrong stone undoes the sequence; the last right one settles it for good. */
@@ -129,10 +130,16 @@ function settleTheRing(ctx: SimContext): void {
   writeJournal(ctx, 'event', STONES_RIGHT.title, fill(STONES_RIGHT.text, worldSlots(ctx)));
   showCard(ctx, 'stones_right', STONES_RIGHT);
   for (const stone of devicesOfKind(ctx, 'rune_stone')) activate(ctx, stone);
+  // However the order was come by, there is nothing more to learn.
+  const quest = findQuest(ctx, 'main:stones');
+  if (quest) settleQuest(ctx, quest);
 }
 
 function searchDesk(ctx: SimContext, desk: DeviceSpot): void {
-  if (isActivated(ctx, desk)) return say(ctx, DEVICE_LINES.deskAgain);
+  if (isActivated(ctx, desk)) {
+    const isJoiningTime = ctx.state.storyteller.mainStoryStage === 'the_choice';
+    return say(ctx, (isJoiningTime ? assemblyRefusal(ctx) : null) ?? DEVICE_LINES.deskAgain);
+  }
   activate(ctx, desk);
   readUnclesDesk(ctx);
 }
@@ -145,17 +152,11 @@ function visitGrave(ctx: SimContext, grave: DeviceSpot): void {
   activate(ctx, grave);
 }
 
-function standAtAltar(ctx: SimContext, altar: DeviceSpot): void {
+function standAtAltar(ctx: SimContext): void {
   const knowsEnough = !['arrival', 'homecoming'].includes(ctx.state.storyteller.mainStoryStage);
   showCard(ctx, 'altar', ALTAR_CARD);
   if (!knowsEnough) say(ctx, DEVICE_LINES.altarDormant, 'eerie');
-  if (ctx.state.storyteller.mainStoryStage === 'the_choice') activate(ctx, altar);
-  if (hierophantBars(ctx) && countItem(ctx.state.player.inventory, 'ritual_fragment') > 0) showCard(ctx, 'hierophant', HIEROPHANT_STANDS);
-}
-
-/** Whether the Unravelled still stands between the player and the altar. */
-export function hierophantBars(ctx: SimContext): boolean {
-  return !flagSet(ctx.state, FLAGS.stonesBoon) && livingMonsters(ctx.state).some((m) => m.kind === 'unraveled' && !m.isHallucination);
+  if (flagSet(ctx.state, FLAGS.sealAssembled) && isHierophantAlive(ctx)) showCard(ctx, 'hierophant', HIEROPHANT_STANDS);
 }
 
 function standAtRamp(ctx: SimContext, ramp: DeviceSpot): void {

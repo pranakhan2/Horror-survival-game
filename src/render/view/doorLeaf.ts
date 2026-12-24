@@ -27,6 +27,8 @@ export class DoorLeaf {
     this.closedAngle = angleFrom(pivot, 'closedAngle');
     this.isUnlocked = Math.abs(pivot.rotation.y - this.openAngle) < ARRIVED_ANGLE;
     this.leaf = bakedGroup(bakeModel(pivot, materials, { isWall: true }));
+    // A door's shadow would fall on its own wall, and with a town in view the extra draws add up.
+    for (const part of this.leaf.children) part.castShadow = false;
     this.leaf.position.copy(pivot.position).add(origin);
     this.leaf.rotation.copy(pivot.rotation);
   }

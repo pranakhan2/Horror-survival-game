@@ -3,47 +3,55 @@
  * reject a bad attempt; the tests use it to prove that the rules hold.
  */
 import { GridPoint, distance, tileIndex } from '../core/grid';
-import type { ItemId, LootTableId } from '../content/ids';
-import { ContainerSpot, DeviceSpot, IslandData, SiteKind, Terrain } from '../world/types';
+import type { ItemId } from '../content/ids';
+import { ContainerSpot, DeviceSpot, IslandData, NoteSpot, SiteKind, Terrain } from '../world/types';
 import { doorstep } from './buildings';
 import { distanceToRect, forEachTile } from './draft';
 import { BUILD_PLOT_COUNT, RUNE_STONE_COUNT } from './layouts';
-import { SAFE_RADIUS_AROUND_HOME, SAFE_RADIUS_AROUND_START } from './population';
+import { markCorridor, traceMainRoad } from './mainRoad';
+import { SAFE_DISTANCE_FROM_MAIN_ROAD, SAFE_RADIUS_AROUND_HOME, SAFE_RADIUS_AROUND_START } from './population';
 import { findReachableTiles, hasReachableNeighbour } from './repair';
-import { JOURNAL_PAGE_COUNT, RITUAL_FRAGMENT_COUNT } from './secrets';
+import { MAXIMUM_PROPS } from './scenery';
+import { JOURNAL_PAGE_COUNT } from './secrets';
+import { MARSH_SHRINE_COUNT } from './sites';
+import { FEWEST_VILLAGE_HOUSES } from './town';
+import { CHAPTER_COUNT, checkChapters } from './validateChapters';
+import { checkSolidity, checkStreets } from './validateStreets';
 
 /** Deep water every map edge must have, in tiles. */
-const REQUIRED_OCEAN_MARGIN = 6;
+const REQUIRED_OCEAN_MARGIN = 8;
 
 interface CountRange {
   minimum: number;
   maximum: number;
 }
 
-const CONTAINER_RANGE: CountRange = { minimum: 90, maximum: 140 };
-const NOTE_RANGE: CountRange = { minimum: 18, maximum: 30 };
-const MONSTER_RANGE: CountRange = { minimum: 45, maximum: 70 };
-const SURVIVOR_RANGE: CountRange = { minimum: 7, maximum: 10 };
-const HOUSE_RANGE: CountRange = { minimum: 6, maximum: 10 };
-const OPTIONAL_SITE_RANGE: CountRange = { minimum: 5, maximum: 8 };
-const SAFE_RANGE: CountRange = { minimum: 2, maximum: 3 };
+const CONTAINER_RANGE: CountRange = { minimum: 150, maximum: 210 };
+const NOTE_RANGE: CountRange = { minimum: 30, maximum: 45 };
+const MONSTER_RANGE: CountRange = { minimum: 85, maximum: 120 };
+const SURVIVOR_RANGE: CountRange = { minimum: 8, maximum: 11 };
+const HOUSE_RANGE: CountRange = { minimum: FEWEST_VILLAGE_HOUSES, maximum: 12 };
+const OPTIONAL_SITE_RANGE: CountRange = { minimum: 9, maximum: 13 };
+const PROP_RANGE: CountRange = { minimum: 0, maximum: MAXIMUM_PROPS };
+/** Code locks: the crypt chest, the wreck's safe, and two or three household safes. */
+const CODE_LOCK_RANGE: CountRange = { minimum: 4, maximum: 5 };
 const LANDMARK_COUNT = 9;
 
 const DEVICE_COUNTS: Partial<Record<DeviceSpot['kind'], number>> = {
   generator: 2, radio_transmitter: 1, lighthouse_lamp: 1, rune_stone: RUNE_STONE_COUNT, ritual_altar: 1, uncle_desk: 1,
-  ferry_ramp: 1, grave: 1,
+  ferry_ramp: 1, grave: 1, shrine: MARSH_SHRINE_COUNT,
 };
 
 /** Minimum and maximum of each story item across all containers. */
 const GUARANTEED_COUNTS: Partial<Record<ItemId, CountRange>> = {
-  ritual_fragment: { minimum: RITUAL_FRAGMENT_COUNT, maximum: RITUAL_FRAGMENT_COUNT },
+  ritual_fragment: { minimum: CHAPTER_COUNT, maximum: CHAPTER_COUNT },
   journal_page: { minimum: JOURNAL_PAGE_COUNT, maximum: JOURNAL_PAGE_COUNT },
   church_key: { minimum: 1, maximum: 1 },
   lighthouse_key: { minimum: 1, maximum: 1 },
   cellar_key: { minimum: 1, maximum: 1 },
   radio_part: { minimum: 1, maximum: 1 },
-  fuse: { minimum: 2, maximum: 4 },
-  fuel_can: { minimum: 2, maximum: 4 },
+  fuse: { minimum: 3, maximum: 4 },
+  fuel_can: { minimum: 3, maximum: 4 },
 };
 
 /** Lists every broken rule in plain words. An empty list means the island is playable. */
@@ -56,8 +64,11 @@ export function findIslandProblems(island: IslandData): string[] {
     ...checkBuildings(island),
     ...checkReachability(island, reachable),
     ...checkRoadNetwork(island),
+    ...checkStreets(island, reachable),
+    ...checkSolidity(island),
     ...checkSpawns(island, reachable),
     ...checkStoryItems(island),
+    ...checkChapters(island),
     ...checkSafes(island),
   ];
 }
@@ -89,6 +100,7 @@ function checkCounts(island: IslandData): string[] {
   const problems = [
     ...checkRange('containers', containersOf(island).length, CONTAINER_RANGE),
     ...checkRange('notes', island.interactables.filter((spot) => spot.type === 'note').length, NOTE_RANGE),
+    ...checkRange('props', island.props.length, PROP_RANGE),
     ...checkRange('monsters', island.monsterSpawns.length, MONSTER_RANGE),
     ...checkRange('survivors', island.survivorSpawns.length, SURVIVOR_RANGE),
     ...checkRange('village houses', villageHouses.length, HOUSE_RANGE),
@@ -159,7 +171,8 @@ function checkReachability(island: IslandData, reachable: Uint8Array): string[] 
 /** Every doorstep must be joined to the pier by an unbroken line of road, path or planks. */
 function checkRoadNetwork(island: IslandData): string[] {
   const offRoad = island.terrain.map((terrain, tile) => {
-    const isRoute = terrain === Terrain.Road || terrain === Terrain.Path || terrain === Terrain.Planks;
+    const isRoute = terrain === Terrain.Road || terrain === Terrain.Path || terrain === Terrain.Planks
+      || terrain === Terrain.Pavement;
     return isRoute && island.blocked[tile] === 0 ? 0 : 1;
   });
   const onNetwork = findReachableTiles(offRoad, island.size, island.playerStart);
@@ -181,12 +194,25 @@ function checkSpawns(island: IslandData, reachable: Uint8Array): string[] {
     if (distance(tile, island.playerStart) < SAFE_RADIUS_AROUND_START) problems.push(`${kind} is too close to the dock`);
     if (home && distanceToRect(home.footprint, tile) < SAFE_RADIUS_AROUND_HOME) problems.push(`${kind} is too close to the family home`);
   }
+  const corridor = mainRoadCorridor(island);
+  if (!corridor) problems.push('the road from the dock to the family home is broken');
+  for (const { kind, tile } of island.monsterSpawns) {
+    if (corridor?.[tileIndex(island.size, tile.x, tile.y)] === 1) problems.push(`${kind} is too close to the main road`);
+  }
   const { ritualSite, village } = island.landmarks;
   const leaders = island.monsterSpawns.filter((spawn) => spawn.kind === 'unraveled');
   if (leaders.length !== 1 || leaders[0]!.siteId !== ritualSite) problems.push('there must be one unraveled, at the ritual site');
   if (!island.survivorSpawns.some((spawn) => spawn.siteId === village)) problems.push('no survivor in the village');
   if (island.survivorSpawns.some((spawn) => spawn.siteId === ritualSite)) problems.push('a survivor is at the ritual site');
   return problems;
+}
+
+/** The strip along the first evening's walk that must stay free of creatures, or null when the road is broken. */
+function mainRoadCorridor(island: IslandData): Uint8Array | null {
+  const home = island.buildings[island.familyHomeBuildingId];
+  const village = island.sites[island.landmarks.village];
+  const route = home && village && traceMainRoad(island, island.playerStart, village.centre, doorstep(home));
+  return route ? markCorridor(island.size, route, SAFE_DISTANCE_FROM_MAIN_ROAD) : null;
 }
 
 function checkStoryItems(island: IslandData): string[] {
@@ -198,18 +224,12 @@ function checkStoryItems(island: IslandData): string[] {
       .reduce((total, entry) => total + entry.quantity, 0);
     problems.push(...checkRange(item, count, range));
   }
-  const fragmentSites = containers
-    .filter((spot) => spot.guaranteed.some((entry) => entry.item === 'ritual_fragment'))
-    .map((spot) => spot.siteId);
-  if (new Set(fragmentSites).size !== fragmentSites.length) problems.push('two ritual fragments share a site');
-  const { ritualSite, familyHome } = island.landmarks;
-  if (fragmentSites.includes(ritualSite) || fragmentSites.includes(familyHome)) problems.push('a ritual fragment is in a forbidden site');
   return [...problems, ...findUnobtainableItems(island)];
 }
 
 /**
  * Plays the key hunt through: starting with only the family home key and never forcing a
- * lock, can every guaranteed item be collected?
+ * lock, can every guaranteed item be collected? Code locks open once every clue has been read.
  */
 function findUnobtainableItems(island: IslandData): string[] {
   const heldKeys = new Set<ItemId>(['family_home_key']);
@@ -217,14 +237,20 @@ function findUnobtainableItems(island: IslandData): string[] {
   for (;;) {
     const reachable = findReachableTiles(blockLockedDoors(island, heldKeys), island.size, island.playerStart);
     const obtainable = waiting.filter((spot) => {
-      const isLockOpenable = spot.lock === null || (spot.lock.type === 'key' && heldKeys.has(spot.lock.item));
-      return isLockOpenable && hasReachableNeighbour(reachable, island.size, spot.tile);
+      const canStandBeside = ({ tile }: { tile: GridPoint }): boolean => hasReachableNeighbour(reachable, island.size, tile);
+      const isLockOpenable = spot.lock === null
+        || (spot.lock.type === 'key' ? heldKeys.has(spot.lock.item) : cluesFor(island, spot).every(canStandBeside));
+      return isLockOpenable && canStandBeside(spot);
     });
     if (obtainable.length === 0) break;
     for (const spot of obtainable) spot.guaranteed.forEach((entry) => heldKeys.add(entry.item));
     waiting = waiting.filter((spot) => !obtainable.includes(spot));
   }
   return waiting.flatMap((spot) => spot.guaranteed.map((entry) => `${entry.item} in container ${spot.id} can never be obtained`));
+}
+
+function cluesFor(island: IslandData, container: ContainerSpot): NoteSpot[] {
+  return island.interactables.filter((spot): spot is NoteSpot => spot.type === 'note' && spot.revealsCodeFor === container.id);
 }
 
 function blockLockedDoors(island: IslandData, heldKeys: ReadonlySet<ItemId>): Uint8Array {
@@ -236,13 +262,12 @@ function blockLockedDoors(island: IslandData, heldKeys: ReadonlySet<ItemId>): Ui
 }
 
 function checkSafes(island: IslandData): string[] {
-  const safeLootTable: LootTableId = 'safe_valuables';
   const safes = containersOf(island).filter((spot) => spot.lock?.type === 'code');
-  const problems = checkRange('safes', safes.length, SAFE_RANGE);
+  const problems = checkRange('safes', safes.length, CODE_LOCK_RANGE);
   for (const safe of safes) {
     const clue = safe.lock?.type === 'code' ? island.interactables[safe.lock.clueNoteId] : undefined;
     if (clue?.type !== 'note' || clue.revealsCodeFor !== safe.id) problems.push(`safe ${safe.id} has no clue`);
-    if (safe.kind !== 'safe' || safe.lootTable !== safeLootTable) problems.push(`safe ${safe.id} is not a proper safe`);
+    if (safe.kind === 'safe' && safe.lootTable !== 'safe_valuables') problems.push(`safe ${safe.id} is not a proper safe`);
   }
   return problems;
 }

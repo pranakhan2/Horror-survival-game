@@ -8,7 +8,7 @@ import { dayNumber } from '../../queries';
 import type { SurvivorState } from '../../types';
 import { WARM_TRUST, WE_VOICE_SANITY } from '../tuning';
 
-const OPENER_CHANCE = 0.45;
+const OPENER_CHANCE = 0.4;
 const CLOSER_CHANCE = 0.4;
 
 /**

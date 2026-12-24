@@ -5,18 +5,24 @@ import { GridPoint, chebyshevDistance, distance } from '../core/grid';
 import type { Rng } from '../core/rng';
 import type { MonsterKind } from '../content/ids';
 import { Building, SiteKind, Terrain } from '../world/types';
+import { doorstep } from './buildings';
 import { IslandDraft, distanceToRect } from './draft';
+import { innermostShrine } from './chapters';
+import { markCorridor, traceMainRoad } from './mainRoad';
 import { findReachableTiles } from './repair';
+import { LAKE_NEIGHBOURHOOD } from './sites';
 
 /** No creature starts closer than this to where the player arrives. */
-export const SAFE_RADIUS_AROUND_START = 22;
+export const SAFE_RADIUS_AROUND_START = 26;
 /** Nor this close to the walls of the family home. */
-export const SAFE_RADIUS_AROUND_HOME = 8;
+export const SAFE_RADIUS_AROUND_HOME = 10;
+/** Nor this close to the road from the pier through the town to the family home. */
+export const SAFE_DISTANCE_FROM_MAIN_ROAD = 9;
 
-const MINIMUM_MONSTERS = 50;
-const MAXIMUM_MONSTERS = 66;
-const MINIMUM_SURVIVORS = 7;
-const MAXIMUM_SURVIVORS = 10;
+const MINIMUM_MONSTERS = 92;
+const MAXIMUM_MONSTERS = 114;
+const MINIMUM_SURVIVORS = 8;
+const MAXIMUM_SURVIVORS = 11;
 /** Creatures of different groups start at least this far apart. */
 const GROUP_SPACING = 4;
 
@@ -64,19 +70,27 @@ export function populateIsland(draft: IslandDraft, playerStart: GridPoint, home:
 }
 
 function placeMonsters(draft: IslandDraft, reachable: Uint8Array, playerStart: GridPoint, home: Building, rng: Rng): void {
+  const mainRoad = traceMainRoad(draft, playerStart, draft.landmark('village').centre, doorstep(home)) ?? [];
+  const corridor = markCorridor(draft.size, mainRoad, SAFE_DISTANCE_FROM_MAIN_ROAD);
   const hauntable: GridPoint[] = [];
   for (let y = 0; y < draft.size; y++) {
     for (let x = 0; x < draft.size; x++) {
       const tile = { x, y };
       const index = draft.index(x, y);
-      if (reachable[index] === 0 || draft.buildingAt[index] !== -1) continue;
+      if (reachable[index] === 0 || corridor[index] === 1 || draft.buildingAt[index] !== -1) continue;
       if (distance(tile, playerStart) <= SAFE_RADIUS_AROUND_START) continue;
       if (distanceToRect(home.footprint, tile) <= SAFE_RADIUS_AROUND_HOME) continue;
       hauntable.push(tile);
     }
   }
+  const lairMaps = new Map<MonsterKind, LairMap>();
+  const chooseLair = (kind: MonsterKind): GridPoint | null => {
+    const lairs = lairMaps.get(kind) ?? mapLairs(draft, hauntable, kind, playerStart);
+    lairMaps.set(kind, lairs);
+    return pickLair(draft, rng, lairs, hauntable);
+  };
   const spawnGroup = (kind: MonsterKind, groupSize: number, near?: GridPoint): void => {
-    const leader = near ?? chooseLair(draft, rng, hauntable, kind, playerStart);
+    const leader = near ?? chooseLair(kind);
     if (!leader) return;
     const pack = hauntable
       .filter((tile) => chebyshevDistance(tile, leader) <= 2 && !isTaken(draft, tile))
@@ -93,11 +107,17 @@ function placeMonsters(draft: IslandDraft, reachable: Uint8Array, playerStart: G
 
   const totalWanted = rng.int(MINIMUM_MONSTERS, MAXIMUM_MONSTERS);
   spawnGroup('unraveled', 1, draft.siteAnchors[draft.landmark('ritual_site').id]);
+  for (const guard of chapterGuards(draft)) {
+    for (let i = 0; i < guard.count; i++) {
+      const post = choosePost(draft, rng, hauntable, guard);
+      if (post) spawnGroup(guard.kind, 1, post);
+    }
+  }
   spawnSeveral('tide_horror', rng.int(2, 3));
-  spawnSeveral('whisperer', rng.int(5, 7));
-  spawnSeveral('thrall', rng.int(8, 11));
-  spawnSeveral('mire_lurker', rng.int(6, 9));
-  const packCount = rng.int(4, 5);
+  spawnSeveral('whisperer', rng.int(7, 10));
+  spawnSeveral('thrall', rng.int(12, 16));
+  spawnSeveral('mire_lurker', rng.int(7, 10));
+  const packCount = rng.int(5, 7);
   for (let pack = 0; pack < packCount; pack++) spawnGroup('gaunt_hound', rng.int(2, 3));
   spawnSeveral('fogwalker', totalWanted - draft.monsterSpawns.length);
 }
@@ -106,25 +126,85 @@ function isTaken(draft: IslandDraft, tile: GridPoint): boolean {
   return draft.monsterSpawns.some((spawn) => spawn.tile.x === tile.x && spawn.tile.y === tile.y);
 }
 
-/** Picks a starting tile that suits the creature, favouring dangerous places and leaving others some room. */
-function chooseLair(
-  draft: IslandDraft, rng: Rng, hauntable: readonly GridPoint[], kind: MonsterKind, playerStart: GridPoint,
-): GridPoint | null {
-  const habitat = HABITATS[kind];
+/** Creatures posted at the four chapter locations, whatever else roams the island. */
+interface ChapterGuard {
+  kind: MonsterKind;
+  count: number;
+  centre: GridPoint;
+  /** How far from the centre they may stand. */
+  reach: number;
+  terrain?: readonly Terrain[];
+  /** Prefer the tiles nearest the sea. */
+  isByTheSea?: boolean;
+}
+
+function chapterGuards(draft: IslandDraft): ChapterGuard[] {
+  const cemetery = draft.landmark('cemetery');
+  const lighthouse = draft.landmark('lighthouse');
+  const wreck = draft.landmark('shipwreck');
+  const innerShrine = innermostShrine(draft);
+  const marshReach = 30;
+  return [
+    { kind: 'gaunt_hound', count: 4, centre: cemetery.centre, reach: cemetery.radius + 2 },
+    { kind: 'tide_horror', count: 1, centre: lighthouse.centre, reach: 20, isByTheSea: true },
+    { kind: 'fogwalker', count: 5, centre: wreck.centre, reach: wreck.radius + 6 },
+    { kind: 'mire_lurker', count: 6, centre: innerShrine.centre, reach: marshReach, terrain: [Terrain.Marsh, Terrain.ShallowWater] },
+    { kind: 'whisperer', count: 1, centre: innerShrine.centre, reach: innerShrine.radius + 3 },
+  ];
+}
+
+function choosePost(draft: IslandDraft, rng: Rng, hauntable: readonly GridPoint[], guard: ChapterGuard): GridPoint | null {
+  const nearby = hauntable.filter((tile) => distance(tile, guard.centre) <= guard.reach && !isTaken(draft, tile)
+    && (!guard.terrain || guard.terrain.includes(draft.terrainAt(tile.x, tile.y))));
+  if (nearby.length === 0) return null;
+  if (!guard.isByTheSea) return rng.pick(nearby);
+  const fromSea = (tile: GridPoint): number => draft.coastDistance[draft.index(tile.x, tile.y)]!;
+  const shoreline = Math.min(...nearby.map(fromSea));
+  return rng.pick(nearby.filter((tile) => fromSea(tile) <= shoreline + 1));
+}
+
+/** Every tile a kind of creature may start on, with running totals of their weights for quick random draws. */
+interface LairMap {
+  tiles: GridPoint[];
+  cumulativeWeights: number[];
+}
+
+function mapLairs(draft: IslandDraft, hauntable: readonly GridPoint[], kind: MonsterKind, playerStart: GridPoint): LairMap {
+  const lairs: LairMap = { tiles: [], cumulativeWeights: [] };
+  let total = 0;
+  for (const tile of hauntable) {
+    const weight = habitatWeight(draft, HABITATS[kind], tile) * remotenessWeight(kind, tile, playerStart, draft.lakeCentre);
+    if (weight <= 0) continue;
+    total += weight;
+    lairs.tiles.push(tile);
+    lairs.cumulativeWeights.push(total);
+  }
+  return lairs;
+}
+
+/** Draws a lair that leaves other groups some room, falling back to any uncrowded tile. */
+function pickLair(draft: IslandDraft, rng: Rng, lairs: LairMap, hauntable: readonly GridPoint[]): GridPoint | null {
   const isCrowded = (tile: GridPoint): boolean =>
     draft.monsterSpawns.some((spawn) => chebyshevDistance(spawn.tile, tile) < GROUP_SPACING);
-  const weighted: { tile: GridPoint; weight: number }[] = [];
-  for (const tile of hauntable) {
-    const weight = habitatWeight(draft, habitat, tile) * remotenessWeight(kind, tile, playerStart);
-    if (weight > 0) weighted.push({ tile, weight });
-  }
   const attempts = 30;
-  for (let attempt = 0; attempt < attempts && weighted.length > 0; attempt++) {
-    const { tile } = rng.pickWeighted(weighted, (entry) => entry.weight);
+  for (let attempt = 0; attempt < attempts && lairs.tiles.length > 0; attempt++) {
+    const tile = drawWeighted(rng, lairs);
     if (!isCrowded(tile)) return tile;
   }
   const uncrowded = hauntable.filter((tile) => !isCrowded(tile));
   return uncrowded.length > 0 ? rng.pick(uncrowded) : null;
+}
+
+function drawWeighted(rng: Rng, { tiles, cumulativeWeights }: LairMap): GridPoint {
+  const roll = rng.next() * cumulativeWeights[cumulativeWeights.length - 1]!;
+  let low = 0;
+  let high = tiles.length - 1;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (cumulativeWeights[middle]! > roll) high = middle;
+    else low = middle + 1;
+  }
+  return tiles[low]!;
 }
 
 function habitatWeight(draft: IslandDraft, habitat: Habitat, tile: GridPoint): number {
@@ -137,11 +217,12 @@ function habitatWeight(draft: IslandDraft, habitat: Habitat, tile: GridPoint): n
   return terrainWeight * (habitat.sites[site.kind] ?? habitat.wilds * 0.5) * (0.4 + site.danger);
 }
 
-/** The great shapes on the shore keep to the far beaches. */
-function remotenessWeight(kind: MonsterKind, tile: GridPoint, playerStart: GridPoint): number {
-  const remoteDistance = 60;
+/** The great shapes on the shore keep to the far beaches of the open sea. */
+function remotenessWeight(kind: MonsterKind, tile: GridPoint, playerStart: GridPoint, lakeCentre: GridPoint): number {
+  const remoteDistance = 90;
   if (kind !== 'tide_horror') return 1;
-  return distance(tile, playerStart) > remoteDistance ? 1 : 0;
+  const isBesideLake = distance(tile, lakeCentre) < LAKE_NEIGHBOURHOOD;
+  return !isBesideLake && distance(tile, playerStart) > remoteDistance ? 1 : 0;
 }
 
 /** Hides people in unlocked buildings and camps, one to a site, always including the village. */

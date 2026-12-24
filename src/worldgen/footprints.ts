@@ -71,6 +71,12 @@ export function needsQuarterTurn(footprint: Footprint): boolean {
   return footprint !== ONE_TILE;
 }
 
+/** Where an object stands so that it covers whole tiles: mid-tile, or on a corner if it is two tiles each way. */
+export function standingPoint(footprint: Footprint, tile: GridPoint): GridPoint {
+  const offset = footprint === TWO_BY_TWO ? 1 : 0.5;
+  return { x: tile.x + offset, y: tile.y + offset };
+}
+
 /** Tiles whose middles lie under a footprint placed at a point, turned to the nearest quarter turn. */
 export function footprintTiles(footprint: Footprint, x: number, y: number, rotation: number): GridPoint[] {
   if (footprint === ONE_TILE) return [{ x: Math.floor(x), y: Math.floor(y) }];

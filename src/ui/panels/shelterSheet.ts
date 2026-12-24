@@ -23,5 +23,5 @@ export function createShelterSheet(ui: UiContext): Sheet {
       canRest ? restControls(ui) : element('p', { class: 'hint', text: 'You will not sleep here with the door on the latch. Bar it first.' }));
   };
   draw();
-  return { id: 'shelter', title: building ? BUILDING_NAMES[building.kind] : 'Shelter', className: 'sheet--side', body };
+  return { id: 'shelter', title: building ? BUILDING_NAMES[building.kind] : 'Shelter', className: 'sheet--side', ornament: 'signs', body };
 }

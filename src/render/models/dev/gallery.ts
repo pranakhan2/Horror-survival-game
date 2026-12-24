@@ -128,15 +128,26 @@ function collectContainersAndDevices(): Exhibit[] {
   return [...containers, ...devices, ...runes];
 }
 
+/** Hands over what the query asks people to carry: carry=flashlight|lantern|weapon|revolver. */
+function equip(model: AnimatedModel): AnimatedModel {
+  const carried = parameters.get('carry');
+  if (carried === null) return model;
+  Object.assign(model.root.userData, {
+    carriesLight: carried === 'flashlight' || carried === 'lantern', lightKind: carried,
+    carriesWeapon: carried === 'weapon' || carried === 'revolver', attackStyle: carried === 'revolver' ? 'firearm' : 'melee',
+  });
+  return model;
+}
+
 function exhibitCreature(label: string, create: () => AnimatedModel, size: number): Exhibit[] {
   if (animationParameter === 'sheet') {
     return SHEET.map(([animation, time]) => {
-      const model = create();
+      const model = equip(create());
       model.pose(animation, time);
       return { label: `${label} ${animation} ${time}`, object: model.root, size };
     });
   }
-  const model = create();
+  const model = equip(create());
   const animation = ANIMATIONS.find((name) => name === animationParameter) ?? 'idle';
   return [{
     label, object: model.root, size,
@@ -201,7 +212,7 @@ function depthHiddenBehind({ object, size }: Exhibit): number {
 /** Packs exhibits into rows that read left to right on screen, nearest row last. */
 function layOut(): { width: number; depth: number } {
   const totalArea = exhibits.reduce((sum, { size }) => sum + size * size, 0);
-  const rowWidth = Math.max(Math.sqrt(totalArea) * 1.5, ...exhibits.map(({ size }) => size));
+  const rowWidth = Math.max(exhibits.length === 1 ? 0 : Math.sqrt(totalArea) * 1.5, ...exhibits.map(({ size }) => size));
   const right = new THREE.Vector3(Math.cos(cameraHeading), 0, -Math.sin(cameraHeading));
   const near = new THREE.Vector3(Math.sin(cameraHeading), 0, Math.cos(cameraHeading));
   let along = 0;
@@ -231,6 +242,7 @@ function layOut(): { width: number; depth: number } {
     object.position.copy(right).multiplyScalar(placement.along - rowWidth / 2).addScaledVector(near, placement.down - depth / 2);
     scene.add(object);
   }
+  if (exhibits.length === 1) exhibits[0]!.object.position.set(0, 0, 0);
   return { width: rowWidth, depth };
 }
 
@@ -239,7 +251,8 @@ const aspect = innerWidth / innerHeight;
 const viewWidth = Math.max(layout.width * 1.04, layout.depth * Math.sin(VIEW_ANGLE) * aspect * 1.12) / zoom;
 const camera = new THREE.OrthographicCamera(-viewWidth / 2, viewWidth / 2, viewWidth / aspect / 2, -viewWidth / aspect / 2, 0.1, 400);
 const CAMERA_DISTANCE = 90;
-const target = new THREE.Vector3(0, 0.5, 0);
+/** aim=height: what the camera is centred on; handy with a high zoom for faces. */
+const target = new THREE.Vector3(0, Number(parameters.get('aim') ?? 0.5), 0);
 camera.position.set(Math.sin(cameraHeading) * Math.cos(VIEW_ANGLE), Math.sin(VIEW_ANGLE), Math.cos(cameraHeading) * Math.cos(VIEW_ANGLE)).multiplyScalar(CAMERA_DISTANCE).add(target);
 camera.lookAt(target);
 scene.fog = new THREE.Fog(fogColour, CAMERA_DISTANCE - layout.depth * 0.3, CAMERA_DISTANCE + layout.depth * 2.2 + 20);

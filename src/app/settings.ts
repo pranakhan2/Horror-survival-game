@@ -21,6 +21,12 @@ export interface Settings {
   /** How the player last left the camera: closeness (1 is the usual framing, null is never set) and quarter turns. */
   cameraZoom: number | null;
   cameraTurns: number;
+  /** Lets the interface misbehave as the player's sanity falls. */
+  unsettlingEffects: boolean;
+  /** Shows lessons as they become relevant. */
+  tutorialHints: boolean;
+  /** Ids of the lessons already given on this device; see src/ui/tutorial/lessons.ts. */
+  lessonsLearned: readonly string[];
   /** Offers the debug panel. */
   debugMode: boolean;
   /** Keeps the frame rate and other figures on screen while debug mode is on. */
@@ -62,7 +68,7 @@ export class SettingsStore {
 function defaultSettings(): Settings {
   const isPhone = Math.min(window.innerWidth, window.innerHeight) < PHONE_WIDTH;
   return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7, cameraZoom: null, cameraTurns: 0,
-    debugMode: false, debugReadout: true };
+    unsettlingEffects: true, tutorialHints: true, lessonsLearned: [], debugMode: false, debugReadout: true };
 }
 
 function loadSettings(): Settings {

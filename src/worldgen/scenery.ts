@@ -6,12 +6,17 @@ import { GridPoint, distance } from '../core/grid';
 import type { Rng } from '../core/rng';
 import { PropKind, Terrain } from '../world/types';
 import { IslandDraft, ORTHOGONAL_STEPS } from './draft';
+import { BOULDER_SCALES } from './dressing';
 import { NoiseField, clamp, smoothstep } from './noise';
 
 /** Chance that a forest tile in the thick of a clump is filled by trees. */
 const DENSEST_TREE_CHANCE = 0.5;
 /** Dead trees and strange growths appear within this many tiles of the ritual site. */
-const BLIGHT_RADIUS = 30;
+const BLIGHT_RADIUS = 36;
+/** Most props an island may hold, so that drawing it stays fast. */
+export const MAXIMUM_PROPS = 13000;
+/** Clutter that can be thinned without anyone missing it, the most expendable first. */
+const EXPENDABLE_PROPS: readonly PropKind[] = ['tall_grass', 'reeds', 'rock', 'bush', 'mushrooms'];
 
 interface GrowthConditions {
   tile: GridPoint;
@@ -72,7 +77,7 @@ function growTile(draft: IslandDraft, rng: Rng, conditions: GrowthConditions): v
     case Terrain.Beach:
       if (canBeFilled && rng.chance(0.02)) plantBoulder(draft, rng, tile);
       else if (rng.chance(0.07)) plantSmall(draft, rng, 'rock', tile);
-      else if (rng.chance(0.012)) plantSmall(draft, rng, 'fallen_log', tile);
+      else if (rng.chance(0.012)) plantLowWood(draft, rng, 'fallen_log', tile);
       break;
   }
   const isOutdoorsAndClear = draft.isOpenGround(tile.x, tile.y) && draft.keepWalkable[draft.index(tile.x, tile.y)] === 0;
@@ -86,7 +91,8 @@ function growForestFloor(draft: IslandDraft, rng: Rng, { tile, density }: Growth
   ];
   for (const [kind, likelihood] of undergrowth) {
     if (!rng.chance(likelihood)) continue;
-    plantSmall(draft, rng, kind, tile);
+    if (kind === 'stump' || kind === 'fallen_log') plantLowWood(draft, rng, kind, tile);
+    else plantSmall(draft, rng, kind, tile);
     return;
   }
 }
@@ -118,7 +124,15 @@ function plantTree(draft: IslandDraft, rng: Rng, kind: PropKind, tile: GridPoint
 }
 
 function plantBoulder(draft: IslandDraft, rng: Rng, tile: GridPoint): void {
-  draft.addSolidProp('boulder', tile, true, { rotation: rng.range(0, Math.PI * 2), scale: rng.range(0.7, 1.2), variant: rng.int(0, 3) });
+  const scale = rng.pick(BOULDER_SCALES);
+  if (!draft.canPlaceSolidProp('boulder', tile, 0, scale)) return;
+  draft.addSolidProp('boulder', tile, true, { rotation: rng.range(0, Math.PI * 2), scale, variant: rng.int(0, 3) });
+}
+
+/** Stumps and logs are low enough to see over but must be walked round. */
+function plantLowWood(draft: IslandDraft, rng: Rng, kind: 'stump' | 'fallen_log', tile: GridPoint): void {
+  if (!draft.canPlaceObject(tile.x, tile.y) || isBesideRoute(draft, tile)) return;
+  draft.addSolidProp(kind, tile, false, { rotation: rng.range(0, Math.PI * 2), scale: rng.range(0.85, 1), variant: rng.int(0, 3) });
 }
 
 /** Plants something underfoot. Never on roads, doorsteps or build plots. */
@@ -135,4 +149,15 @@ function isBesideRoute(draft: IslandDraft, tile: GridPoint): boolean {
     const terrain = draft.terrainAt(tile.x + step.x, tile.y + step.y);
     return terrain === Terrain.Road || terrain === Terrain.Path;
   });
+}
+
+/** Removes just enough small clutter, evenly across the island, to stay within the prop limit. */
+export function thinScenery(draft: IslandDraft, rng: Rng): void {
+  for (const kind of EXPENDABLE_PROPS) {
+    const excess = draft.props.length - MAXIMUM_PROPS;
+    if (excess <= 0) return;
+    const expendable = rng.shuffled(draft.props.filter((prop) => prop.kind === kind));
+    const removed = new Set(expendable.slice(0, excess));
+    draft.props = draft.props.filter((prop) => !removed.has(prop));
+  }
 }

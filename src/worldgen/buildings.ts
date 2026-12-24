@@ -65,10 +65,10 @@ export function stepFrom(tile: GridPoint, direction: Direction, steps: number): 
   return { x: tile.x + vector.x * steps, y: tile.y + vector.y * steps };
 }
 
-/** True when the footprint and a one-tile margin are free, dry, unclaimed land. */
-export function hasRoomFor(draft: IslandDraft, footprint: Rect): boolean {
+/** True when the footprint and a margin around it are free, dry, unclaimed land. */
+export function hasRoomFor(draft: IslandDraft, footprint: Rect, margin = 1): boolean {
   let isFree = true;
-  forEachTile(expandRect(footprint, 1), (x, y) => {
+  forEachTile(expandRect(footprint, margin), (x, y) => {
     if (!draft.isUnclaimed(x, y) || draft.coastDistance[draft.index(x, y)]! < 2) isFree = false;
   });
   return isFree;

@@ -1,6 +1,6 @@
 /* Kept games, and the tools for testing. */
 .save-slot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
-.save-slot__text { flex: 1 1 230px; min-width: 0; }
+.save-slot__text { flex: 1 1 300px; min-width: 0; }
 .save-slot__name { width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px dashed transparent; border-radius: 0; background: none; color: var(--text); font: 600 18px/1.2 var(--display); -webkit-user-select: text; user-select: text; }
 .save-slot__name:focus { outline: none; border-bottom-color: var(--accent); }
 .save-slot .button { padding: 8px 12px; }
@@ -16,7 +16,6 @@
 .debug-readout { position: absolute; top: calc(var(--edge-top) + 70px); left: var(--edge-left); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
 .debug-tag { padding: 3px 9px; border-radius: 3px; background: rgb(var(--slate) / 0.7); color: var(--accent); font-size: 13px; }
 .debug-figures { padding: 6px 9px; border-radius: 3px; background: rgb(var(--slate) / 0.7); font: 12.5px/1.45 ui-monospace, Menlo, monospace; white-space: pre; }
-.hud__debug { background: rgb(var(--slate) / 0.66); border-color: transparent; }
 @media (max-width: 700px) {
   .debug-readout { top: auto; bottom: calc(var(--edge-bottom) + 176px); }
 }

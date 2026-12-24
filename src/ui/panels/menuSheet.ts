@@ -2,6 +2,7 @@
 import { setDifficulty } from '../../sim/gameplay';
 import { element } from '../dom';
 import type { UiContext } from '../uiContext';
+import { createHowToPlaySheet } from '../tutorial/howToPlay';
 import { button, sectionHeading } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
 import { saveSlotList } from './saveSlotList';
@@ -18,6 +19,7 @@ export function createMenuSheet(ui: UiContext): Sheet {
     body: element('div', { class: 'sheet__body scroll' },
       element('div', { class: 'stack' },
         button({ label: 'Go on', kind: 'primary', class: 'button--wide', onPress: () => ui.panels.closeSheet() }),
+        button({ label: 'How to play', class: 'button--wide', onPress: () => ui.panels.openSheet(createHowToPlaySheet()) }),
         sectionHeading('Kept games'),
         element('p', { class: 'hint', text: `Time played: ${playTime(ui.game.state.playSeconds)}. Your progress is kept as you play; a slot holds a copy to come back to.` }),
         saveSlotList(ui),

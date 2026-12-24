@@ -5,7 +5,18 @@
  * Play is paused while either is up. Queued cards can be held back during a fight.
  */
 import { element, prefersReducedMotion } from '../dom';
+import { type Corner, cornerLimbs, cornerSign, cracks, runeRow } from '../ornament/ornaments';
 import { button } from './button';
+
+/** What a panel's frame is made of: signs where the player is safe, limbs where he is not. */
+export type FrameOrnament = 'signs' | 'limbs';
+const CORNERS: Record<FrameOrnament, readonly Corner[]> = {
+  signs: ['top-left', 'top-right', 'bottom-left', 'bottom-right'], limbs: ['top-left', 'bottom-right'],
+};
+
+function frameArt(ornament: FrameOrnament): SVGSVGElement[] {
+  return [...CORNERS[ornament].map(ornament === 'signs' ? cornerSign : cornerLimbs), cracks()];
+}
 
 export interface Sheet {
   /** Identifies the sheet, so its button can toggle it. */
@@ -16,6 +27,8 @@ export interface Sheet {
   /** Goes in the title row, between the title and the close button: usually tabs. */
   toolbar?: HTMLElement;
   body: HTMLElement;
+  /** Limbs unless said otherwise. */
+  ornament?: FrameOrnament;
   onClose?: () => void;
 }
 
@@ -23,6 +36,8 @@ export interface Card {
   label: string;
   className?: string;
   content: HTMLElement;
+  /** Limbs unless said otherwise. */
+  ornament?: FrameOrnament;
   /** Whether Escape puts it away. */
   isDismissible: boolean;
   /** Whether a tap outside does too. Off for anything to be read, which a stray tap must not lose. */
@@ -79,7 +94,7 @@ export class PanelHost {
     element('header', { class: 'sheet__header' },
       element('h2', { class: 'sheet__title', text: sheet.title }), sheet.toolbar,
       button({ label: 'Close', icon: 'close', iconOnly: true, kind: 'quiet', class: 'sheet__close', onPress: () => this.closeSheet() })),
-    sheet.body);
+    sheet.ornament === 'signs' && runeRow(), sheet.body, ...frameArt(sheet.ornament ?? 'limbs'));
     this.sheetLayer.append(element('div', { class: 'scrim', onClick: () => this.closeSheet() }), frame);
     frame.focus({ preventScroll: true });
   }
@@ -178,7 +193,7 @@ export class PanelHost {
       this.card = card;
       const frame = element('section', {
         class: `card ${card.className ?? ''}`.trim(), attributes: { role: 'dialog', 'aria-label': card.label, tabindex: '-1' },
-      }, card.content);
+      }, card.content, ...frameArt(card.ornament ?? 'limbs'));
       const scrim = element('div', { class: 'scrim scrim--dark', onClick: () => { if (card.closesOnOutsideTap) this.closeCard(); } });
       frame.inert = true;
       window.setTimeout(() => { frame.inert = false; frame.focus({ preventScroll: true }); }, SETTLING_MILLISECONDS);

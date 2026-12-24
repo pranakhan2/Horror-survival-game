@@ -14,7 +14,9 @@ export const storyTab: DebugTab = (ui, redraw) => {
   const tool = toolButtons(ui, redraw);
   const incidents = story.incidents();
   const checkpoints = story.checkpoints();
+  const templates = story.questTemplates();
   let incident = incidents[0]?.id ?? '';
+  let template = templates[0]?.id ?? '';
 
   const questRow = (quest: QuestState): HTMLElement => element('li', { class: 'debug__entry' },
     element('h4', { text: quest.title }),
@@ -24,7 +26,7 @@ export const storyTab: DebugTab = (ui, redraw) => {
   const personRow = (survivor: SurvivorState): HTMLElement => element('li', { class: 'debug__entry' },
     element('h4', { text: survivor.name }),
     element('p', { class: 'hint', text: `${PROFESSION_NAMES[survivor.profession]}. ${STATUS_NAMES[survivor.status]}. Trust ${Math.round(survivor.trust)}.` }),
-    buttonRow(tool('Recruit', () => story.recruit(survivor.id)), tool('Offer a quest', () => story.offerQuest(survivor.id)),
+    buttonRow(tool('Recruit', () => story.recruit(survivor.id)), tool('Offer a quest', () => story.offerQuest({ survivorId: survivor.id })),
       ...TRUST_STEPS.map((trust) => tool(`Trust ${trust}`, () => story.setTrust(survivor.id, trust)))));
 
   return element('div', { class: 'stack debug__tab' },
@@ -37,5 +39,8 @@ export const storyTab: DebugTab = (ui, redraw) => {
     group('Quests under way', element('ul', {}, ...state.quests.filter((quest) => quest.status === 'active').map(questRow))),
     incidents.length > 0 && group('Incidents',
       buttonRow(dropDown('Incident', incidents, incident, (chosen) => { incident = chosen; }), tool('Make it happen', () => story.triggerIncident(incident)))),
+    group('Ask for a favour',
+      buttonRow(dropDown('Quest', templates, template, (chosen) => { template = chosen; }), tool('Have it offered', () => story.offerQuest({ templateId: template }))),
+      element('p', { class: 'hint', text: 'The offer waits in conversation with whoever can ask for it.' })),
     group('People', element('ul', {}, ...state.survivors.map(personRow))));
 };

@@ -21,7 +21,7 @@ export const OPPOSED_TRAITS: readonly (readonly [Trait, Trait])[] = [
 export const PROFESSION_LABELS: Record<SurvivorProfession, string> = {
   fisher: 'fisher', doctor: 'doctor', mechanic: 'mechanic', priest: 'minister', farmer: 'farmer',
   shopkeeper: 'shopkeeper', teacher: 'schoolteacher', constable: 'constable',
-  lighthouse_keeper: 'lighthouse keeper', publican: 'publican', drifter: 'drifter', ex_cultist: 'former congregant',
+  lighthouse_keeper: 'lighthouse keeper', publican: 'publican', drifter: 'drifter', ex_cultist: 'former chapel member',
 };
 
 /** First sentence of a history: what they did and how they came to be at {site}. */

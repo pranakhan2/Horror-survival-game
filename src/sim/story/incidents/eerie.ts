@@ -40,7 +40,7 @@ function fireside(ctx: SimContext): SurvivorState[] {
 
 export const EERIE_INCIDENTS: readonly Incident[] = [
   {
-    id: 'whispers', mood: 'eerie',
+    id: 'whispers', mood: 'eerie', mayPrecedeHouse: true,
     weight: (ctx) => (isNight(ctx.state) ? 6 : 2),
     run(ctx) {
       changeSanity(ctx, WHISPER_SANITY);
@@ -50,7 +50,7 @@ export const EERIE_INCIDENTS: readonly Incident[] = [
     },
   },
   {
-    id: 'footprints', mood: 'eerie',
+    id: 'footprints', mood: 'eerie', mayPrecedeHouse: true,
     weight: (ctx) => (isInsideHome(ctx, ctx.state.player.tile) ? 0 : 5),
     run(ctx) {
       changeSanity(ctx, FOOTPRINT_SANITY);
@@ -60,7 +60,7 @@ export const EERIE_INCIDENTS: readonly Incident[] = [
     },
   },
   {
-    id: 'distant_bell', mood: 'eerie',
+    id: 'distant_bell', mood: 'eerie', mayPrecedeHouse: true,
     weight: () => 3,
     run(ctx) {
       tell(ctx, 'distant_bell', {}, 'event');
@@ -80,10 +80,12 @@ export const EERIE_INCIDENTS: readonly Incident[] = [
     },
   },
   {
-    id: 'washed_ashore', mood: 'quiet',
+    id: 'washed_ashore', mood: 'quiet', mayPrecedeHouse: true,
     weight: (ctx) => (shoreContainers(ctx).length > 0 ? 4 : 0),
     run(ctx) {
-      const container = ctx.rng.pick(shoreContainers(ctx));
+      const candidates = shoreContainers(ctx);
+      if (candidates.length === 0) return false;
+      const container = ctx.rng.pick(candidates);
       stowInContainer(ctx, container.id, ctx.rng.pick(JETSAM));
       tell(ctx, 'washed_ashore', { site: siteName(siteById(ctx, container.siteId)) }, 'event');
       return true;
@@ -100,10 +102,9 @@ export const EERIE_INCIDENTS: readonly Incident[] = [
   },
   {
     id: 'dream', mood: 'quiet',
-    // Only once the player knows what he is looking for, and has nowhere left to look.
+    // Only once the player knows what he is looking for.
     weight: (ctx) => (['the_study', 'gathering'].includes(ctx.state.storyteller.mainStoryStage)
-      && unknownFragments(ctx).length > 0
-      && !ctx.state.quests.some((q) => q.templateId === 'main:fragment' && q.status === 'active') ? 9 : 0),
+      && unknownFragments(ctx).length > 0 ? 3 : 0),
     run(ctx) {
       const container = unknownFragments(ctx)[0];
       if (!container) return false;
@@ -116,6 +117,7 @@ export const EERIE_INCIDENTS: readonly Incident[] = [
     id: 'fireside_tale', mood: 'quiet',
     weight: (ctx) => (isPlayerAtBase(ctx) && fireside(ctx).length > 0 ? (isNight(ctx.state) ? 9 : 3) : 0),
     run(ctx) {
+      if (fireside(ctx).length === 0) return false;
       changeSanity(ctx, FIRESIDE_SANITY);
       changeHouseholdMorale(ctx, MORALE.tale);
       tell(ctx, 'fireside_tale', personSlots(ctx.rng.pick(fireside(ctx))), 'person');

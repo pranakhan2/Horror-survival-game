@@ -4,7 +4,9 @@ import type { MonsterKind } from '../../../content/ids';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
 import { spawnMonster } from '../../gameplay/monsters';
-import { dayNumber, isNight, livingMonsters } from '../../queries';
+import { isNight, livingMonsters } from '../../queries';
+import { daysAtHouse } from '../base/settled';
+import { isFirstFightPending } from '../firstFight';
 import { FLAGS, flagFor, flagNumber, flagSet } from '../flags';
 import { distanceFromHome, randomTileAround } from '../places';
 import { raiseTension } from '../tension';
@@ -14,7 +16,9 @@ import {
 } from '../tuning';
 import { Incident, tell } from './types';
 
-/** Kinds that travel together, the day they start to be seen abroad, and how many come. */
+/** While the one easy fight is still to come, nothing worse is loosed for this many days at the house. */
+const DAYS_KEPT_FOR_FIRST_FIGHT = 2;
+/** Kinds that travel together, the day at the house on which they start to be seen abroad, and how many come. */
 const PARTIES: readonly { kind: MonsterKind; fromDay: number; min: number; max: number; weight: number }[] = [
   { kind: 'fogwalker', fromDay: 1, min: 1, max: 3, weight: 6 },
   { kind: 'gaunt_hound', fromDay: 2, min: 2, max: 3, weight: 4 },
@@ -35,9 +39,10 @@ function isUnprotected(ctx: SimContext, tile: GridPoint): boolean {
     flagSet(ctx.state, flagFor.shrineCleansed(site.id)) && distance(site.centre, tile) <= SHRINE_PROTECTION_RADIUS);
 }
 
-/** The island before the house is reached, and the whole first day, are left to dread rather than danger. */
+/** The island before the house is reached, and the first day there, are left to dread rather than danger. */
 function isTooSoon(ctx: SimContext): boolean {
-  return !ctx.state.base.established || dayNumber(ctx.state) < 2;
+  const days = daysAtHouse(ctx);
+  return days < 1 || (days < DAYS_KEPT_FOR_FIRST_FIGHT && isFirstFightPending(ctx));
 }
 
 /** How many set out together: more as the days go by, fewer on gentler difficulties, always at least one. */
@@ -57,7 +62,7 @@ export const PRESSURE_INCIDENTS: readonly Incident[] = [
     },
     run(ctx) {
       const { rng, state } = ctx;
-      const day = dayNumber(state);
+      const day = daysAtHouse(ctx) + 1;
       const party = rng.pickWeighted(PARTIES.filter((p) => p.fromDay <= day), (p) => p.weight);
       const meetingPoint = randomTileAround(ctx, rng, state.player.tile, WANDERER_DISTANCE, (tile) => isUnprotected(ctx, tile));
       if (!meetingPoint) return false;
@@ -75,7 +80,7 @@ export const PRESSURE_INCIDENTS: readonly Incident[] = [
   {
     id: 'fog_surge', mood: 'pressure',
     weight(ctx) {
-      if (flagNumber(ctx.state, FLAGS.fogSurgeUntil) > ctx.state.clockMinutes) return 0;
+      if (isTooSoon(ctx) || flagNumber(ctx.state, FLAGS.fogSurgeUntil) > ctx.state.clockMinutes) return 0;
       return flagSet(ctx.state, FLAGS.lighthouseLit) ? 1.5 : 4;
     },
     run(ctx) {

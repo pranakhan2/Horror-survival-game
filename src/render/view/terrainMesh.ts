@@ -144,8 +144,7 @@ export function createTerrain(
   for (let chunkY = 0; chunkY < island.size; chunkY += CHUNK_TILES) {
     for (let chunkX = 0; chunkX < island.size; chunkX += CHUNK_TILES) {
       const mesh = new THREE.Mesh(createChunkGeometry(chunkX, chunkY, island, ground, painter), material);
-      mesh.receiveShadow = true;
-      mesh.castShadow = true;
+      mesh.receiveShadow = true; // but casts none: its own shading already shows every slope, and the extra pass is costly
       terrain.add(mesh);
     }
   }

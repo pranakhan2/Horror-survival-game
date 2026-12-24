@@ -12,7 +12,7 @@ import { flameFlicker } from './lampGlow';
 import type { LightPool } from './lampGlow';
 import { latticeHash, smoothstep } from './maths';
 
-const FLAMES_PER_TILE = 9;
+const FLAMES_PER_TILE = 14;
 const EMBERS_PER_TILE = 3;
 const SMOKE_PER_TILE = 2;
 /** Seconds for a fire to catch, or to die down once its tile is left out. */
@@ -82,9 +82,9 @@ export class GroundFire {
       const life = cycle(i, 0.55 + 0.4 * chance(i, 4));
       const spot = spotFor(i, 0.78);
       spot.x += Math.sin(time * 5 + i * 2) * 0.04 * life;
-      spot.y += 0.08 + life * (0.45 + 0.35 * chance(i, 5));
-      const size = 0.27 * (1 - life * 0.75) * strength;
-      const opacity = 0.8 * smoothstep(0, 0.12, life) * (1 - life) * strength;
+      spot.y += 0.08 + life * (0.6 + 0.5 * chance(i, 5));
+      const size = 0.44 * (1 - life * 0.75) * strength;
+      const opacity = 0.95 * smoothstep(0, 0.12, life) * (1 - life * life) * strength;
       sprites.add(spot, size, i % 3 === 0 ? this.core : this.tongue, opacity, 'glow');
     }
     for (let i = 0; i < EMBERS_PER_TILE; i++) {
@@ -92,7 +92,7 @@ export class GroundFire {
       const spot = spotFor(i + 20, 0.6);
       spot.x += Math.sin(time * 2 + i * 3) * 0.15 * life;
       spot.y += 0.2 + life * 1.5;
-      sprites.add(spot, 0.035, this.core, (1 - life) * strength, 'glow');
+      sprites.add(spot, 0.05, this.core, (1 - life) * strength, 'glow');
     }
     for (let i = 0; i < SMOKE_PER_TILE; i++) {
       const life = cycle(i + 40, 2.2);

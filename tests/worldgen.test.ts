@@ -6,11 +6,15 @@ import { distance, tileIndex } from '../src/core/grid';
 import { ContainerSpot, DeviceSpot, IslandData, Terrain } from '../src/world/types';
 import { generateIsland } from '../src/worldgen';
 import { findReachableTiles, hasReachableNeighbour } from '../src/worldgen/repair';
+import { doorstep } from '../src/worldgen/buildings';
+import { VEHICLE_FOOTPRINT, footprintTiles } from '../src/worldgen/footprints';
+import { traceMainRoad } from '../src/worldgen/mainRoad';
 import { findIslandProblems } from '../src/worldgen/validate';
+import { MINIMUM_MAIN_STREET_LAMPS, MINIMUM_MAIN_STREET_LENGTH, countStreetLamps, findMainStreet } from '../src/worldgen/validateStreets';
 
 const SEEDS = ['marrow', 'innsmouth', 'kingsport', 'devil-reef', 'arkham', '1928', '', 'fog', 'third-oath', 'dunwich'];
 /** Generous, to allow for slow or busy test machines. */
-const MAXIMUM_GENERATION_MILLISECONDS = 1500;
+const MAXIMUM_GENERATION_MILLISECONDS = 8000;
 
 const containersOf = (island: IslandData): ContainerSpot[] =>
   island.interactables.filter((spot): spot is ContainerSpot => spot.type === 'container');
@@ -55,9 +59,9 @@ describe.each(SEEDS)('island for seed "%s"', (seed) => {
     }
   });
 
-  it('is ringed by at least six tiles of deep water', () => {
+  it('is ringed by at least eight tiles of deep water', () => {
     for (let along = 0; along < size; along++) {
-      for (let inward = 0; inward < 6; inward++) {
+      for (let inward = 0; inward < 8; inward++) {
         const edgeTiles = [[along, inward], [along, size - 1 - inward], [inward, along], [size - 1 - inward, along]] as const;
         for (const [x, y] of edgeTiles) expect(island.terrain[tileIndex(size, x, y)]).toBe(Terrain.DeepWater);
       }
@@ -91,12 +95,42 @@ describe.each(SEEDS)('island for seed "%s"', (seed) => {
     expect(clearNeighbours.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('puts the family home on the far side of the island from the dock', () => {
-    const dock = island.sites[island.landmarks.ferryDock]!.centre;
-    const home = island.sites[island.landmarks.familyHome]!.centre;
+  it('parks a solid car beside the player, leaving the way to the shore open', () => {
+    const { x, y, rotation } = island.playerCar;
+    const covered = footprintTiles(VEHICLE_FOOTPRINT, x, y, rotation);
+    expect(covered).toHaveLength(3);
+    for (const tile of covered) {
+      expect(island.blocked[tileOf(tile)]).toBe(1);
+      expect(island.opaque[tileOf(tile)]).toBe(0);
+      expect(island.terrain[tileOf(tile)]).toBe(Terrain.Planks);
+      expect(tile).not.toEqual(island.playerStart);
+    }
+    expect(distance({ x: x - 0.5, y: y - 0.5 }, island.playerStart)).toBeLessThanOrEqual(2);
+    expect(Math.abs(Math.sin(rotation * 2))).toBeLessThan(1e-9);
+    expect(island.blocked[tileOf(island.playerStart)]).toBe(0);
+  });
+
+  it('leads by road from the dock through the town to a distant family home', () => {
     const village = island.sites[island.landmarks.village]!.centre;
-    expect(distance(dock, home)).toBeGreaterThan(75);
-    expect(distance(dock, home)).toBeGreaterThan(distance(dock, village));
+    const home = doorstep(island.buildings[island.familyHomeBuildingId]!);
+    const road = traceMainRoad(island, island.playerStart, village, home);
+    expect(road).not.toBeNull();
+    expect(road!.length).toBeGreaterThanOrEqual(100);
+    expect(road!.length).toBeLessThanOrEqual(200);
+  });
+
+  it('has a proper Main Street with sidewalks and street lamps', () => {
+    const street = findMainStreet(island)!;
+    expect(street.to - street.from + 1).toBeGreaterThanOrEqual(MINIMUM_MAIN_STREET_LENGTH);
+    expect(countStreetLamps(island, street)).toBeGreaterThanOrEqual(MINIMUM_MAIN_STREET_LAMPS);
+  });
+
+  it('hides one ritual fragment in each of the four chapter locations', () => {
+    const places = containersOf(island)
+      .filter((spot) => spot.guaranteed.some((entry) => entry.item === 'ritual_fragment'))
+      .map((spot) => (spot.buildingId === null ? island.sites[spot.siteId]!.kind : island.buildings[spot.buildingId]!.kind));
+    expect(places.sort()).toEqual(['crypt', 'lighthouse', 'marsh_shrine', 'shipwreck']);
+    expect(island.sites.filter((site) => site.kind === 'marsh_shrine')).toHaveLength(3);
   });
 
   it('makes the ritual site the most dangerous place', () => {
@@ -104,13 +138,20 @@ describe.each(SEEDS)('island for seed "%s"', (seed) => {
     for (const site of island.sites) if (site !== ritualSite) expect(site.danger).toBeLessThan(ritualSite.danger);
   });
 
-  it('keeps roads, paths and planks clear of scenery', () => {
-    const interactableTiles = new Set(island.interactables.map((spot) => tileOf(spot.tile)));
-    const lampTiles = new Set(island.props.filter((prop) => prop.kind === 'lamppost').map(tileOf));
+  it('keeps paths and planks clear of scenery', () => {
+    const allowedTiles = new Set(island.interactables.map((spot) => tileOf(spot.tile)));
+    for (const lamp of island.props.filter((prop) => prop.kind === 'lamppost')) allowedTiles.add(tileOf(lamp));
+    for (const tile of footprintTiles(VEHICLE_FOOTPRINT, island.playerCar.x, island.playerCar.y, island.playerCar.rotation)) {
+      allowedTiles.add(tileOf(tile));
+    }
+    for (const ramp of devicesOf(island, 'ferry_ramp')) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        allowedTiles.add(tileIndex(size, ramp.tile.x + dx, ramp.tile.y + dy));
+      }
+    }
     for (let tile = 0; tile < size * size; tile++) {
-      const terrain = island.terrain[tile];
-      const isRoute = terrain === Terrain.Road || terrain === Terrain.Path || terrain === Terrain.Planks;
-      if (isRoute && island.blocked[tile] === 1) expect(interactableTiles.has(tile) || lampTiles.has(tile)).toBe(true);
+      const isFootway = island.terrain[tile] === Terrain.Path || island.terrain[tile] === Terrain.Planks;
+      if (isFootway && island.blocked[tile] === 1) expect(allowedTiles.has(tile)).toBe(true);
     }
   });
 
@@ -160,13 +201,36 @@ describe.each(SEEDS)('island for seed "%s"', (seed) => {
     expect([...island.runeOrder].sort()).toEqual([0, 1, 2, 3, 4]);
   });
 
-  it('never puts a guaranteed item behind a lock', () => {
+  it('never padlocks a container that holds a guaranteed item', () => {
     const holders = containersOf(island).filter((spot) => spot.guaranteed.length > 0);
-    for (const holder of holders) expect(holder.lock).toBeNull();
+    // Only the chapters' own code locks are allowed; their chains are checked by the validator.
+    for (const holder of holders) expect(holder.lock?.type).not.toBe('key');
   });
 });
 
 describe('findIslandProblems', () => {
+  it('notices a car that can be walked through and an invisible wall', () => {
+    const island = generateIsland('marrow');
+    island.blocked[tileIndex(island.size, Math.floor(island.playerCar.x), Math.floor(island.playerCar.y))] = 0;
+    const grass = island.terrain.findIndex((terrain, tile) => terrain === Terrain.Grass && island.blocked[tile] === 0);
+    island.blocked[grass] = 1;
+    const problems = findIslandProblems(island);
+    expect(problems.some((problem) => problem.includes('car can be walked through'))).toBe(true);
+    expect(problems.some((problem) => problem.startsWith('something invisible blocks'))).toBe(true);
+  });
+
+  it('notices a gap in the main road', () => {
+    const island = generateIsland('marrow');
+    const { x, y } = island.sites[island.landmarks.village]!.centre;
+    for (let row = y - 3; row <= y + 3; row++) {
+      for (let column = x - 60; column <= x + 60; column++) {
+        const tile = tileIndex(island.size, column, row);
+        if (island.terrain[tile] === Terrain.Road) island.terrain[tile] = Terrain.Grass;
+      }
+    }
+    expect(findIslandProblems(island)).not.toEqual([]);
+  });
+
   it('notices when a key is locked behind itself', () => {
     const island = generateIsland('marrow');
     const church = island.buildings.find((building) => building.kind === 'church')!;

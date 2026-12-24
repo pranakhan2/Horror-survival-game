@@ -4,6 +4,7 @@
  * own file; this one only wires them together and sets the order of a frame.
  */
 import * as THREE from 'three';
+import { SEA_LEVEL } from '../../world/types';
 import type { IslandData } from '../../world/types';
 import type { ModelLibrary, WorldView } from '../api';
 import { Atmosphere } from './atmosphere';
@@ -195,7 +196,7 @@ export function createWorldView(
       picker.pick(screenX, screenY, viewport, rig.tilesAcross / viewport.width, insideBuildingId),
 
     project(x, y, heightAboveGround = 0) {
-      const point = new THREE.Vector3(x, ground.surfaceAt(x, y) + heightAboveGround, y).project(rig.camera);
+      const point = new THREE.Vector3(x, Math.max(ground.surfaceAt(x, y), SEA_LEVEL) + heightAboveGround, y).project(rig.camera);
       const visible = Math.abs(point.x) <= 1 && Math.abs(point.y) <= 1 && point.z < 1;
       return { x: ((point.x + 1) / 2) * viewport.width, y: ((1 - point.y) / 2) * viewport.height, visible };
     },

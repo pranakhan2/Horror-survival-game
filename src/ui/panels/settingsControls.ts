@@ -3,7 +3,7 @@ import { QUALITY_LEVELS, type SettingsStore } from '../../app/settings';
 import type { RenderQuality } from '../../render/view';
 import { DIFFICULTY_LEVELS, DIFFICULTY_SETTINGS, type DifficultyLevel } from '../../sim/difficulty';
 import { element, fillWith } from '../dom';
-import { sectionHeading, segmentedChoice, slider, toggle } from '../widgets/button';
+import { button, sectionHeading, segmentedChoice, slider, toggle } from '../widgets/button';
 
 const QUALITY_NAMES: Record<RenderQuality, string> = { high: 'High', medium: 'Medium', low: 'Low' };
 
@@ -14,11 +14,20 @@ export function deviceSettings(settings: SettingsStore): HTMLElement {
     sectionHeading('Picture'),
     segmentedChoice(QUALITY_LEVELS.map((id) => ({ id, label: QUALITY_NAMES[id] })), settings.current.quality, (quality) => { settings.update({ quality }); draw(); }),
     element('p', { class: 'hint', text: 'Lower this if the fog moves in jerks.' }),
+    toggle('Unsettling interface effects', settings.current.unsettlingEffects, (unsettlingEffects) => settings.update({ unsettlingEffects })),
+    element('p', { class: 'hint', text: 'As sanity falls, the buttons and frames begin to play tricks. Nothing shown is ever wrong for longer than a blink.' }),
     sectionHeading('Sound'),
     slider('Everything', settings.current.masterVolume, (masterVolume) => settings.update({ masterVolume })),
     slider('Sea and weather', settings.current.ambienceVolume, (ambienceVolume) => settings.update({ ambienceVolume })),
     slider('Nearer things', settings.current.effectsVolume, (effectsVolume) => settings.update({ effectsVolume })),
     slider('Music', settings.current.musicVolume, (musicVolume) => settings.update({ musicVolume })),
+    sectionHeading('Tutorial'),
+    toggle('Tutorial hints', settings.current.tutorialHints, (tutorialHints) => settings.update({ tutorialHints })),
+    element('div', { class: 'actions' }, button({
+      label: settings.current.lessonsLearned.length > 0 ? 'Replay the tutorial' : 'The tutorial will start from the beginning',
+      disabled: settings.current.lessonsLearned.length === 0,
+      onPress: () => { settings.update({ lessonsLearned: [], tutorialHints: true }); draw(); },
+    })),
     sectionHeading('Testing'),
     toggle('Debug mode', settings.isDebugging, (debugMode) => settings.update({ debugMode })));
   draw();

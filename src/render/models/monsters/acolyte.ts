@@ -21,10 +21,10 @@ export function sculptAcolyte(lookIndex: number): RigTemplate {
   rig.joint('hips', BODY_JOINT, [0, 0.5, 0]);
   rig.joint('robe', 'hips', [0, 0.08, 0], (sculptor) => sculptRobeSkirt(sculptor, robe));
   rig.joint('torso', 'hips', [0, 0.06, 0], (sculptor) => {
-    sculptor.lathe([[0.15, -0.02], [0.155, 0.14], [0.17, 0.27], [0.12, 0.37]], 8, robe, { stretch: [1.05, 0.8], wobble: 0.006 });
+    sculptor.lathe([[0.15, -0.02], [0.155, 0.14], [0.17, 0.27], [0.12, 0.37]], 12, robe, { stretch: [1.05, 0.8], wobble: 0.004, isSmooth: true });
     sculptor.lump([0.14, 0.1, 0.1], robe, { at: [0, 0.3, -0.06] }); // the hunch
     // Mantle over the shoulders and a rope girdle
-    sculptor.lathe([[0.235, 0], [0.19, 0.1], [0.08, 0.16]], 8, PALETTE.cultRobeDark, { at: [0, 0.23, 0], stretch: [1.02, 0.85], wobble: 0.01 });
+    sculptor.lathe([[0.235, 0], [0.19, 0.1], [0.08, 0.16]], 12, PALETTE.cultRobeDark, { at: [0, 0.23, 0], stretch: [1.02, 0.85], wobble: 0.008, isSmooth: true });
     sculptor.lathe([[0.165, 0], [0.165, 0.03]], 8, PALETTE.rope, { at: [0, 0.0, 0], stretch: [1.05, 0.82] });
     sculptor.strut([0.05, 0.01, 0.135], [0.07, -0.26, 0.17], 0.012, 0.01, PALETTE.rope, { sides: 3 });
     if (isAdorned) {
@@ -36,17 +36,27 @@ export function sculptAcolyte(lookIndex: number): RigTemplate {
 
   for (const [side, sign] of SIDES) {
     rig.joint(`${side}UpperArm`, 'torso', [sign * 0.18, 0.29, 0], (sculptor) => {
-      sculptor.lump([0.068, 0.062, 0.066], robe);
-      sculptor.tube(0.062, 0.062, 0.2, 6, robe, { at: [0, -0.2, 0] });
+      sculptor.lathe([[0.03, -0.235], [0.056, -0.2], [0.06, -0.08], [0.064, 0], [0.05, 0.04], [0.02, 0.056]], 8, robe, { isSmooth: true, wobble: 0.003 });
     }, [-0.35, 0, sign * 0.2]);
     rig.joint(`${side}Forearm`, `${side}UpperArm`, [0, -0.2, 0], (sculptor) => {
-      sculptor.tube(0.092, 0.058, 0.19, 6, robe, { at: [0, -0.19, 0], wobble: 0.006 }); // bell sleeve
-      sculptor.tube(0.026, 0.03, 0.12, 5, PALETTE.skin[4], { at: [0, -0.24, 0] });
-      sculptor.lump([0.034, 0.042, 0.038], PALETTE.skin[4], { at: [0, -0.26, 0] });
-      if (side === 'right') sculptBoatHook(sculptor);
+      sculptor.lathe([[0.094, -0.19], [0.068, -0.11], [0.056, 0], [0.034, 0.034]], 9, robe, { isSmooth: true, wobble: 0.005 }); // bell sleeve
+      sculptor.lathe([[0.022, -0.245], [0.028, -0.12]], 7, PALETTE.skin[4], { isSmooth: true });
+      sculptGraspingHand(sculptor, sign);
     }, [-0.55, 0, 0]);
   }
+  rig.joint('hook', 'rightForearm', [0, -0.27, 0], sculptBoatHook, [1.15, 0, 0]);
   return rig;
+}
+
+/** Long-fingered and closed: round the haft on the right, upon nothing on the left. */
+function sculptGraspingHand(sculptor: Sculptor, sign: number): void {
+  const skin = PALETTE.skin[4];
+  sculptor.lathe([[0.02, -0.3], [0.034, -0.275], [0.03, -0.25], [0.02, -0.235]], 7, skin, { stretch: [0.62, 1], isSmooth: true });
+  for (let finger = 0; finger < 4; finger++) {
+    const z = (finger - 1.5) * 0.015;
+    sculptor.limb([[0, -0.29, z], [-sign * 0.022, -0.305, z], [-sign * 0.036, -0.278, z]], 0.008, 0.005, skin, { sides: 3 });
+  }
+  sculptor.limb([[0, -0.255, 0.026], [-sign * 0.022, -0.27, 0.036]], 0.009, 0.005, skin, { sides: 3 });
 }
 
 function sculptRobeSkirt(sculptor: Sculptor, robe: number): void {
@@ -72,7 +82,7 @@ function sculptRobeSkirt(sculptor: Sculptor, robe: number): void {
 function sculptHoodedHead(sculptor: Sculptor, isAdorned: boolean): void {
   const hood = PALETTE.cultRobeDark;
   // A cowl drawn forward to a point, with nothing visible but a chin
-  sculptor.lathe([[0.1, -0.03], [0.118, 0.06], [0.112, 0.14], [0.06, 0.22], [0, 0.26]], 8, hood, { stretch: [0.95, 1.1], at: [0, 0, -0.02], wobble: 0.005 });
+  sculptor.lathe([[0.1, -0.03], [0.118, 0.06], [0.112, 0.14], [0.06, 0.22], [0, 0.26]], 12, hood, { stretch: [0.95, 1.1], at: [0, 0, -0.02], wobble: 0.003, isSmooth: true });
   sculptor.lump([0.07, 0.085, 0.05], PALETTE.monsterDark, { at: [0, 0.075, 0.075], wobble: 0.003 });
   // A pale band along the edge of the cowl frames the darkness where a face should be
   for (const side of [-1, 1]) {
@@ -90,13 +100,11 @@ function sculptHoodedHead(sculptor: Sculptor, isAdorned: boolean): void {
 
 /** Held in the right fist, hook uppermost. */
 function sculptBoatHook(sculptor: Sculptor): void {
-  sculptor.within({ at: [0, -0.26, 0], turn: [1.15, 0, 0] }, () => {
-    sculptor.strut([0, -0.32, 0], [0, 0.62, 0], 0.015, 0.014, PALETTE.woodPale);
-    const steel = { surface: 'gloss' } as const;
-    sculptor.tube(0.02, 0.02, 0.08, 5, PALETTE.metalDark, { at: [0, 0.57, 0], ...steel });
-    sculptor.strut([0, 0.63, 0], [0, 0.75, 0], 0.014, 0.003, PALETTE.metalPale, steel);
-    sculptor.limb([[0, 0.62, 0], [0, 0.69, 0.055], [0, 0.65, 0.115], [0, 0.57, 0.1]], 0.014, 0.004, PALETTE.metalPale, steel);
-  });
+  sculptor.strut([0, -0.32, 0], [0, 0.62, 0], 0.015, 0.014, PALETTE.woodPale);
+  const steel = { surface: 'gloss' } as const;
+  sculptor.tube(0.02, 0.02, 0.08, 5, PALETTE.metalDark, { at: [0, 0.57, 0], ...steel });
+  sculptor.strut([0, 0.63, 0], [0, 0.75, 0], 0.014, 0.003, PALETTE.metalPale, steel);
+  sculptor.limb([[0, 0.62, 0], [0, 0.69, 0.055], [0, 0.65, 0.115], [0, 0.57, 0.1]], 0.014, 0.004, PALETTE.metalPale, steel);
 }
 
 /** Motion happens in held beats with quick jerks between, like a film missing frames. */
@@ -162,7 +170,8 @@ export function poseAcolyte(rig: Rig, animation: AnimationName, time: number): v
       rig.turn('torso', over * 1.15, over * 0.4, over * 0.25);
       rig.turn('head', over * 0.55 - sink * 0.3, 0, over * 0.5);
       rig.turn('leftUpperArm', -over * 1.4, 0, over * 0.6);
-      rig.turn('rightUpperArm', -over * 1.0 - 0.1, 0, -over * 0.7);
+      rig.turn('rightUpperArm', -over * 2.35 - 0.1, 0, -over * 0.2);
+      rig.turn('hook', -over * 1.4, 0, -over * 0.3); // slips flat on the ground beside the hand
       rig.turn('rightForearm', over * 0.3);
       rig.move(BODY_JOINT, 0, 0, -over * 0.12);
       break;

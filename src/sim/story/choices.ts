@@ -2,22 +2,27 @@
  * Decisions put to the player at certain devices, as plain buttons: what is on
  * offer where he stands, and what comes of it.
  */
-import { CHOICE_LABELS, CHOICE_REFUSALS, HIEROPHANT_STANDS, SHRINE_CLEANSED, SHRINE_ROBBED } from '../../content/text/storyText';
+import { CHOICE_LABELS, CHOICE_REFUSALS, DEVICE_LINES, HIEROPHANT_STANDS, SHRINE_CLEANSED, SHRINE_ROBBED } from '../../content/text/storyText';
 import type { ItemStack } from '../../content/defs';
 import type { DeviceSpot } from '../../world/types';
 import type { SimContext } from '../context';
 import { spawnMonster } from '../gameplay/monsters';
-import { countItem, hasItems } from '../inventory';
+import { hasItems } from '../inventory';
 import { livingMonsters } from '../queries';
-import { activate, hierophantBars, isActivated } from './devices';
+import { activate, hierophantBars, isActivated, isHierophantAlive } from './deviceState';
 import { IntentResult, OK, changeSanity, giveItems, refuse, takeFromPack } from './effects';
 import { endAsEscape, endAsSeal, endAsSea } from './endings';
 import { FLAGS, flagFor, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
-import { showCard } from './mainStory';
-import { deviceById, isWithinReach } from './places';
+import { showCard } from './cards';
+import { fill, siteName } from './phrases';
+import { deviceById, isWithinReach, siteById } from './places';
+import { assembleSeal, assemblyRefusal } from './seal';
 import { household } from './survivors';
-import { DEVICE_REACH, FRAGMENTS_NEEDED, JOIN_THE_FOG_SANITY, SANITY } from './tuning';
+import { chapterQuest } from './chapters/index';
+import { chapterLayouts } from './chapters/layout';
+import { nextShrine } from './chapters/steps';
+import { DEVICE_REACH, JOIN_THE_FOG_SANITY, SANITY } from './tuning';
 
 export interface StoryChoice {
   id: string;
@@ -40,6 +45,7 @@ function openChoices(ctx: SimContext): ChoiceId[] {
   const device = activeDevice(ctx);
   if (!device || ctx.state.combat || ctx.state.ending) return [];
   const possible: Partial<Record<DeviceSpot['kind'], readonly ChoiceId[]>> = {
+    uncle_desk: ['assemble_seal'],
     ritual_altar: ['perform_ritual', 'face_hierophant', 'accept_fog'],
     ferry_ramp: ['leave_with_residents', 'leave_alone'],
     shrine: ['cleanse_shrine', 'take_offering'],
@@ -50,6 +56,7 @@ function openChoices(ctx: SimContext): ChoiceId[] {
 /** Carries out one of the choices on offer. */
 export function chooseStoryChoice(ctx: SimContext, id: string): IntentResult {
   switch (id) {
+    case 'assemble_seal': return attempt(ctx, 'assemble_seal', 'uncle_desk', () => assembleSeal(ctx));
     case 'perform_ritual': return performRitual(ctx);
     case 'face_hierophant': return faceHierophant(ctx);
     case 'accept_fog': return acceptTheFog(ctx);
@@ -61,10 +68,11 @@ export function chooseStoryChoice(ctx: SimContext, id: string): IntentResult {
   }
 }
 
-/** Lays the four pieces and speaks the line: the seal ending. */
+/** Lays the seal and speaks the line: the seal ending. A ward is spent holding off the Unravelled, if he still stands. */
 export function performRitual(ctx: SimContext): IntentResult {
-  return attempt(ctx, 'perform_ritual', 'ritual_altar', () => {
-    takeFromPack(ctx, [{ item: 'ritual_fragment', quantity: FRAGMENTS_NEEDED }]);
+  return attempt(ctx, 'perform_ritual', 'ritual_altar', (altar) => {
+    if (isHierophantAlive(ctx)) takeFromPack(ctx, [{ item: 'salt_ward', quantity: 1 }]);
+    activate(ctx, altar);
     endAsSeal(ctx);
   });
 }
@@ -131,26 +139,34 @@ function attempt(ctx: SimContext, id: ChoiceId, kind: DeviceSpot['kind'], act: (
 /** Why a choice is not open, or null when it is. */
 function refusalFor(ctx: SimContext, id: ChoiceId, device: DeviceSpot): string | null {
   const { state } = ctx;
-  const hasPieces = countItem(state.player.inventory, 'ritual_fragment') >= FRAGMENTS_NEEDED;
+  const hasSeal = flagSet(state, FLAGS.sealAssembled);
   switch (id) {
+    case 'assemble_seal': return assemblyRefusal(ctx);
     case 'perform_ritual':
-      if (!hasPieces) return CHOICE_REFUSALS.fragments;
-      if (state.storyteller.mainStoryStage !== 'the_choice' && !flagSet(state, FLAGS.altarKnown)) return CHOICE_REFUSALS.ignorance;
+      if (!hasSeal) return CHOICE_REFUSALS.seal;
       return hierophantBars(ctx) ? CHOICE_REFUSALS.hierophant : null;
     case 'face_hierophant':
-      if (!hasPieces) return CHOICE_REFUSALS.fragments;
-      return hierophantBars(ctx) ? null : CHOICE_REFUSALS.alreadyDone;
+      if (!hasSeal) return CHOICE_REFUSALS.seal;
+      return isHierophantAlive(ctx) ? null : CHOICE_REFUSALS.alreadyDone;
     case 'accept_fog': return state.player.sanity <= JOIN_THE_FOG_SANITY ? null : CHOICE_REFUSALS.tooSane;
     case 'leave_with_residents':
-      if (household(ctx).length === 0) return CHOICE_REFUSALS.notHere;
+      if (household(ctx).length === 0) return CHOICE_REFUSALS.noResidents;
       return flagSet(state, FLAGS.ferryArrived) ? null : CHOICE_REFUSALS.noFerry;
     case 'leave_alone': return flagSet(state, FLAGS.ferryArrived) ? null : CHOICE_REFUSALS.noFerry;
     case 'cleanse_shrine':
       if (isActivated(ctx, device)) return CHOICE_REFUSALS.alreadyDone;
-      return cleansingKit(ctx) ? null : CHOICE_REFUSALS.cleanse;
+      return shrineOutOfOrder(ctx, device) ?? (cleansingKit(ctx) ? null : CHOICE_REFUSALS.cleanse);
     case 'take_offering':
       return isActivated(ctx, device) || flagSet(state, offeringFlag(device)) ? CHOICE_REFUSALS.alreadyDone : null;
   }
+}
+
+/** While the marsh chapter is under way, its shrines must be shut down in the order its ledger gives. Returns what to tell the player, or null. */
+export function shrineOutOfOrder(ctx: SimContext, shrine: DeviceSpot): string | null {
+  const next = nextShrine(ctx);
+  const marsh = chapterLayouts(ctx.island).find((layout) => layout.id === 'marsh');
+  if (!next || next.id === shrine.id || chapterQuest(ctx, 'marsh')?.status !== 'active' || !marsh?.shrines.includes(shrine)) return null;
+  return fill(DEVICE_LINES.shrineWrongOrder, { next: siteName(siteById(ctx, next.siteId)) });
 }
 
 function cleansingKit(ctx: SimContext): readonly ItemStack[] | undefined {

@@ -129,7 +129,7 @@ export function createBaseSheet(ui: UiContext): Sheet {
     }));
 
   draw();
-  return { id: 'base', title: 'Home', className: 'sheet--side', toolbar, body, onClose: stopPlacing };
+  return { id: 'base', title: 'Home', className: 'sheet--side', ornament: 'signs', toolbar, body, onClose: stopPlacing };
 }
 
 function moraleInWords(morale: number): string {

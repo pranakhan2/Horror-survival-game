@@ -43,6 +43,7 @@ export class QuickSlots {
     if (!light) return null;
     const slot = quickSlot(player.lightOn ? 'Put out the light' : 'Light it', () => this.ui.attempt(toggleLight(this.ui.game.context)),
       itemIcon(light), ITEMS[light].light?.fuel && element('span', { class: 'quick-slot__fuel', variables: { '--fill': lightShare(player).toFixed(2) } }));
+    slot.dataset.slot = 'light';
     slot.classList.toggle('is-lit', player.lightOn);
     return slot;
   }

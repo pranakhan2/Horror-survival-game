@@ -12,7 +12,7 @@ import { inventoryCapacity } from '../gameplay/talents';
 import { addItem, countItem, removeItem, removeItems } from '../inventory';
 import { baseResidents } from '../queries';
 import type { SurvivorState } from '../types';
-import { flagFor, flagText } from './flags';
+import { FLAGS, flagFor, flagSet, flagText } from './flags';
 
 /** What every intent that can be refused answers. */
 export type IntentResult = { ok: true } | { ok: false; reason: string };
@@ -29,9 +29,10 @@ export function describeStack(stack: ItemStack): string {
   return stack.quantity === 1 ? name : `${name} (${stack.quantity})`;
 }
 
-/** Adds to the shared stash; whatever does not fit is lost. */
-export function addToStash(ctx: SimContext, stacks: readonly ItemStack[]): void {
-  for (const { item, quantity } of stacks) addItem(ctx.state.base.stash, item, quantity, stackSizeOf, stashCapacity(ctx));
+/** Adds to the shared stash; whatever does not fit is lost, unless it is to be piled up regardless. */
+export function addToStash(ctx: SimContext, stacks: readonly ItemStack[], { evenIfFull = false } = {}): void {
+  const capacity = evenIfFull ? undefined : stashCapacity(ctx);
+  for (const { item, quantity } of stacks) addItem(ctx.state.base.stash, item, quantity, stackSizeOf, capacity);
 }
 
 /** Gives the player things: into the pack, and to the house stash when the pack is full. */
@@ -118,7 +119,9 @@ export function killSurvivor(ctx: SimContext, survivor: SurvivorState): void {
   ctx.events.emit('survivorDied', { survivorId: survivor.id });
 }
 
+/** Shows the player a card, unless a debug jump is rushing past it. */
 export function announce(ctx: SimContext, id: string, title: string, text: string): void {
+  if (flagSet(ctx.state, FLAGS.cardsHeld)) return;
   ctx.events.emit('incident', { id, title, text });
 }
 

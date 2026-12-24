@@ -129,7 +129,7 @@ export const CHAPTER_TEXT: Record<ChapterId, ChapterText> = {
     },
     spoken: "The chapel fed something in the marsh. They called it a servant. The books call it a Shoggoth, and what we have here is only a small part of one. Each shrine keeps it strong. Shut them down with Elder Sign wards, but do it in the right order, or they fill up again. The order is in the ledger of offerings. If it speaks to you, don't answer. It only copies.",
     notes: [
-      { title: "Ledger of offerings: the round", text: "The bowls are to be filled at the new moon, and always in the same order, so that It will know the way home.\n\n{order}.\n\nIf ever they are to be closed, which God forbid, they must be closed in that order too." },
+      { title: "Ledger of offerings: the round", text: "The bowls are to be filled at the new moon, and always in the same order, so that It will know the way home.\n\n{order}\n\nIf ever they are to be closed, which God forbid, they must be closed in that order too." },
       { title: "Ledger of offerings: the mark", text: "Paid to the mason, for cutting a sign on the back of the bowl, copied from the hill: two dollars.\n\nThe sign is {glyph}. The old people say that it is the {ordinal} stone{side}, and that It cannot look at it. We have turned the bowl to face the wall, out of kindness." },
       { title: "Ledger of offerings: the last entries", text: "One lamb. One lamb. One dog (ours). Nothing, because of the weather.\n\nIt said 'Is that you?' in my wife's voice, and I answered. I should not have answered. It has been saying my own name since then, and it is getting better at it.\n\nThere is also a light over the water, of no color I can name. Nobody is feeding that. It has just come." },
     ],
@@ -138,8 +138,19 @@ export const CHAPTER_TEXT: Record<ChapterId, ChapterText> = {
   },
 };
 
-/** The step that names a person when nobody suitable is left to ask is simply left out; this fills {person} instead. */
-export const NOBODY_TO_ASK = "somebody";
+/** The journal's introduction when there is nobody left alive to ask. */
+export const NOBODY_TO_ASK = "an islander";
+
+/** The journal when the piece was taken before the chapter had run its course. */
+export const EARLY_PIECE = "I have the piece of the seal from {pieceSite}, and sooner than I had expected. My uncle had supposed that it would be a good deal more trouble. I have not told him otherwise.";
+
+/** What the papers say about the lock on the piece itself. {code} */
+export const PIECE_CODES: Record<ChapterId, string> = {
+  light: "At the foot, in red pencil: 'My locker: {code}.'",
+  chapel: "Below is a row of verse numbers, to be sung in this order. My uncle has underlined them and written 'the lock on the chest in the crypt'. The numbers are {code}.",
+  wreck: "At the foot of the page: 'Safe: {code}. In case someone else should have to open it.'",
+  marsh: "At the foot: 'The box: {code}.'",
+};
 
 /** The journal's record of what the person said. {name} {spoken} */
 export const PERSON_JOURNAL = "{name} told me: \"{spoken}\"";

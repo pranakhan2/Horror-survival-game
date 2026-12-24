@@ -6,18 +6,19 @@
   gap: 8px;
   min-height: 46px;
   padding: 8px 18px;
-  border: 1px solid var(--rule);
-  border-radius: 4px;
-  background: var(--raised);
+  border: 1px solid var(--gold-dim);
+  border-radius: 2px;
+  background: var(--button, var(--slab));
+  box-shadow: var(--slab-edge);
   color: var(--text);
   font: 600 16px/1.2 var(--sans);
   cursor: pointer;
 }
-.button:active { background: var(--raised-strong); transform: translateY(1px); }
+.button:active { filter: brightness(1.25); transform: translateY(1px); }
 .button:disabled { opacity: 0.45; cursor: default; transform: none; }
-.button--primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
-.button--primary:active { background: #e89c50; }
-.button--quiet { background: none; border-color: transparent; color: var(--text-soft); }
+.button--primary { background: linear-gradient(#ffc583, #f0a052); border-color: #ffd9a6; color: var(--accent-ink); }
+.button--primary:active { filter: brightness(0.9); }
+.button--quiet { background: none; box-shadow: none; border-color: transparent; color: var(--text-soft); }
 .button--danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
 .button--icon { padding: 8px; min-width: 46px; }
 .button--wide { width: 100%; }
@@ -49,7 +50,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.tab.is-selected { color: var(--text); }
+.tab.is-selected { color: var(--gold); }
 .tab.is-selected::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; background: var(--accent); }
 
 .segments { display: flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
@@ -78,7 +79,7 @@
 .meter--experience .meter__fill { background: var(--experience); }
 
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
-.section-heading h3 { font-size: 18px; }
+.section-heading h3 { font-size: 19px; color: var(--gold); }
 
 /* Items */
 .slot {

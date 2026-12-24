@@ -10,14 +10,15 @@ import { killSurvivor } from '../src/sim/story/effects';
 import { findSurvivor } from '../src/sim/queries';
 import type { QuestState, SurvivorState } from '../src/sim/types';
 import {
-  allWriting, brokenLines, enterHome, give, goToSite, lootContainer, passTime, settleResident, startStoryGame, StoryGame, walkTo,
+  allWriting, brokenLines, enterHome, give, goToSite, lootContainer, passTime, settleIn, settleResident, startStoryGame, StoryGame, walkTo,
 } from './helpers/storyIsland';
 
 /** Arranges the circumstances a template needs, and returns someone who could ask. */
 function giverFor(game: StoryGame, templateId: QuestTemplateId): SurvivorState {
   const [giver, patient] = game.state.survivors as [SurvivorState, SurvivorState];
   giver.status = 'met';
-  if (templateId === 'raise_structure') { enterHome(game); settleResident(game, giver); }
+  settleIn(game);
+  if (templateId === 'raise_structure') settleResident(game, giver);
   if (templateId === 'fetch_medicine') game.state.flags[`ill:${patient.id}`] = true;
   return giver;
 }
@@ -101,6 +102,8 @@ describe('asking and being asked', () => {
   it('offers, accepts, reminds and thanks in conversation', () => {
     for (let i = 0; i < 12; i++) {
       const game = startStoryGame(`offer-${i}`);
+      expect(chooseDialogueOption(game.ctx, game.state.survivors[i % 6]!.id, 'need')!.options.some((o) => o.id === 'accept'), 'not before there is a house').toBe(false);
+      settleIn(game);
       const giver = game.state.survivors[i % 6]!;
       const offer = chooseDialogueOption(game.ctx, giver.id, 'need')!;
       expect(offer.options.map((o) => o.id)).toEqual(['accept', 'decline']);
@@ -115,6 +118,7 @@ describe('asking and being asked', () => {
 
   it('is not asked again for a while after refusing', () => {
     const game = startStoryGame('refuse');
+    settleIn(game);
     const giver = game.state.survivors[0]!;
     chooseDialogueOption(game.ctx, giver.id, 'need');
     const view = chooseDialogueOption(game.ctx, giver.id, 'decline')!;

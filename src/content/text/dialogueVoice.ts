@@ -1,6 +1,6 @@
 /**
- * The sound of each temperament: how they greet you cold and warm, a few words they
- * may put before an answer, one they may leave after it, and how they say goodbye.
+ * The sound of each temperament: how they greet you cold and warm, a few words
+ * they may put before their account of what happened, or leave after it, and how they say goodbye.
  *
  * Spoken lines are plain: short sentences, one idea each, nothing the player has to
  * decode. Character shows in attitude and in what people choose to mention.
@@ -47,8 +47,8 @@ export const TRAIT_VOICES: Record<Trait, TraitVoice> = {
   gentle: {
     greetCold: ["You look cold. Come and sit down.", "Hello, dear. You're safe in here for the moment."],
     greetWarm: ["There you are. Have you eaten anything today?", "I'm so glad you came back."],
-    openers: ["This is hard to hear, so take your time.", "Please don't think badly of them for this."],
-    closers: ["They were good people, most of them.", "I'm sorry. I wish I had something kinder to tell you."],
+    openers: ["This is hard to hear, so take your time.", "I'll tell you what I can."],
+    closers: ["Some of those people were kind to me.", "I'm sorry. I wish I had something kinder to tell you."],
     farewells: ["Go carefully, now.", "Come back safe."],
   },
   bitter: {

@@ -90,6 +90,16 @@ export class Rig {
     joint.rotation.z += z;
   }
 
+  /** Pulls a joint towards a fixed offset from rest; `firmness` 1 cancels whatever else has turned it. */
+  steady(name: string, x: number, y: number, z: number, firmness: number): void {
+    const joint = this.joints.get(name);
+    if (!joint) return;
+    const rest = this.restPoses.get(name)!.rotation;
+    joint.rotation.x += (rest.x + x - joint.rotation.x) * firmness;
+    joint.rotation.y += (rest.y + y - joint.rotation.y) * firmness;
+    joint.rotation.z += (rest.z + z - joint.rotation.z) * firmness;
+  }
+
   /** Adds to a joint's position. */
   move(name: string, x: number, y: number, z: number): void {
     const joint = this.joints.get(name);

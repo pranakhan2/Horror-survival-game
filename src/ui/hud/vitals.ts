@@ -3,6 +3,7 @@ import { sanityChangePerMinute } from '../../sim/gameplay';
 import type { Game } from '../../game/game';
 import { element, setText, setVariable } from '../dom';
 import { icon } from '../icons';
+import { cradle, eye } from '../ornament/ornaments';
 
 /** Change per game minute below which sanity counts as holding steady. */
 const STEADY_RATE = 0.02;
@@ -14,9 +15,12 @@ export class Vitals {
   private readonly sanity = new VitalBar('Sanity', 'sanity');
   private readonly rising = icon('rising', 'icon vital__trend is-rising');
   private readonly falling = icon('falling', 'icon vital__trend is-falling');
-  readonly element = element('div', { class: 'vitals' }, this.health.element, this.sanity.element);
+  private readonly eye = eye();
+  readonly element = element('div', { class: 'vitals' }, cradle(), this.health.element, this.sanity.element);
 
   constructor(private readonly game: Game) {
+    this.eye.classList.add('vital__eye');
+    this.sanity.element.lastElementChild!.before(this.eye);
     this.sanity.element.append(this.rising, this.falling);
   }
 
@@ -24,9 +28,16 @@ export class Vitals {
     const { player } = this.game.state;
     this.health.show(player.health, player.maxHealth);
     this.sanity.show(player.sanity, player.maxSanity);
+    this.stare(player.sanity / player.maxSanity);
     const change = sanityChangePerMinute(this.game.context);
     this.rising.classList.toggle('is-shown', change > STEADY_RATE && player.sanity < player.maxSanity);
     this.falling.classList.toggle('is-shown', change < -STEADY_RATE);
+  }
+
+  /** As the mind goes the eye opens wider, and its pupil closes to a slit. */
+  private stare(sanity: number): void {
+    setVariable(this.eye, '--lid', (0.45 + 0.6 * (1 - sanity)).toFixed(2));
+    setVariable(this.eye, '--pupil', sanity.toFixed(2));
   }
 }
 

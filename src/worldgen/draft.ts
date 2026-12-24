@@ -6,6 +6,8 @@
  * which tiles must stay walkable, which ground is already spoken for, and so on.
  */
 import { DIRECTION_VECTORS, GridPoint, Rect, inBounds, rectContains, tileIndex } from '../core/grid';
+import { deviceFootprint, footprintTiles, needsQuarterTurn, propFootprint, solidVariants, standingPoint } from './footprints';
+import type { TownPlan } from './town';
 import {
   Building, BuildPlot, ContainerSpot, DeviceSpot, Interactable, MAP_SIZE, MonsterSpawn, NoteSpot, Prop, PropKind,
   Site, SiteKind, SurvivorSpawn, Terrain,
@@ -62,6 +64,16 @@ export class IslandDraft {
   lakeCentre: GridPoint = { x: 0, y: 0 };
   /** Middle of the tidal islet. */
   isletCentre: GridPoint = { x: 0, y: 0 };
+  /** Heart of the great marsh. */
+  marshCentre: GridPoint = { x: 0, y: 0 };
+  /** The town's streets, once its place is chosen. */
+  town: TownPlan | null = null;
+  /** North-west tile of the 2x2 road block where the trunk road leaves the landing. */
+  pierRoadCorner: GridPoint = { x: 0, y: 0 };
+  /** North-west tile of the 2x2 road block that forms the gate of the family home's yard. */
+  homeGateCorner: GridPoint = { x: 0, y: 0 };
+  /** The first stretch of the trunk road, from the landing to the town. */
+  dockRoad: GridPoint[] = [];
   /** 1 where nothing may ever stand: roads, doorsteps, build plots. */
   readonly keepWalkable = new Uint8Array(this.tileCount);
   /** 1 where the ground is claimed by a building, yard, field or plot, so nothing else is laid out there. */
@@ -167,10 +179,36 @@ export class IslandDraft {
     this.addProp(kind, tile.x + 0.5, tile.y + 0.5, appearance);
   }
 
-  /** Adds scenery that fills a tile, so nobody can walk through it. */
+  /**
+   * Adds scenery nobody can walk through, blocking every tile its model covers. Objects
+   * longer than one tile are turned square to the grid.
+   */
   addSolidProp(kind: PropKind, tile: GridPoint, isOpaque: boolean, appearance: PropAppearance = {}): void {
-    this.addPropOnTile(kind, tile, appearance);
-    this.block(tile.x, tile.y, isOpaque);
+    const { x, y } = standingPoint(propFootprint(kind, appearance.scale), tile);
+    this.addSolidPropAt(kind, x, y, isOpaque, appearance);
+  }
+
+  /** As `addSolidProp`, but at an exact position; objects of even width sit between tiles. */
+  addSolidPropAt(kind: PropKind, x: number, y: number, isOpaque: boolean, appearance: PropAppearance = {}): void {
+    const footprint = propFootprint(kind, appearance.scale);
+    const variants = solidVariants(kind);
+    const rotation = appearance.rotation ?? 0;
+    // Leaning a degree or two off square is fine; more would swing the ends out of the footprint.
+    const quarterTurn = Math.round(rotation / (Math.PI / 2)) * (Math.PI / 2);
+    const isSquareEnough = Math.abs(rotation - quarterTurn) < 0.08;
+    this.addProp(kind, x, y, {
+      ...appearance,
+      rotation: needsQuarterTurn(footprint) && !isSquareEnough ? quarterTurn : rotation,
+      variant: variants[(appearance.variant ?? 0) % variants.length]!,
+    });
+    for (const tile of footprintTiles(footprint, x, y, rotation)) this.block(tile.x, tile.y, isOpaque);
+  }
+
+  /** True when every tile a solid prop would cover is free. */
+  canPlaceSolidProp(kind: PropKind, tile: GridPoint, rotation: number, scale = 1): boolean {
+    const footprint = propFootprint(kind, scale);
+    const point = standingPoint(footprint, tile);
+    return footprintTiles(footprint, point.x, point.y, rotation).every(({ x, y }) => this.canPlaceObject(x, y));
   }
 
   addContainer(spot: Omit<ContainerSpot, 'id' | 'type'>): ContainerSpot {
@@ -182,6 +220,8 @@ export class IslandDraft {
   }
 
   addDevice(spot: Omit<DeviceSpot, 'id' | 'type'>): DeviceSpot {
+    const covered = footprintTiles(deviceFootprint(spot.kind), spot.tile.x + 0.5, spot.tile.y + 0.5, spot.rotation);
+    for (const { x, y } of covered) this.block(x, y);
     return this.registerInteractable({ ...spot, type: 'device', id: this.interactables.length });
   }
 

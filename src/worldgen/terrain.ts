@@ -5,7 +5,7 @@
  * wanted. A rocky ridge, an inland lake, a great marsh and a deep wood give each region
  * its own character.
  */
-import type { GridPoint } from '../core/grid';
+import { GridPoint, distance } from '../core/grid';
 import type { Rng } from '../core/rng';
 import { Terrain } from '../world/types';
 import { TerrainPlan, angleBetween, carveCoastline, measureCoastDistance, planTerrain } from './coast';
@@ -28,12 +28,17 @@ const CLIFF_STEP = 0.8;
 
 const LAKE_MINIMUM_RADIUS = 8;
 const LAKE_MAXIMUM_RADIUS = 11;
+/** How much longer than round the lake is (and how much narrower). */
+const LAKE_ELONGATION = 1.15;
 /** Land climbs away from the lake no faster than this per tile. */
 const LAKE_BANK_SLOPE = 0.32;
 const LAKE_BED_SLOPE = 0.22;
 const LAKE_SHORE_ELEVATION = 0.15;
 
-const MARSH_SHARE_OF_LAND = 0.1;
+const MARSH_SHARE_OF_LAND = 0.11;
+/** Rough reach of the great marsh in tiles, and how strongly it outweighs other wet ground. */
+const MARSH_HEART_REACH = 24;
+const MARSH_HEART_WETNESS = 1.6;
 const MARSH_ELEVATION = 0.18;
 const MARSH_POOL_ELEVATION = -0.12;
 /** Share of the ground fit for trees that becomes forest. */
@@ -57,7 +62,7 @@ export function sculptTerrain(draft: IslandDraft, rng: Rng): TerrainPlan {
   carveCoastline(draft, plan, rng.fork('coast'));
   raiseHeights(draft, plan, rng.fork('heights'));
   digLake(draft, plan, rng.fork('lake'));
-  const marsh = sinkMarshes(draft, rng.fork('marsh'));
+  const marsh = sinkMarshes(draft, plan, rng.fork('marsh'));
   classifyTerrain(draft, plan, marsh, rng.fork('biomes'));
   blockImpassableTerrain(draft);
   return plan;
@@ -146,13 +151,15 @@ function digLake(draft: IslandDraft, plan: TerrainPlan, rng: Rng): void {
   const radius = rng.range(LAKE_MINIMUM_RADIUS, LAKE_MAXIMUM_RADIUS);
   const centre = chooseLakeCentre(draft, plan, radius, rng);
   draft.lakeCentre = centre;
+  const axis = rng.range(0, Math.PI);
   const bankReach = radius + MAXIMUM_ELEVATION / LAKE_BANK_SLOPE;
   forEachTileInCircle(centre, bankReach, (x, y) => {
     if (!draft.isLand(x, y)) return;
     const tile = draft.index(x, y);
-    const angle = Math.atan2(y - centre.y, x - centre.x);
-    const shoreRadius = radius * (1 + outline.sample(Math.cos(angle) * 1.3 + 9, Math.sin(angle) * 1.3 + 9) * 0.5);
-    const fromShore = Math.hypot(x - centre.x, y - centre.y) - shoreRadius;
+    const lengthwise = (x - centre.x) * Math.cos(axis) + (y - centre.y) * Math.sin(axis);
+    const crosswise = (y - centre.y) * Math.cos(axis) - (x - centre.x) * Math.sin(axis);
+    const fromCentre = Math.hypot(lengthwise / LAKE_ELONGATION, crosswise * LAKE_ELONGATION);
+    const fromShore = fromCentre - radius * (1 + outline.layered(x / 12, y / 12, 2) * 0.35);
     if (fromShore <= 0) {
       draft.lakeWater[tile] = 1;
       draft.elevation[tile] = Math.max(-2, -0.15 + fromShore * LAKE_BED_SLOPE);
@@ -187,23 +194,19 @@ function chooseLakeCentre(draft: IslandDraft, plan: TerrainPlan, radius: number,
 }
 
 /** Presses the wettest lowlands flat and returns a mask of marsh ground and marsh pools. */
-function sinkMarshes(draft: IslandDraft, rng: Rng): Uint8Array {
+function sinkMarshes(draft: IslandDraft, plan: TerrainPlan, rng: Rng): Uint8Array {
   const wetness = new NoiseField(rng);
   const poolNoise = new NoiseField(rng);
   // One region is favoured strongly, so that there is always a true marsh and not only puddles.
-  const heartAngle = rng.range(0, Math.PI * 2);
-  const heartDistance = rng.range(0.35, 0.6) * (draft.size / 2);
-  const heart = {
-    x: draft.size / 2 + Math.cos(heartAngle) * heartDistance, y: draft.size / 2 + Math.sin(heartAngle) * heartDistance,
-  };
-  const heartReach = 20;
+  const heart = chooseMarshHeart(draft, plan, rng);
+  draft.marshCentre = heart;
   const scores = new Float32Array(draft.tileCount).fill(-Infinity);
   for (let tile = 0; tile < draft.tileCount; tile++) {
     if (draft.insideCoast[tile] === 0 || draft.coastDistance[tile]! < 4) continue;
     const x = tile % draft.size;
     const y = Math.floor(tile / draft.size);
     scores[tile] = wetness.layered(x / 26, y / 26, 2) - draft.elevation[tile]! * 0.28
-      + bell(Math.hypot(x - heart.x, y - heart.y), heartReach) * 0.7;
+      + bell(Math.hypot(x - heart.x, y - heart.y), MARSH_HEART_REACH) * MARSH_HEART_WETNESS;
   }
   const threshold = scoreThreshold(scores, MARSH_SHARE_OF_LAND);
   const marsh = new Uint8Array(draft.tileCount);
@@ -220,6 +223,29 @@ function sinkMarshes(draft: IslandDraft, rng: Rng): Uint8Array {
     if (isPool) draft.elevation[tile] = MARSH_POOL_ELEVATION;
   }
   return marsh;
+}
+
+/** The lowest of several spots away from the ferry's side of the island, the lake and the sea. */
+function chooseMarshHeart(draft: IslandDraft, plan: TerrainPlan, rng: Rng): GridPoint {
+  const middle = draft.size / 2;
+  const candidateCount = 80;
+  const lakeClearance = 45;
+  const dockSideAngle = 0.95;
+  let best: GridPoint = { x: Math.round(middle), y: Math.round(middle) };
+  let lowest = Infinity;
+  for (let candidate = 0; candidate < candidateCount; candidate++) {
+    const angle = plan.dockAngle + rng.range(dockSideAngle, Math.PI * 2 - dockSideAngle);
+    const fromMiddle = rng.range(0.25, 0.62) * middle;
+    const tile = { x: Math.round(middle + Math.cos(angle) * fromMiddle), y: Math.round(middle + Math.sin(angle) * fromMiddle) };
+    if (!draft.isLand(tile.x, tile.y) || distance(tile, draft.lakeCentre) < lakeClearance) continue;
+    if (draft.coastDistance[draft.index(tile.x, tile.y)]! < MARSH_HEART_REACH * 0.8) continue;
+    const surroundingHeight = [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]]
+      .reduce((total, [dx, dy]) => total + draft.elevation[draft.index(tile.x + dx!, tile.y + dy!)]!, 0);
+    if (surroundingHeight >= lowest) continue;
+    lowest = surroundingHeight;
+    best = tile;
+  }
+  return best;
 }
 
 /** The score above which about `share` of all scored tiles lie. */

@@ -6,13 +6,13 @@ import { GridPoint, tileIndex } from '../core/grid';
 import { findPath } from '../core/pathfinding';
 import { Prop, PropKind, Terrain } from '../world/types';
 import { doorstep } from './buildings';
-import { MAXIMUM_ROUTE_EXPANSIONS } from './roads';
+import { footprintTiles, propFootprint } from './footprints';
 import { IslandDraft, ORTHOGONAL_STEPS } from './draft';
 
 /** Scenery that may be removed to open a path. Anything else that blocks stays. */
 const REMOVABLE_PROPS: ReadonlySet<PropKind> = new Set([
   'pine', 'oak', 'birch', 'dead_tree', 'boulder', 'fence', 'stone_wall', 'gravestone', 'cross_grave', 'hay_bale',
-  'woodpile', 'lamppost', 'bench', 'signpost', 'fallen_log', 'cart',
+  'woodpile', 'lamppost', 'bench', 'signpost', 'fallen_log', 'stump', 'cart', 'fishing_nets',
 ]);
 const CLEARING_COST = 8;
 const CUTTING_COST = 40;
@@ -64,42 +64,56 @@ export function repairAccess(draft: IslandDraft, start: GridPoint): void {
 
 /** Clears scenery and cuts cliffs along the easiest line to `target`. The target tile itself is left alone. */
 function openWay(draft: IslandDraft, from: GridPoint, target: GridPoint): boolean {
-  const removable = new Set<number>();
-  for (const prop of draft.props) {
-    if (REMOVABLE_PROPS.has(prop.kind)) removable.add(tileOfProp(draft, prop));
-  }
+  const obstacles = mapRemovableProps(draft);
   const targetTile = draft.index(target.x, target.y);
   const route = findPath(from, target, {
     size: draft.size,
     allowDiagonals: false,
-    maxExpansions: MAXIMUM_ROUTE_EXPANSIONS,
     costOf: (x, y) => {
       const tile = draft.index(x, y);
       if (draft.blocked[tile] === 0 || tile === targetTile) return 1;
       if (draft.buildingAt[tile] !== -1 || draft.insideCoast[tile] === 0) return Infinity;
       if (isNaturalObstacle(draft, tile)) return CUTTING_COST;
-      return removable.has(tile) ? CLEARING_COST : Infinity;
+      return obstacles.has(tile) ? CLEARING_COST : Infinity;
     },
   });
   if (!route) return false;
 
-  const cleared = new Set<number>();
+  const removed = new Set<Prop>();
   for (const { x, y } of route) {
     const tile = draft.index(x, y);
-    if (draft.blocked[tile] === 0 || (tile === targetTile && !removable.has(tile))) continue;
+    const inTheWay = obstacles.get(tile);
+    if (draft.blocked[tile] === 0 || (tile === targetTile && !inTheWay)) continue;
     if (isNaturalObstacle(draft, tile)) draft.terrain[tile] = Terrain.Path;
     draft.unblock(x, y);
     draft.keepClear(x, y);
-    cleared.add(tile);
+    for (const prop of inTheWay ?? []) {
+      removed.add(prop);
+      // Taking away a cart or a boulder frees all the ground it stood on.
+      for (const covered of coveredTiles(prop)) draft.unblock(covered.x, covered.y);
+    }
   }
-  draft.props = draft.props.filter((prop) => !REMOVABLE_PROPS.has(prop.kind) || !cleared.has(tileOfProp(draft, prop)));
+  draft.props = draft.props.filter((prop) => !removed.has(prop));
   return true;
+}
+
+/** Which removable props stand on each blocked tile. */
+function mapRemovableProps(draft: IslandDraft): Map<number, Prop[]> {
+  const byTile = new Map<number, Prop[]>();
+  for (const prop of draft.props) {
+    if (!REMOVABLE_PROPS.has(prop.kind)) continue;
+    for (const { x, y } of coveredTiles(prop)) {
+      const tile = draft.index(x, y);
+      byTile.set(tile, [...(byTile.get(tile) ?? []), prop]);
+    }
+  }
+  return byTile;
+}
+
+function coveredTiles(prop: Prop): GridPoint[] {
+  return footprintTiles(propFootprint(prop.kind, prop.scale), prop.x, prop.y, prop.rotation);
 }
 
 function isNaturalObstacle(draft: IslandDraft, tile: number): boolean {
   return draft.terrain[tile] === Terrain.Cliff || draft.terrain[tile] === Terrain.ShallowWater;
-}
-
-function tileOfProp(draft: IslandDraft, prop: Prop): number {
-  return draft.index(Math.floor(prop.x), Math.floor(prop.y));
 }

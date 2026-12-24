@@ -1,6 +1,7 @@
 /** The last page. */
 import type { GameState, JournalEntry } from '../../sim/types';
 import { element, paragraphs } from '../dom';
+import { divider } from '../ornament/ornaments';
 import { button } from '../widgets/button';
 import { playTime } from '../wording';
 
@@ -18,7 +19,7 @@ export function createEpilogue(ending: Ending, page: JournalEntry | undefined, p
     element('div', { class: 'epilogue__content' },
       element('p', { class: 'epilogue__name', text: ENDING_NAMES[ending] }),
       element('h1', { class: 'epilogue__title', text: page?.title ?? 'The end' }),
-      element('div', { class: 'ornament' }),
+      divider(),
       paragraphs(page?.text ?? ''),
       element('p', { class: 'hint epilogue__time', text: `Time played: ${playTime(playSeconds)}` }),
       button({ label: 'Return to title', kind: 'primary', onPress: onReturn })));

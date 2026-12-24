@@ -14,8 +14,9 @@ import { LayoutResult, RUNE_STONE_COUNT, layOutSites } from './layouts';
 import { PlaceNamer } from './names';
 import { populateIsland } from './population';
 import { repairAccess } from './repair';
-import { gradeLand, layRoads } from './roads';
-import { growScenery } from './scenery';
+import { gradeLand } from './grading';
+import { layRoads } from './roads';
+import { growScenery, thinScenery } from './scenery';
 import { hideSecrets } from './secrets';
 import { chooseDock, chooseSites, markSiteTerritory } from './sites';
 import { sculptTerrain } from './terrain';
@@ -48,17 +49,18 @@ function attemptIsland(seed: string, rng: Rng): IslandData | null {
   const terrainPlan = sculptTerrain(draft, rng.fork('terrain'));
   const dock = chooseDock(draft, terrainPlan, rng.fork('dock'));
   if (!dock) return null;
-  chooseSites(draft, terrainPlan, dock, rng.fork('sites'));
+  if (!chooseSites(draft, terrainPlan, dock, rng.fork('sites'))) return null;
   const layout = layOutSites(draft, dock, rng.fork('layouts'));
   if (!layout) return null;
-  layRoads(draft, rng.fork('roads'));
+  if (!layRoads(draft, rng.fork('roads'))) return null;
   gradeLand(draft);
   markSiteTerritory(draft);
   furnishBuildings(draft, rng.fork('interiors'));
   dressSites(draft, layout.enclosures, rng.fork('dressing'));
-  hideSecrets(draft, rng.fork('secrets'));
+  if (!hideSecrets(draft, rng.fork('secrets'))) return null;
   growScenery(draft, rng.fork('scenery'));
   repairAccess(draft, layout.playerStart);
+  thinScenery(draft, rng.fork('thinning'));
   populateIsland(draft, layout.playerStart, draft.buildings[layout.familyHomeBuildingId]!, rng.fork('population'));
   return finishIsland(seed, draft, layout, rng.fork('finish'));
 }
@@ -84,6 +86,7 @@ function finishIsland(seed: string, draft: IslandDraft, layout: LayoutResult, rn
     },
     familyHomeBuildingId: layout.familyHomeBuildingId,
     playerStart: layout.playerStart,
+    playerCar: layout.playerCar,
     ferryBerth: layout.ferryBerth,
     runeOrder: rng.shuffled(Array.from({ length: RUNE_STONE_COUNT }, (_, glyph) => glyph)),
   };

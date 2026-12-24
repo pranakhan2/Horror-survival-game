@@ -5,7 +5,7 @@ import { storySystem } from '../src/sim/story/index';
 import { SurvivorState } from '../src/sim/types';
 import { FLAGS } from '../src/sim/story/flags';
 import { QUEST_TEXT } from '../src/content/text/questText';
-import { allWriting, brokenLines, enterHome, give, passTime, startStoryGame, StoryGame } from './helpers/storyIsland';
+import { allWriting, brokenLines, enterHome, give, passTime, settleIn, startStoryGame, StoryGame } from './helpers/storyIsland';
 
 const SEEDS = Array.from({ length: 25 }, (_, i) => `people-${i}`);
 
@@ -126,16 +126,13 @@ describe('dialogue', () => {
     expect(game.state.journal.some((entry) => entry.title === 'Who sent for me' && entry.text.includes(sender.name))).toBe(true);
   });
 
-  it('teaches the order of the stones when the former congregant explains the hymn', () => {
+  it('says where the signs of the hymn are written, without giving the order away', () => {
     const game = startStoryGame('hymn');
     const singer = game.state.survivors[0]!;
     singer.profession = 'ex_cultist';
     singer.trust = 60;
-    const view = chooseDialogueOption(game.ctx, singer.id, 'ask:hymn')!;
-    const positions = ['the Wave', 'the Reed', 'the Branch', 'the Eye', 'the Key'].map((name) => view.text.indexOf(name));
-    expect(positions.every((p) => p >= 0)).toBe(true);
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(game.state.flags[FLAGS.runeOrderKnown]).toBe(true);
+    expect(chooseDialogueOption(game.ctx, singer.id, 'ask:hymn')!.text).toMatch(/lighthouse.*wreck.*marsh/);
+    expect(game.state.flags[FLAGS.runeOrderKnown]).toBeUndefined();
   });
 
   it('takes gifts and swaps', () => {
@@ -162,7 +159,7 @@ describe('recruiting', () => {
     const game = startStoryGame('recruit');
     const [a, b, c] = game.state.survivors as [SurvivorState, SurvivorState, SurvivorState];
     a.trust = b.trust = c.trust = 90;
-    expect(inviteOption(game, a.id)!.disabledReason).toMatch(/house/);
+    expect(inviteOption(game, a.id), 'nobody leaves before there is a house').toBeUndefined();
     enterHome(game);
     a.trust = 20;
     expect(inviteOption(game, a.id)!.disabledReason).toMatch(/trust/);
@@ -181,6 +178,16 @@ describe('recruiting', () => {
     const game = startStoryGame('follow');
     const [a, b] = game.state.survivors as [SurvivorState, SurvivorState];
     a.trust = b.trust = 90;
+    const followOption = () => getDialogue(game.ctx, a.id).options.find((o) => o.id === 'follow');
+    chooseDialogueOption(game.ctx, a.id, 'follow');
+    expect(game.state.player.followerId, 'not before there is a house').toBeNull();
+    expect(followOption()).toBeUndefined();
+    enterHome(game);
+    expect(followOption()!.disabledReason).toMatch(/campfire/);
+    settleIn(game);
+    a.trust = 20;
+    expect(followOption()!.disabledReason).toMatch(/trust/);
+    a.trust = 90;
     chooseDialogueOption(game.ctx, a.id, 'follow');
     expect(game.state.player.followerId).toBe(a.id);
     expect(getDialogue(game.ctx, b.id).options.find((o) => o.id === 'follow')!.disabledReason).toBeDefined();

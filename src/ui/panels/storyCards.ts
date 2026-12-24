@@ -1,6 +1,7 @@
 /** Cards that interrupt play: things read, things that happen, and things to decide. */
 import { element, paragraphs } from '../dom';
 import type { UiContext } from '../uiContext';
+import { divider } from '../ornament/ornaments';
 import { button } from '../widgets/button';
 import type { CardFactory } from '../widgets/panelHost';
 
@@ -23,7 +24,7 @@ export function incidentCard(title: string, text: string): CardFactory {
     label: title, className: 'card--paper card--incident', isDismissible: true,
     content: element('div', { class: 'card__content' },
       element('h2', { class: 'card__title', text: title }),
-      element('div', { class: 'ornament' }),
+      divider(),
       element('div', { class: 'scroll' }, paragraphs(text)),
       element('footer', { class: 'card__footer' }, button({ label: 'Continue', onPress: close }))),
   });
@@ -50,7 +51,7 @@ export function storyChoiceCard(ui: UiContext): CardFactory {
 /** Asks before doing something that cannot be taken back. */
 export function confirmCard(question: string, detail: string, confirmLabel: string, onConfirm: () => void): CardFactory {
   return (close) => ({
-    label: question, className: 'card--confirm', isDismissible: true, closesOnOutsideTap: true,
+    label: question, className: 'card--confirm', ornament: 'signs', isDismissible: true, closesOnOutsideTap: true,
     content: element('div', { class: 'card__content' },
       element('h2', { class: 'card__title', text: question }), element('p', { class: 'prose', text: detail }),
       element('div', { class: 'actions actions--centred' },

@@ -9,7 +9,9 @@ import type { SimContext } from '../../context';
 import { findSurvivor, livingMonsters } from '../../queries';
 import type { ObjectiveKind, QuestObjective, QuestState, SurvivorState } from '../../types';
 import { changeHouseholdMorale, changeSanity, changeTrust, countOwned, giveItems, takeFromPack } from '../effects';
-import { flagFor, flagNumber, flagText } from '../flags';
+import { countItem } from '../../inventory';
+import { isDoorBarred } from '../../queries';
+import { flagFor, flagNumber, flagSet, flagText } from '../flags';
 import { writeJournal } from '../journal';
 import { isAtSite } from '../places';
 import { household } from '../survivors';
@@ -35,8 +37,16 @@ export interface QuestDraft {
   isMainStory: boolean;
   giverSurvivorId: number | null;
   lines: QuestLines;
+  /** For story quests: names each objective, and says where it is done, so the map marker can keep up. */
+  track?: StepTrack[];
   /** Sets the stage when the quest begins: places people, hides things. May finish filling in objectives. */
   begin?: (ctx: SimContext, quest: QuestState) => void;
+}
+
+/** What the story remembers about one objective beyond the contract. */
+export interface StepTrack {
+  id: string;
+  siteId: number | null;
 }
 
 /** Builds an objective; steps after the first usually start hidden. */
@@ -48,10 +58,11 @@ export function objective(
 
 /** Begins a quest and records it. Steps that are already satisfied complete at once. */
 export function startQuest(ctx: SimContext, draft: QuestDraft): QuestState {
-  const { begin, lines, ...fields } = draft;
+  const { begin, lines, track, ...fields } = draft;
   const quest: QuestState = { ...fields, id: ctx.state.storyteller.nextQuestId++, status: 'active' };
   ctx.state.quests.push(quest);
   ctx.state.flags[flagFor.questLines(quest.id)] = JSON.stringify(lines);
+  if (track) ctx.state.flags[flagFor.questTrack(quest.id)] = JSON.stringify(track);
   begin?.(ctx, quest);
   writeJournal(ctx, 'quest', quest.title, quest.description);
   ctx.events.emit('questStarted', { questId: quest.id });
@@ -62,6 +73,27 @@ export function startQuest(ctx: SimContext, draft: QuestDraft): QuestState {
 export function questLines(ctx: SimContext, quest: QuestState): QuestLines {
   const stored = flagText(ctx.state, flagFor.questLines(quest.id));
   return stored ? (JSON.parse(stored) as QuestLines) : { remind: '', thanks: '', done: '', failed: '' };
+}
+
+/** Rewrites some of a quest's prepared lines, when events have overtaken them. */
+export function changeQuestLines(ctx: SimContext, quest: QuestState, changes: Partial<QuestLines>): void {
+  ctx.state.flags[flagFor.questLines(quest.id)] = JSON.stringify({ ...questLines(ctx, quest), ...changes });
+}
+
+export function questTrack(ctx: SimContext, quest: QuestState): StepTrack[] {
+  const stored = flagText(ctx.state, flagFor.questTrack(quest.id));
+  return stored ? (JSON.parse(stored) as StepTrack[]) : [];
+}
+
+/** The name of the step a story quest is on, or null. */
+export function currentStepId(ctx: SimContext, quest: QuestState): string | null {
+  const step = currentObjective(quest);
+  return step ? questTrack(ctx, quest)[quest.objectives.indexOf(step)]?.id ?? null : null;
+}
+
+/** Quests that belong to the story itself: nobody gave them, and nobody's death can fail them. */
+export function isStoryQuest(quest: QuestState): boolean {
+  return quest.templateId.startsWith('main:') || quest.templateId.startsWith('chapter:');
 }
 
 export function activeQuests(ctx: SimContext): QuestState[] {
@@ -86,7 +118,7 @@ export function refreshAllQuests(ctx: SimContext): void {
   for (const quest of activeQuests(ctx)) refreshQuest(ctx, quest);
 }
 
-function refreshQuest(ctx: SimContext, quest: QuestState): void {
+export function refreshQuest(ctx: SimContext, quest: QuestState): void {
   let changed = false;
   // Finishing one step can reveal another that is already satisfied, hence the loop.
   for (let settled = false; !settled && quest.status === 'active';) {
@@ -99,8 +131,27 @@ function refreshQuest(ctx: SimContext, quest: QuestState): void {
     }
     if (revealNextStep(quest)) { changed = true; settled = false; }
   }
+  moveMarker(ctx, quest);
   if (quest.objectives.every((step) => step.done)) completeQuest(ctx, quest);
   else if (changed) ctx.events.emit('questAdvanced', { questId: quest.id });
+}
+
+/** Keeps a story quest's mark on the map at the place where its current step is done. */
+function moveMarker(ctx: SimContext, quest: QuestState): void {
+  const step = currentObjective(quest);
+  const siteId = step && questTrack(ctx, quest)[quest.objectives.indexOf(step)]?.siteId;
+  if (siteId !== undefined && siteId !== null) quest.markerSiteId = siteId;
+}
+
+/** Sets progress that only the story can judge, such as clues learned, and sees what follows from it. */
+export function setStepProgress(ctx: SimContext, quest: QuestState, stepId: string, progress: number): void {
+  const index = questTrack(ctx, quest).findIndex((step) => step.id === stepId);
+  const step = quest.objectives[index];
+  if (quest.status !== 'active' || !step || step.done || step.progress === progress) return;
+  step.progress = Math.min(step.count, progress);
+  if (step.progress >= step.count) Object.assign(step, { hidden: false, done: true });
+  else ctx.events.emit('questAdvanced', { questId: quest.id });
+  refreshQuest(ctx, quest);
 }
 
 /** Shows the next hidden step once everything in view is done. */
@@ -117,14 +168,17 @@ function measureProgress(ctx: SimContext, quest: QuestState, step: QuestObjectiv
   const { state } = ctx;
   const target = step.targetId ?? -1;
   switch (step.kind) {
-    case 'reach_site': return isAtSite(ctx, target) && isEscortPresent(ctx, quest) ? 1 : 0;
-    case 'acquire_item': return Math.min(step.count, countOwned(ctx, step.item!));
-    case 'use_device': return state.interactables[target]?.activated ? 1 : 0;
-    case 'search_container': return state.interactables[target]?.opened ? 1 : 0;
-    case 'build_structure': return state.base.structures.some((s) => s.kind === step.structure) ? 1 : 0;
+    case 'reach_site': return isAtSite(ctx, target) && isEscortPresent(ctx, quest) && isCarrying(ctx, step) ? 1 : 0;
+    case 'acquire_item': return isPartInPlace(ctx, step) ? step.count : Math.min(step.count, countOwned(ctx, step.item!));
+    // Steps with no target of their own are counted by the story: see `setStepProgress`.
+    case 'use_device': return target < 0 ? null : state.interactables[target]?.activated ? 1 : 0;
+    // Papers are "searched" by reading them.
+    case 'search_container': return target < 0 ? null : state.interactables[target]?.opened || state.interactables[target]?.read ? 1 : 0;
+    // With no structure named, the thing to build is the bar on that building's door.
+    case 'build_structure': return (step.structure ? state.base.structures.some((s) => s.kind === step.structure) : isDoorBarred(state, target)) ? 1 : 0;
     case 'recruit': return Math.min(step.count, household(ctx).length);
     case 'survive_until': return state.clockMinutes >= target ? 1 : 0;
-    case 'kill_monsters': return nothingLeftToKill(ctx, step) ? step.count : null;
+    case 'kill_monsters': return !isGuardianAwaited(ctx, quest) && nothingLeftToKill(ctx, step) ? step.count : null;
     case 'talk_to':
     case 'deliver_item': return null;
   }
@@ -134,6 +188,23 @@ function measureProgress(ctx: SimContext, quest: QuestState, step: QuestObjectiv
 function isEscortPresent(ctx: SimContext, quest: QuestState): boolean {
   const escorted = flagNumber(ctx.state, flagFor.questEscort(quest.id), -1);
   return escorted < 0 || ctx.state.player.followerId === escorted;
+}
+
+function isGuardianAwaited(ctx: SimContext, quest: QuestState): boolean {
+  return flagSet(ctx.state, flagFor.guardianAwaited(quest.id));
+}
+
+/** Some places can only be reached with the right thing in the pack. */
+function isCarrying(ctx: SimContext, step: QuestObjective): boolean {
+  return step.item === undefined || countItem(ctx.state.player.inventory, step.item) > 0;
+}
+
+/** Whether the thing to be found has already done its work: the door is open, or the part is in the machine. */
+function isPartInPlace(ctx: SimContext, step: QuestObjective): boolean {
+  if (step.targetId === undefined) return false;
+  if (step.item!.endsWith('_key')) return ctx.state.unlockedBuildings.includes(step.targetId);
+  const device = ctx.state.interactables[step.targetId];
+  return device?.activated === true || (device?.fitted?.includes(step.item!) ?? false);
 }
 
 function nothingLeftToKill(ctx: SimContext, step: QuestObjective): boolean {
@@ -147,6 +218,7 @@ function matchesKill(step: QuestObjective, kind: MonsterKind, siteId: number | n
 /** Counts a kill towards any quest that wanted it. */
 export function noteKill(ctx: SimContext, kind: MonsterKind, siteId: number | null): void {
   for (const quest of activeQuests(ctx)) {
+    if (isGuardianAwaited(ctx, quest)) continue;
     const step = quest.objectives.find((o) => o.kind === 'kill_monsters' && !o.hidden && !o.done && matchesKill(o, kind, siteId));
     if (!step) continue;
     step.progress++;
@@ -201,7 +273,7 @@ function completeQuest(ctx: SimContext, quest: QuestState): void {
   const giver = giverOf(ctx, quest);
   if (giver) changeTrust(giver, quest.reward.trust);
   changeSanity(ctx, quest.reward.sanity);
-  if (!quest.isMainStory) changeHouseholdMorale(ctx, COMPLETED_QUEST_MORALE);
+  if (!isStoryQuest(quest)) changeHouseholdMorale(ctx, COMPLETED_QUEST_MORALE);
   giveItems(ctx, quest.reward.items);
   forgetQuest(ctx, quest);
   ctx.events.emit('questCompleted', { questId: quest.id });
@@ -227,6 +299,7 @@ function giverOf(ctx: SimContext, quest: QuestState): SurvivorState | undefined 
 /** Drops what only an unfinished quest needs. The thanks line stays, to be spoken once. */
 function forgetQuest(ctx: SimContext, quest: QuestState): void {
   delete ctx.state.flags[flagFor.questEscort(quest.id)];
+  delete ctx.state.flags[flagFor.guardianAwaited(quest.id)];
 }
 
 /** Fails quests that are out of time. Main-story quests have no deadline. */
@@ -236,13 +309,24 @@ export function checkDeadlines(ctx: SimContext): void {
   }
 }
 
-/** Fails quests that needed someone who is now dead or gone for good. */
+/** Fails quests that needed someone who is now dead or gone for good. The story itself finds another way. */
 export function failQuestsNeeding(ctx: SimContext, survivorId: number): void {
   for (const quest of activeQuests(ctx)) {
+    if (isStoryQuest(quest)) {
+      skipTalkingTo(ctx, quest, survivorId);
+      continue;
+    }
     const needed = quest.giverSurvivorId === survivorId || quest.objectives.some((o) =>
       !o.done && (o.kind === 'talk_to' || o.kind === 'deliver_item') && o.targetId === survivorId);
-    if (needed && !quest.isMainStory) failQuest(ctx, quest);
+    if (needed) failQuest(ctx, quest);
   }
+}
+
+function skipTalkingTo(ctx: SimContext, quest: QuestState, survivorId: number): void {
+  for (const step of quest.objectives) {
+    if (step.kind === 'talk_to' && step.targetId === survivorId) Object.assign(step, { hidden: false, done: true, progress: step.count });
+  }
+  refreshQuest(ctx, quest);
 }
 
 /** Finishes a quest whose purpose has been served some other way. */

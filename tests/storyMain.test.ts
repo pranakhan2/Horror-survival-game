@@ -23,6 +23,15 @@ function reachGathering(game: StoryGame): void {
   expect(stageOf(game)).toBe('gathering');
 }
 
+/** Everything the seal needs besides the pieces, and the joining of it. */
+function joinSeal(game: StoryGame): void {
+  gatherFragments(game);
+  give(game, { item: 'journal_page', quantity: 3 });
+  touchStones(game, RUNE_ORDER);
+  useDevice(game, 'uncle_desk');
+  expect(chooseStoryChoice(game.ctx, 'assemble_seal').ok).toBe(true);
+}
+
 function gatherFragments(game: StoryGame): void {
   for (const spot of game.ctx.island.interactables) {
     if (spot.type === 'container' && spot.guaranteed.some((stack) => stack.item === 'ritual_fragment')) lootContainer(game, spot.id);
@@ -51,35 +60,48 @@ describe('main story', () => {
     const game = startStoryGame('seal');
     reachGathering(game);
     expect(questStatus(game, 'main:arrival')).toBe('completed');
-    expect(questStatus(game, 'main:study')).toBe('completed');
+    expect(questStatus(game, 'main:settle'), 'the desk may be read before the fire is lit').toBe('active');
     gatherFragments(game);
     expect(stageOf(game)).toBe('the_choice');
-    expect(questStatus(game, 'main:fragments')).toBe('completed');
-    useDevice(game, 'ritual_altar');
-    expect(performRitual(game.ctx).ok, 'the Hierophant bars the way').toBe(false);
-    expect(availableStoryChoices(game.ctx).map((c) => c.id)).toContain('face_hierophant');
+    expect(questStatus(game, 'main:seal')).toBe('active');
+    useDevice(game, 'uncle_desk');
+    expect(availableStoryChoices(game.ctx), 'pieces alone are not enough').toEqual([]);
+    give(game, { item: 'journal_page', quantity: 3 });
     touchStones(game, RUNE_ORDER);
     useDevice(game, 'ritual_altar');
-    expect(availableStoryChoices(game.ctx).map((c) => c.id)).toEqual(['perform_ritual']);
+    expect(performRitual(game.ctx).ok, 'the pieces must be joined first').toBe(false);
+    useDevice(game, 'uncle_desk');
+    expect(availableStoryChoices(game.ctx).map((c) => c.id)).toEqual(['assemble_seal']);
+    chooseStoryChoice(game.ctx, 'assemble_seal');
+    expect(game.state.player.inventory.some((stack) => stack.item === 'ritual_fragment')).toBe(false);
+    useDevice(game, 'ritual_altar');
+    expect(game.incidents.some((card) => card.id === 'the_approach')).toBe(true);
+    expect(performRitual(game.ctx).ok, 'the Hierophant bars the way').toBe(false);
+    expect(availableStoryChoices(game.ctx).map((c) => c.id)).toEqual(['face_hierophant']);
+    give(game, { item: 'salt_ward', quantity: 1 });
+    expect(availableStoryChoices(game.ctx).map((c) => c.id)).toEqual(['perform_ritual', 'face_hierophant']);
+    game.state.playSeconds = 18 * 3600 + 5 * 60;
     const endings: string[] = [];
     game.ctx.events.on('gameEnded', ({ ending }) => endings.push(ending));
     expect(performRitual(game.ctx).ok).toBe(true);
     expect(endings).toEqual(['ritual_undone']);
     expect(game.state.ending).toBe('ritual_undone');
     expect(stageOf(game)).toBe('ended');
+    expect(game.state.journal.at(-1)!.text).toContain('18 hours and 5 minutes');
     expect(performRitual(game.ctx).ok, 'only once').toBe(false);
     expect(brokenLines(allWriting(game))).toEqual([]);
   });
 
-  it('lets the Hierophant be put down instead of barred by the stones', () => {
+  it('lets the Hierophant be put down instead of held by a ward', () => {
     const game = startStoryGame('fight');
     reachGathering(game);
-    gatherFragments(game);
+    joinSeal(game);
     useDevice(game, 'ritual_altar');
     expect(chooseStoryChoice(game.ctx, 'face_hierophant').ok).toBe(true);
     const hierophant = game.state.monsters.find((m) => m.kind === 'unraveled')!;
     expect(hierophant.mood).toBe('stalking');
     hierophant.mood = 'dead';
+    useDevice(game, 'ritual_altar');
     expect(performRitual(game.ctx).ok).toBe(true);
   });
 
@@ -93,6 +115,9 @@ describe('main story', () => {
     powerUp(game, tower);
     give(game, { item: 'radio_part', quantity: 1 });
     useDevice(game, 'radio_transmitter');
+    expect(game.state.flags[FLAGS.ferryRecalled], 'nothing to speak into').toBeUndefined();
+    game.state.base.structures.push({ kind: 'radio_set', plotId: 1, condition: 100 });
+    game.ctx.events.emit('structureBuilt', { kind: 'radio_set', plotId: 1 });
     expect(game.state.flags[FLAGS.ferryRecalled]).toBe(true);
     expect(questStatus(game, 'main:radio')).toBe('completed');
     const due = game.state.flags[FLAGS.ferryArrivesAt] as number;
@@ -203,7 +228,7 @@ describe('notes', () => {
       const code = contents.find((c) => c.note.revealsCodeFor !== null)!;
       expect(code.text).toContain(SAFE_DIGITS);
       const roles = contents.map((c) => c.role);
-      expect(roles).toContain('runes');
+      expect(roles.filter((role) => role === 'chapter').length).toBeGreaterThanOrEqual(8);
       expect(roles).toContain('fragment');
       expect(roles.filter((role) => role === 'boarding')).toHaveLength(1);
     }
@@ -220,12 +245,14 @@ describe('notes', () => {
     expect(game.incidents.at(-1)!.text, 'a second reading still shows the words').toBe(game.notes[0]!.text);
   });
 
-  it('put a fragment on the map', () => {
+  it('open a chapter by telling where its piece went', () => {
     const game = startStoryGame('leads');
     reachGathering(game);
-    const lead = notesOf(game).find((note) => noteContent(game.ctx, note).role === 'fragment')!;
-    const before = game.state.quests.length;
-    readNote(game.ctx, lead);
-    expect(game.state.quests.length).toBeGreaterThan(before);
+    const leads = notesOf(game).filter((note) => noteContent(game.ctx, note).role === 'fragment');
+    const chapters = (): number => game.state.quests.filter((quest) => quest.templateId.startsWith('chapter:')).length;
+    expect(chapters()).toBe(1);
+    for (const lead of leads) readNote(game.ctx, lead);
+    expect(chapters()).toBeGreaterThanOrEqual(leads.length);
+    expect(leads.length).toBeGreaterThan(1);
   });
 });

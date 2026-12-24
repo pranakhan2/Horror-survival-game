@@ -1,5 +1,5 @@
 /** The three endings the player can choose, the two he cannot, and the pages that close each. */
-import { DEATH_ENTRY, EPILOGUES, EPILOGUE_DEAD, EPILOGUE_DEEDS, EPILOGUE_UNCLE, LOST_MIND_ENTRY } from '../../content/text/epilogueText';
+import { DEATH_ENTRY, EPILOGUES, EPILOGUE_TIME, EPILOGUE_DEAD, EPILOGUE_DEEDS, EPILOGUE_UNCLE, LOST_MIND_ENTRY } from '../../content/text/epilogueText';
 import type { SimContext } from '../context';
 import { dayNumber } from '../queries';
 import type { SurvivorState } from '../types';
@@ -34,7 +34,7 @@ function finish(ctx: SimContext, ending: ChosenEnding, residents: SurvivorState[
   const { state } = ctx;
   if (state.ending) return;
   // Someone who takes the boat has not been to the altar, and his journal should not say so.
-  const choice = activeQuests(ctx).find((quest) => quest.templateId === 'main:choice');
+  const choice = activeQuests(ctx).find((quest) => quest.templateId === 'main:seal');
   if (choice && ending !== 'escaped') settleQuest(ctx, choice);
   const text = writeEpilogue(ctx, ending, residents, abandoned);
   state.ending = ending;
@@ -63,11 +63,24 @@ function writeEpilogue(ctx: SimContext, ending: ChosenEnding, residents: Survivo
     written.push(EPILOGUE_DEEDS[deedsDone(ctx)]);
   }
   written.push(fill(parts.close, slots));
+  written.push(fill(EPILOGUE_TIME, { days: counted(dayNumber(state), 'day'), playTime: playTime(state.playSeconds) }));
   return written.join('\n\n');
 }
 
+/** "14 hours and 5 minutes" of real play. */
+function playTime(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  const rest = counted(minutes % 60, 'minute');
+  return hours === 0 ? rest : `${counted(hours, 'hour')} and ${rest}`;
+}
+
+function counted(count: number, unit: string): string {
+  return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
 function deedsDone(ctx: SimContext): keyof typeof EPILOGUE_DEEDS {
-  const favours = ctx.state.quests.filter((quest) => !quest.isMainStory && quest.status === 'completed').length;
+  const favours = ctx.state.quests.filter((quest) => quest.giverSurvivorId !== null && quest.status === 'completed').length;
   if (favours === 0) return 'none';
   return favours < MANY_FAVOURS ? 'few' : 'many';
 }

@@ -12,10 +12,11 @@ import type { StoryCard } from '../../content/text/storyText';
 import type { SimContext } from '../context';
 import { spawnMonster } from '../gameplay/monsters';
 import { difficultyOf } from '../difficulty';
-import { dayNumber, isDoorBarred, livingMonsters } from '../queries';
+import { isDoorBarred, livingMonsters } from '../queries';
 import { DUSK_MINUTE, MINUTES_PER_DAY } from '../types';
 import { batterDoor } from './base/barricade';
 import { baseDefence } from './base/building';
+import { daysAtHouse } from './base/settled';
 import { listStacks } from './base/jobs';
 import { announce, changeHouseholdMorale, killSurvivor } from './effects';
 import { FLAGS, flagNumber, flagSet } from './flags';
@@ -42,7 +43,7 @@ export function planTheNight(ctx: SimContext, day: number): void {
   const { state, rng } = ctx;
   if (flagNumber(state, FLAGS.lastNightDay) >= day) return;
   state.flags[FLAGS.lastNightDay] = day;
-  if (!state.base.established || day <= QUIET_DAYS || state.ending) return;
+  if (!state.base.established || daysAtHouse(ctx, day) < QUIET_DAYS || state.ending) return;
   if (!rng.chance(attackChance(ctx, day))) return;
   const nightfall = (day - 1) * MINUTES_PER_DAY + DUSK_MINUTE;
   state.flags[FLAGS.attackAt] = nightfall + rng.int(ATTACK_DELAY_MINUTES.min, ATTACK_DELAY_MINUTES.max);
@@ -52,7 +53,7 @@ function attackChance(ctx: SimContext, day: number): number {
   const { state } = ctx;
   const attackedLastNight = flagNumber(state, FLAGS.lastAttackDay) === day - 1;
   const lamp = state.base.structures.some((s) => s.kind === 'watch_lamp' && s.condition > 0);
-  const chance = ATTACK_CHANCE.base + (day - QUIET_DAYS - 1) * ATTACK_CHANCE.perDay
+  const chance = ATTACK_CHANCE.base + (daysAtHouse(ctx, day) - QUIET_DAYS) * ATTACK_CHANCE.perDay
     + (attackedLastNight ? ATTACK_CHANCE.afterAttack : 0) + (lamp ? ATTACK_CHANCE.watchLamp : 0)
     + (flagSet(state, FLAGS.lighthouseLit) ? ATTACK_CHANCE.lighthouse : 0);
   return Math.min(ATTACK_CHANCE.max, Math.max(0, chance * difficultyOf(state).threatPressure));
@@ -64,6 +65,13 @@ export function attackDueAt(ctx: SimContext): number | null {
   return due > 0 ? due : null;
 }
 
+/** Brings tonight's attack forward to this moment, for the debug tools. */
+export function triggerNightAttack(ctx: SimContext): boolean {
+  ctx.state.flags[FLAGS.attackAt] = Math.floor(ctx.state.clockMinutes);
+  runDueAttack(ctx);
+  return true;
+}
+
 /** Carries out the attack once its hour has come. */
 export function runDueAttack(ctx: SimContext): void {
   const due = attackDueAt(ctx);
@@ -73,7 +81,7 @@ export function runDueAttack(ctx: SimContext): void {
   // A night that runs past midnight still belongs to the evening it began.
   ctx.state.flags[FLAGS.lastAttackDay] = due % MINUTES_PER_DAY >= DUSK_MINUTE ? day : day - 1;
   raiseTension(ctx, TENSION.nightAttack);
-  const strength = attackStrength(ctx.rng, dayNumber(ctx.state), flagSet(ctx.state, FLAGS.lighthouseLit), difficultyOf(ctx.state).threatPressure);
+  const strength = attackStrength(ctx.rng, daysAtHouse(ctx) + 1, flagSet(ctx.state, FLAGS.lighthouseLit), difficultyOf(ctx.state).threatPressure);
   if (isPlayerAtBase(ctx)) sendAttackers(ctx, strength);
   else settleOnPaper(ctx, strength);
 }
@@ -163,7 +171,7 @@ function sendAttackers(ctx: SimContext, strength: number): void {
   const count = Math.max(1, Math.min(ATTACKERS.max, Math.round((ATTACKERS.min + excess / 5) * difficultyOf(state).threatPressure)));
   for (let i = 0; i < count; i++) {
     const tile = randomTileAround(ctx, rng, centre, ATTACKER_SPAWN_DISTANCE);
-    if (tile) spawnMonster(ctx, chooseAttacker(rng, dayNumber(state), wards), tile, { mood: 'stalking', siteId: island.landmarks.familyHome });
+    if (tile) spawnMonster(ctx, chooseAttacker(rng, daysAtHouse(ctx) + 1, wards), tile, { mood: 'stalking', siteId: island.landmarks.familyHome });
   }
   const door = meetTheDoor(ctx, excess);
   if (excess > BREACH_MARGIN && door !== 'held') state.flags[FLAGS.homeBreached] = true;

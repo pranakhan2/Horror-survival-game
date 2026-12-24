@@ -19,7 +19,8 @@ import {
   MINIMUM_INCIDENT_GAP, QUIET_AFTER_COLLAPSE_MINUTES, REPEAT_PENALTY, STILLNESS_WEIGHT, TENSION,
 } from './tuning';
 
-const INCIDENTS: readonly Incident[] = [...EERIE_INCIDENTS, ...PRESSURE_INCIDENTS, ...PEOPLE_INCIDENTS];
+/** Everything the storyteller has to choose from. */
+export const INCIDENTS: readonly Incident[] = [...EERIE_INCIDENTS, ...PRESSURE_INCIDENTS, ...PEOPLE_INCIDENTS];
 
 /** A deliberate silence, weighed against the incidents. */
 const STILLNESS = 'stillness';
@@ -74,6 +75,7 @@ function stillnessFactor(ctx: SimContext): number {
 /** An incident's weight, bent by mood and worn down by repetition. The same thing never happens twice running. */
 function weightNow(ctx: SimContext, incident: Incident): number {
   // One-off beats and night attacks share the history, but only incidents carry the number of their telling.
+  if (!ctx.state.base.established && !incident.mayPrecedeHouse) return 0;
   const lastTold = ctx.state.storyteller.history.filter((entry) => entry.includes('#')).at(-1);
   if (lastTold?.startsWith(`${incident.id}#`)) return 0;
   return incident.weight(ctx) * moodFactor(ctx, incident.mood) * REPEAT_PENALTY ** timesTold(ctx, incident.id);

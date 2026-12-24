@@ -8,9 +8,11 @@ import { DEFAULT_DIFFICULTY, type DifficultyLevel } from '../../sim/difficulty';
 import { type ActionResult, BACKGROUNDS } from '../../sim/gameplay';
 import { element, fillWith, setText } from '../dom';
 import { saveSlotList } from '../panels/saveSlotList';
+import { cornerLimbs } from '../ornament/ornaments';
 import { deviceSettings, difficultyPicker } from '../panels/settingsControls';
 import { button, sectionHeading } from '../widgets/button';
 import { dayAndTime, playTime } from '../wording';
+import { createTitleLettering } from './titleLettering';
 import { createTitlePicture } from './titleScene';
 
 const EPIGRAPH = 'What the tide brings in, it was only lending.';
@@ -48,14 +50,14 @@ export function createTitleScreen(options: TitleOptions): HTMLElement {
     content.className = 'title__content title__content--page';
     const refusal = element('p', { class: 'title__notice' });
     const attempt = (result: ActionResult): boolean => { setText(refusal, result.ok ? '' : result.reason); return result.ok; };
-    fillWith(content, element('div', { class: 'title__page title__page--narrow' },
+    fillWith(content, element('div', { class: 'title__page title__page--narrow' }, cornerLimbs('top-left'), cornerLimbs('bottom-right'),
       element('h2', { text: 'Kept games' }), refusal,
       element('div', { class: 'title__scroll scroll' }, saveSlotList({ loadGame: options.onLoad, attempt })),
       element('div', { class: 'title__footer' }, button({ label: 'Back', icon: 'back', onPress: showFront }))));
   };
   const showSettings = (): void => {
     content.className = 'title__content title__content--page';
-    fillWith(content, element('div', { class: 'title__page title__page--narrow' },
+    fillWith(content, element('div', { class: 'title__page title__page--narrow' }, cornerLimbs('top-left'), cornerLimbs('bottom-right'),
       element('h2', { text: 'Settings' }), deviceSettings(options.settings),
       element('div', { class: 'title__footer' }, button({ label: 'Back', icon: 'back', onPress: showFront }))));
   };
@@ -67,7 +69,7 @@ function frontPage({ savedGame, notice, onContinue }: TitleOptions, onNewGame: (
   const hasKeptGames = listSlots().some((details) => details !== null);
   return [
     element('header', { class: 'title__masthead' },
-      element('h1', { class: 'title__name', text: 'The Third Oath' }),
+      createTitleLettering(),
       element('p', { class: 'title__epigraph', text: EPIGRAPH })),
     element('div', { class: 'title__menu' },
       notice !== undefined && element('p', { class: 'title__notice', text: notice }),
@@ -97,7 +99,7 @@ function newGamePage({ savedGame, onBegin }: TitleOptions, choices: NewGameChoic
   };
   const begin = (): void => onBegin({ ...choices, seed: tidySeed(choices.seed) || suggestSeed() });
 
-  return element('div', { class: 'title__page' },
+  return element('div', { class: 'title__page' }, cornerLimbs('top-left'), cornerLimbs('bottom-right'),
     element('h2', { text: 'New game' }),
     element('div', { class: 'title__scroll scroll' },
       sectionHeading('The island'),

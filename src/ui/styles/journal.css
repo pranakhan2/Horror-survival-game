@@ -16,6 +16,8 @@
 .page__title { font-size: 28px; }
 .page__date { margin-top: -10px; color: var(--text-soft); font: italic 16px/1.4 var(--display); }
 .page .prose { font-size: 19px; }
+/* A drawn capital opens anything written. */
+.page .prose p:first-child::first-letter, .card--paper .prose p:first-child::first-letter { float: left; margin: 5px 8px 0 0; font-size: 3.1em; line-height: 0.74; color: #7a3a12; }
 .page__note, .page__facts { font: 17px/1.5 var(--display); color: var(--text-soft); }
 .objectives { display: flex; flex-direction: column; gap: 8px; }
 .objective { display: flex; gap: 11px; font: 18px/1.45 var(--display); }

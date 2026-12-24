@@ -98,10 +98,11 @@ export function firstName(survivor: SurvivorState): string {
 }
 
 export function withArticle(noun: string): string {
+  if (noun.endsWith('s')) return noun;
   return `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
 }
 
 /** A site's name as it reads mid-sentence: "the Old Burying Ground", not "The". */
 export function siteName(site: Site): string {
-  return site.name.replace(/^The /, 'the ');
+  return site.name.replace(/^The /, 'the ').replace(/^Wreck of/, 'the Wreck of');
 }

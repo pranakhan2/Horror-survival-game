@@ -9,7 +9,9 @@ import type { ItemStack } from '../../../content/defs';
 import type { ItemId, MonsterKind, StructureKind } from '../../../content/ids';
 import { ITEMS } from '../../../content/items';
 import { STRUCTURES } from '../../../content/structures';
-import { OBJECTIVE_TEXT, QUEST_TEMPLATE_IDS, QUEST_TEXT, QuestTemplateId } from '../../../content/text/questText';
+import {
+  CREATURE_NOTES, CREATURE_PLURALS, OBJECTIVE_TEXT, QUEST_TEMPLATE_IDS, QUEST_TEXT, QuestTemplateId, SPOKEN_GOODS, WANTED_GOODS,
+} from '../../../content/text/questText';
 import { GridPoint, distance, rectCentre, rectContains } from '../../../core/grid';
 import type { Building, ContainerSpot } from '../../../world/types';
 import { countItem } from '../../inventory';
@@ -18,9 +20,12 @@ import { difficultyOf } from '../../difficulty';
 import { isDoorBarred, livingMonsters, nearestFreeTile } from '../../queries';
 import { DAWN_MINUTE, MINUTES_PER_DAY, QuestObjective, QuestState, SurvivorState } from '../../types';
 import { inventoryCapacity } from '../../gameplay/talents';
-import { describeStack, giveItems, stowInContainer } from '../effects';
+import { hasCampfire } from '../base/settled';
+import { chapterLayouts } from '../chapters/layout';
+import { nextShrine } from '../chapters/steps';
+import { giveItems, stowInContainer } from '../effects';
 import { flagFor } from '../flags';
-import { Slots, capitalise, fill, firstName, otherPersonSlots, personSlots, siteName, worldSlots } from '../phrases';
+import { Slots, capitalise, fill, firstName, listInProse, otherPersonSlots, personSlots, siteName, withArticle, worldSlots } from '../phrases';
 import { devicesOfKind, freeContainers, isAtSite, isBehindLockedDoor, siteById, standingTileAt, whereabouts } from '../places';
 import { createSurvivor, hasRoomForAnother, isIll, livesAtHouse } from '../survivors';
 import { MEDICINE_DEADLINE_MINUTES } from '../tuning';
@@ -43,11 +48,6 @@ interface QuestTemplate {
   plan: (ctx: SimContext, giver: SurvivorState, rng: Rng) => Plan | null;
 }
 
-/** Plural names for creatures in prose. */
-const CREATURE_PLURALS: Record<MonsterKind, string> = {
-  fogwalker: 'the Changed', thrall: 'Acolytes', gaunt_hound: 'Ghouls', mire_lurker: 'Shoggoth-spawn',
-  whisperer: 'Colours', tide_horror: 'Deep Ones', unraveled: 'the Unravelled',
-};
 /** What an ordinary person might reasonably be asked to put down. */
 const HUNTABLE: readonly MonsterKind[] = ['fogwalker', 'thrall', 'gaunt_hound', 'mire_lurker'];
 const MATERIALS_WANTED: readonly ItemStack[] = [
@@ -107,7 +107,7 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
       const quarry = huntableAt(ctx, site.id);
       const kind = quarry[0]!.kind;
       const count = Math.min(3, quarry.filter((m) => m.kind === kind).length);
-      const slots = { creatures: CREATURE_PLURALS[kind], count: numberWord(count) };
+      const slots = { creatures: CREATURE_PLURALS[kind], creatureNote: CREATURE_NOTES[kind], count: numberWord(count) };
       return {
         siteId: site.id, slots,
         steps: [
@@ -160,11 +160,12 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     weight: 3,
     plan(ctx, giver, rng) {
       const wanted = rng.pick(MATERIALS_WANTED);
-      const slots = { item: ITEMS[wanted.item].name.toLowerCase(), count: numberWord(wanted.quantity) };
+      const { name, amount } = WANTED_GOODS[wanted.item]!;
+      const slots = { item: name, Item: capitalise(name), count: amount };
       return {
         slots,
         steps: [
-          objective('acquire_item', fill(OBJECTIVE_TEXT.gather, { item: describeStack(wanted) }), { item: wanted.item, count: wanted.quantity }),
+          objective('acquire_item', fill(OBJECTIVE_TEXT.gather, { item: goodsLabel(wanted.item, wanted.quantity) }), { item: wanted.item, count: wanted.quantity }),
           bring(giver, wanted.item, wanted.quantity),
         ],
         reward: { trust: 15, sanity: 2, items: rng.pick([[{ item: 'canned_food', quantity: 3 }], [{ item: 'bandage', quantity: 2 }], [{ item: 'batteries', quantity: 3 }]] as ItemStack[][]) },
@@ -174,7 +175,11 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
   cleanse_shrine: {
     weight: 4,
     plan(ctx, giver, rng) {
-      const shrines = devicesOfKind(ctx, 'shrine').filter((d) => !ctx.state.interactables[d.id]?.activated);
+      // Shrines that belong to the marsh chapter have to be taken in their order.
+      const inOrder = chapterLayouts(ctx.island).find((layout) => layout.id === 'marsh')?.shrines ?? [];
+      const next = nextShrine(ctx);
+      const shrines = devicesOfKind(ctx, 'shrine').filter((d) =>
+        !ctx.state.interactables[d.id]?.activated && (d.id === next?.id || !inOrder.includes(d)));
       if (shrines.length === 0) return null;
       const shrine = rng.pick(shrines);
       const site = siteName(siteById(ctx, shrine.siteId));
@@ -190,7 +195,7 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
   escort: {
     weight: 3,
     plan(ctx, giver, rng) {
-      if (ctx.state.player.followerId !== null || livesAtHouse(giver)) return null;
+      if (ctx.state.player.followerId !== null || livesAtHouse(giver) || !hasCampfire(ctx)) return null;
       const { church, cemetery, village, ferryDock } = ctx.island.landmarks;
       const destinations = [church, cemetery, village, ferryDock].filter((id) => id !== giver.homeSiteId && !isAtSite(ctx, id));
       if (destinations.length === 0) return null;
@@ -246,7 +251,7 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
       const possible = STRUCTURES_WANTED.filter((kind) => !built.includes(kind) && STRUCTURES[kind].requires.every((r) => built.includes(r)));
       if (possible.length === 0) return null;
       const structure = rng.pick(possible);
-      const slots = { structure: STRUCTURES[structure].name.toLowerCase() };
+      const slots = { structure: withArticle(STRUCTURES[structure].name.toLowerCase()) };
       return {
         siteId: ctx.island.landmarks.familyHome, slots,
         steps: [objective('build_structure', fill(OBJECTIVE_TEXT.build, slots), { structure }), report(giver)],
@@ -260,7 +265,7 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
       const kinds = HUNTABLE.filter((kind) => livingMonsters(ctx.state).filter((m) => m.kind === kind && !m.isHallucination).length >= 3);
       if (kinds.length === 0) return null;
       const kind = rng.pick(kinds);
-      const slots = { creatures: CREATURE_PLURALS[kind], count: numberWord(3) };
+      const slots = { creatures: CREATURE_PLURALS[kind], creatureNote: CREATURE_NOTES[kind], count: numberWord(3) };
       return {
         slots,
         steps: [objective('kill_monsters', fill(OBJECTIVE_TEXT.hunt, slots), { monsterKind: kind, count: 3 }), report(giver)],
@@ -347,7 +352,10 @@ export function draftQuest(
     site: siteName(siteById(ctx, plan.siteId)),
     where: whereabouts(giver.tile, siteById(ctx, plan.siteId).centre),
   };
-  const slots: Slots = { ...worldSlots(ctx), ...personSlots(giver), giver: firstName(giver), ...site, ...plan.slots };
+  const slots: Slots = {
+    ...worldSlots(ctx), ...personSlots(giver), giver: firstName(giver), ...site,
+    reward: describeReward(plan.reward.items ?? []), deadline: describeDeadline(ctx, plan.deadlineMinute), ...plan.slots,
+  };
   const steps = plan.steps.map((step) => ({
     ...step, description: step.description || fill(OBJECTIVE_TEXT.find, slots),
   }));
@@ -370,6 +378,18 @@ export function draftQuest(
     },
     spoken: { offer: fill(rng.pick(text.offer), slots), accept: fill(text.accept, slots), decline: fill(text.decline, slots) },
   };
+}
+
+/** What a giver promises, as they would say it: "a tin of tea". */
+function describeReward(items: readonly ItemStack[]): string {
+  return items.length === 0 ? 'my thanks' : listInProse(items.map(({ item }) => SPOKEN_GOODS[item] ?? withArticle(ITEMS[item].name.toLowerCase())));
+}
+
+/** A time limit in plain words: "within three days". */
+export function describeDeadline(ctx: SimContext, deadlineMinute: number | undefined): string {
+  if (deadlineMinute === undefined) return 'as soon as you can';
+  const days = Math.max(1, Math.floor((deadlineMinute - ctx.state.clockMinutes) / MINUTES_PER_DAY + 0.01));
+  return days === 1 ? 'within a day' : `within ${numberWord(days)} days`;
 }
 
 /** Picks something this person could plausibly ask for now, favouring what has not been asked before. */
@@ -408,8 +428,14 @@ function report(giver: SurvivorState): QuestObjective {
 }
 
 function bring(giver: SurvivorState, item: ItemId, count: number): QuestObjective {
-  const description = fill(OBJECTIVE_TEXT.bringTo, { giver: firstName(giver), item: count === 1 ? `the ${ITEMS[item].name.toLowerCase()}` : describeStack({ item, quantity: count }) });
+  const description = fill(OBJECTIVE_TEXT.bringTo, { giver: firstName(giver), item: goodsLabel(item, count) });
   return objective('deliver_item', description, { targetId: giver.id, item, count, hidden: true });
+}
+
+/** How an objective names what is wanted: "the keepsake", "candles (3)". */
+function goodsLabel(item: ItemId, count: number): string {
+  const singular = ITEMS[item].name.toLowerCase();
+  return count === 1 ? `the ${singular}` : `${WANTED_GOODS[item]?.name ?? singular} (${count})`;
 }
 
 function search(ctx: SimContext, container: ContainerSpot): QuestObjective {

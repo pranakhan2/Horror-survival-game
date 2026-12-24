@@ -70,7 +70,7 @@ const ROOM_PLANS: Record<BuildingKind, RoomPlan> = {
   },
   lighthouse: {
     devices: ['generator', 'lighthouse_lamp'],
-    containers: [{ kind: 'locker', lootTable: 'workshop' }],
+    containers: [{ kind: 'chest', lootTable: 'workshop' }],
     furniture: [],
   },
   radio_station: {
@@ -194,15 +194,23 @@ export class Room {
         const foot = stepFrom(head, direction, 1);
         if (this.isFloor(behind) || !this.isFloor(foot)) continue;
         if (!this.canOccupy([head, foot], FLOOR_KEPT_FROM_FURNITURE)) continue;
-        this.draft.addProp('bed', (head.x + foot.x + 1) / 2, (head.y + foot.y + 1) / 2, {
+        this.draft.addSolidPropAt('bed', (head.x + foot.x + 1) / 2, (head.y + foot.y + 1) / 2, false, {
           rotation: rotationFacing(direction), variant: this.rng.int(0, 3),
         });
-        this.draft.block(head.x, head.y);
-        this.draft.block(foot.x, foot.y);
         return true;
       }
     }
     return false;
+  }
+
+  /** A pew fills two tiles, on the left (-1) or right (1) of the aisle. */
+  addPew(depth: number, side: 1 | -1): void {
+    const inner = this.tileAt(depth, side);
+    const outer = this.tileAt(depth, side * 2);
+    if (!this.canOccupy([inner, outer], FLOOR_KEPT_FROM_INTERACTABLES)) return;
+    this.draft.addSolidPropAt('pew', (inner.x + outer.x + 1) / 2, (inner.y + outer.y + 1) / 2, false, {
+      rotation: this.inwardRotation, variant: this.rng.int(0, 3),
+    });
   }
 
   /** Lays something flat on the floor; it never blocks. */
@@ -321,11 +329,13 @@ function furnishChurch(room: Room): void {
     room.draft.addPropOnTile('candles', room.tileAt(altarDepth, side), { emitsLight: true });
   }
   for (let depth = 2; depth <= altarDepth - 2; depth += 2) {
-    for (const side of [-2, -1, 1, 2]) room.addFurnitureAt('pew', room.tileAt(depth, side), room.inwardRotation);
+    for (const side of [-1, 1] as const) room.addPew(depth, side);
   }
   for (let step = 0; step < altarDepth; step += 2) room.addFloorCovering('rug', room.tileAt(step, 0));
   room.addContainer('chest', 'church', room.tileAt(room.depth - 1, -3));
   room.addContainer('cupboard', 'church', room.tileAt(room.depth - 1, 3));
+  room.addContainer('desk', 'church', room.tileAt(room.depth - 3, 3));
+  room.addContainer('cupboard', 'church', room.tileAt(room.depth - 3, -3));
   room.addContainer('offering_bowl', 'cult_cache', room.tileAt(room.depth - 1, 1));
 }
 

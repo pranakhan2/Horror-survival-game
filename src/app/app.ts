@@ -24,7 +24,12 @@ export class App {
   private readonly settings = new SettingsStore();
   private session: GameSession | null = null;
 
-  constructor(private readonly sceneRoot: HTMLElement, private readonly interfaceRoot: HTMLElement) {}
+  constructor(private readonly sceneRoot: HTMLElement, private readonly interfaceRoot: HTMLElement) {
+    // The stylesheets hold the ornaments still on low quality.
+    const markQuality = (): void => { document.documentElement.dataset.quality = this.settings.current.quality; };
+    markQuality();
+    this.settings.subscribe(markQuality);
+  }
 
   showTitle(savedGame: SavedGame = inspectSavedGame()): void {
     this.interfaceRoot.replaceChildren(createTitleScreen({
