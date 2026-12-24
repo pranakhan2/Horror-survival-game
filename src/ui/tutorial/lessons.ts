@@ -164,7 +164,7 @@ export const LESSONS: readonly Lesson[] = [
     isDue: exploring((now) => now.isOpeningGrace && now.deeds.tilesWalked >= 20), target: () => null,
   },
   {
-    id: 'search', group: 'basics', title: 'Searching', text: 'You can search cupboards, crates and other things that glint. Tap this one to walk over and open it. Take everything puts it all in your pack.',
+    id: 'search', group: 'basics', title: 'Searching', text: 'You can search cupboards, crates and other things that glint. Tap this one to walk over and open it. The button "Take everything" puts it all in your pack.',
     isDue: exploring((now) => now.containerTile !== null), target: place((now) => now.containerTile),
     isDone: (now, shown) => now.deeds.containersOpened > shown.deeds.containersOpened,
   },

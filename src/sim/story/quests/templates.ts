@@ -25,7 +25,7 @@ import { chapterLayouts } from '../chapters/layout';
 import { nextShrine } from '../chapters/steps';
 import { giveItems, stowInContainer } from '../effects';
 import { flagFor } from '../flags';
-import { Slots, capitalise, fill, firstName, listInProse, otherPersonSlots, personSlots, siteName, withArticle, worldSlots } from '../phrases';
+import { Slots, capitalise, fill, firstName, listInProse, numberWord, otherPersonSlots, personSlots, siteName, withArticle, worldSlots } from '../phrases';
 import { devicesOfKind, freeContainers, isAtSite, isBehindLockedDoor, siteById, standingTileAt, whereabouts } from '../places';
 import { createSurvivor, hasRoomForAnother, isIll, livesAtHouse } from '../survivors';
 import { MEDICINE_DEADLINE_MINUTES } from '../tuning';
@@ -520,9 +520,4 @@ function imaginePerson(ctx: SimContext, rng: Rng, siteId: number): SurvivorState
   const scratch: SimContext = { ...ctx, state: { ...ctx.state, survivors: [...ctx.state.survivors] } };
   const tile = standingTileAt(ctx, siteId) ?? siteById(ctx, siteId).centre;
   return createSurvivor(scratch, rng, { tile, siteId });
-}
-
-const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-function numberWord(count: number): string {
-  return NUMBER_WORDS[count] ?? String(count);
 }

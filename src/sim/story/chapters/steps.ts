@@ -47,26 +47,31 @@ export function siteHolding(ctx: SimContext, item: ItemId): number | null {
   return holder?.siteId ?? null;
 }
 
+/** Steps for reading a chapter's papers, in order. */
+const NOTE_STEPS = ['first_note', 'second_note', 'third_note', 'fourth_note'] as const;
+/** How many papers the player is sent to in any case: how to go about it, and the sign of the ring. */
+const ALWAYS_READ = 2;
+
 /** Everything the chapter asks, in order. */
 export function chapterSteps(ctx: SimContext, layout: ChapterLayout): StoryStep[] {
   const build = new StepBuilder(ctx, layout);
   const steps: (StoryStep | null)[] = {
     light: () => [
-      build.person(), build.key('key', ['lighthouse']), build.note('first_note', 0), build.note('second_note', 1),
+      build.person(), build.key('key', ['lighthouse']), ...build.notes(),
       build.generatorPart('fuse'), build.generatorPart('fuel'), build.device('generator', 'generator'), build.device('lamp', 'lighthouse_lamp'),
       build.guardian(layout.place.id), build.piece(),
     ],
     chapel: () => [
-      build.person(), build.key('key', ['church']), build.note('first_note', 0), build.note('second_note', 1), build.household(),
+      build.person(), build.key('key', ['church']), ...build.notes(), build.household(),
       build.item('wards', 'salt_ward', 1), build.key('second_key', ['crypt']), build.guardian(layout.pieceSite.id), build.piece(),
     ],
     wreck: () => [
       build.person(), build.workbench(), build.item('rope', 'rope', 1), build.item('wood', 'scrap_wood', PLANK_WOOD),
       build.atPlace('plank', ctx.island.landmarks.familyHome), build.atPlace('board', layout.place.id, 'rope'),
-      build.note('first_note', 0), build.note('second_note', 1), build.guardian(layout.place.id), build.piece(),
+      ...build.notes(), build.guardian(layout.place.id), build.piece(),
     ],
     marsh: () => [
-      build.person(), build.note('first_note', 0), build.note('second_note', 1), build.household(), build.wards(), ...build.shrines(),
+      build.person(), ...build.notes(), build.household(), build.wards(), ...build.shrines(),
       build.guardian(layout.pieceSite.id), build.piece(),
     ],
   }[layout.id]();
@@ -115,9 +120,15 @@ class StepBuilder {
     });
   }
 
-  note(id: 'first_note' | 'second_note', index: number): StoryStep | null {
+  /** The first two papers, and any further one without which the piece's lock cannot be opened. */
+  notes(): (StoryStep | null)[] {
+    return NOTE_STEPS.map((id, index) => this.note(id, index));
+  }
+
+  private note(id: (typeof NOTE_STEPS)[number], index: number): StoryStep | null {
     const note: NoteSpot | undefined = this.layout.notes[index];
-    return note ? this.step(id, note.siteId, objective('search_container', '', { targetId: note.id }), {
+    const isNeeded = note !== undefined && (index < ALWAYS_READ || note.revealsCodeFor === this.layout.piece.id);
+    return isNeeded ? this.step(id, note.siteId, objective('search_container', '', { targetId: note.id }), {
       noteSite: siteName(siteById(this.ctx, note.siteId)),
     }) : null;
   }

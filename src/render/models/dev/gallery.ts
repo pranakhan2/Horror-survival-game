@@ -13,6 +13,8 @@
  *   zoom=1.5  turn=0.8     closer camera; camera heading in radians
  *   spread=1.4             more room between exhibits
  *   labels=off
+ *   aim=1.1  height the camera looks at (for faces, with a high zoom)
+ *   carry=flashlight|lantern|weapon|revolver   what people hold
  * `window.galleryReady` turns true after the first frame; `window.galleryReport` lists triangle counts.
  */
 import * as THREE from 'three';

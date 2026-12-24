@@ -109,9 +109,6 @@ export const FIRST_FIGHT = {
 // Threads through Act II
 // ---------------------------------------------------------------------------
 
-/** {keySite}: used by any quest whose way is barred by a locked door. */
-export const FIND_KEY = "Find the key. It should be at {keySite}";
-
 export const FRAGMENT_FOUND_LINES = [
   "A piece of the seal: green stone, greasy to the touch, with a line cut into it. One of four.",
   "The second piece of the seal. In your pack it clicks against the first. Two of four.",

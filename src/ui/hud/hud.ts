@@ -44,10 +44,11 @@ export class Hud {
       this.vitals.element, this.clock.element, this.navigation.element, this.log.element,
       element('div', { class: 'hud__corner' },
         this.contextActions.element,
-        element('div', { class: 'hud__turning' },
+        element('div', { class: 'hud__tools' },
           this.debugButton,
-          button({ label: 'Turn the view left', icon: 'turnLeft', iconOnly: true, class: 'hud__turn', onPress: () => actions.turnCamera(-1) }),
-          button({ label: 'Turn the view right', icon: 'turnRight', iconOnly: true, class: 'hud__turn', onPress: () => actions.turnCamera(1) })),
+          element('div', { class: 'hud__turning' },
+            button({ label: 'Turn the view left', icon: 'turnLeft', iconOnly: true, class: 'hud__turn', onPress: () => actions.turnCamera(-1) }),
+            button({ label: 'Turn the view right', icon: 'turnRight', iconOnly: true, class: 'hud__turn', onPress: () => actions.turnCamera(1) }))),
         this.quickSlots.element));
   }
 

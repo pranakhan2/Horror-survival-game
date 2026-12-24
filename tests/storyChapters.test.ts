@@ -5,10 +5,12 @@ import { chooseDialogueOption, chooseStoryChoice, currentObjective, getDialogue,
 import { chapterLayouts } from '../src/sim/story/chapters/layout';
 import { FLAGS, flagFor } from '../src/sim/story/flags';
 import { currentStepId } from '../src/sim/story/quests/engine';
+import { readNote } from '../src/sim/story/notes';
 import { killSurvivor } from '../src/sim/story/effects';
 import { PERSONAL_STORIES } from '../src/content/text/personalText';
 import { MONSTERS } from '../src/content/monsters';
-import type { QuestState } from '../src/sim/types';
+import type { NoteSpot } from '../src/world/types';
+import { PLAYER_WALK_SPEED, QuestState } from '../src/sim/types';
 import { generateIsland } from '../src/worldgen/index';
 import {
   allWriting, brokenLines, enterHome, give, lootContainer, makeStoryIsland, passTime, RUNE_ORDER, settleIn, startStoryGame, startStoryGameOn, StoryGame,
@@ -254,6 +256,33 @@ describe('personal stories', () => {
 describe('on generated islands', () => {
   const SEEDS = ['tide', 'ebb', 'fathom'];
 
+  it('every paper that tells a lock is needed, is asked for, and says which numbers it gives', () => {
+    const POSITIONS = ['first', 'second', 'third', 'fourth'];
+    for (const seed of SEEDS) {
+      const game = startStoryGameOn(generateIsland(seed), seed);
+      reachGathering(game);
+      for (const id of ['chapel', 'wreck']) {
+        const layout = chapterLayouts(game.ctx.island).find((candidate) => candidate.id === id)!;
+        if (layout.piece.lock?.type !== 'code') throw new Error(`The piece of the ${id} has no code`);
+        const { digits } = layout.piece.lock;
+        const clues = game.ctx.island.interactables.filter((spot): spot is NoteSpot => spot.type === 'note' && spot.revealsCodeFor === layout.piece.id);
+        expect(clues.length).toBeGreaterThanOrEqual(3);
+        const told: string[] = [];
+        for (const clue of clues) {
+          expect(told.filter(Boolean).length, 'the number is not known until the last page').toBeLessThan(digits.length);
+          readNote(game.ctx, clue);
+          const [, which, numbers] = /the ([a-z, ]+?) numbers? (?:is|are) ([\d, and]+)/.exec(game.notes.at(-1)!.text.split('numbers.').at(-1)!)!;
+          const values = numbers!.match(/\d/g)!;
+          which!.match(/first|second|third|fourth/g)!.forEach((position, index) => { told[POSITIONS.indexOf(position)] = values[index]!; });
+        }
+        expect(told.join('')).toBe(digits);
+        expect(game.state.journal.filter((entry) => entry.text.includes(`opens with ${digits}`))).toHaveLength(1);
+        const asked = questOf(game, `chapter:${id}`)!.objectives.map((step) => step.targetId);
+        for (const clue of clues) expect(asked).toContain(clue.id);
+      }
+    }
+  }, 60_000);
+
   it('the whole main line can be walked, and is long', () => {
     for (const seed of SEEDS) {
       const game = startStoryGameOn(generateIsland(seed), seed);
@@ -263,7 +292,10 @@ describe('on generated islands', () => {
       const chapters = tolls.filter((toll) => toll.templateId.startsWith('chapter:'));
       expect(chapters).toHaveLength(4);
       for (const { templateId, objectives } of chapters) expect(objectives, templateId).toBeGreaterThanOrEqual(6);
-      expect(tolls.reduce((sum, toll) => sum + toll.objectives, 0)).toBeGreaterThanOrEqual(35);
+      expect(tolls.reduce((sum, toll) => sum + toll.objectives, 0)).toBeGreaterThanOrEqual(45);
+      // Walking alone, never stopping or going astray: a floor under the length of the game, not an estimate of it.
+      const minutesWalked = tolls.reduce((sum, toll) => sum + toll.tilesWalked, 0) / PLAYER_WALK_SPEED / 60;
+      expect(minutesWalked).toBeGreaterThan(10);
     }
   }, 60_000);
 });

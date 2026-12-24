@@ -131,7 +131,7 @@ export function onPieceUncovered(ctx: SimContext, interactableId: number): void 
 
 /** With the lighthouse's piece in hand there is still the lamp to light, but nothing left to read or ask. */
 function skipToTheLamp(ctx: SimContext, quest: QuestState): void {
-  const unneeded = ['person', 'key', 'first_note', 'second_note'];
+  const unneeded = ['person', 'key', 'first_note', 'second_note', 'third_note', 'fourth_note'];
   questTrack(ctx, quest).forEach(({ id }, index) => {
     if (unneeded.includes(id)) Object.assign(quest.objectives[index]!, { hidden: false, done: true });
   });

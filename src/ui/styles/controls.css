@@ -113,6 +113,7 @@
 .item-row__action { color: var(--accent); font-size: 14px; }
 
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 3px 16px; font-size: 15.5px; }
+.facts dd { white-space: pre-line; }
 .facts dt { color: var(--text-soft); }
 
 .cost { display: flex; flex-wrap: wrap; gap: 4px 14px; }

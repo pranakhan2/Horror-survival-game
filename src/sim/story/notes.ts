@@ -4,7 +4,7 @@
  * written for it; others give away a lock, or where a piece of the seal was taken.
  */
 import { Rng } from '../../core/rng';
-import { CHAPTER_TEXT, PIECE_CODES } from '../../content/text/chapterText';
+import { CHAPTER_TEXT } from '../../content/text/chapterText';
 import { CODE_CLOSINGS, FRAGMENT_CLOSINGS, NOTE_BODIES } from '../../content/text/noteText';
 import { BOARDING_CLOSINGS } from '../../content/text/shelterText';
 import { CORRESPONDENT_NAMES } from '../../content/text/names';
@@ -12,6 +12,7 @@ import type { ContainerSpot, IslandData, NoteSpot } from '../../world/types';
 import type { SimContext } from '../context';
 import { RING_CLUE, startChapter } from './chapters/index';
 import { ChapterLayout, chapterLayouts, nearestToLanding } from './chapters/layout';
+import { lockLine, noteWholeNumber } from './chapters/lockNumbers';
 import { chapterSlots } from './chapters/steps';
 import { fragmentContainers, learnOfFragment } from './fragments';
 import { writeJournal } from './journal';
@@ -50,6 +51,7 @@ export function readNote(ctx: SimContext, note: NoteSpot): void {
   if (role.type === 'chapter') {
     if (role.index === RUNE_PAPER) learnRuneClue(ctx, RING_CLUE[role.layout.id]);
     startChapter(ctx, role.layout.id);
+    noteWholeNumber(ctx, role.layout, note);
   }
   if (role.type === 'fragment') learnOfFragment(ctx, role.container);
 }
@@ -66,19 +68,14 @@ export function noteContent(ctx: SimContext, note: NoteSpot): NoteContent {
   return { title: fill(body.title, slots), text: closing ? `${text}\n\n${closing}` : text, role: role.type };
 }
 
-/** A paper written for its chapter, with the lock's number added if it is one of those that tells it. */
+/** A paper written for its chapter, with its share of the lock's number added if it is one of those that tells it. */
 function chapterPaper(ctx: SimContext, note: NoteSpot, layout: ChapterLayout, index: number): NoteContent {
   const slots = { ...chapterSlots(ctx, layout), ...runeSlots(ctx, RING_CLUE[layout.id]) };
-  const paper = CHAPTER_TEXT[layout.id].notes[index]!;
-  const code = pieceCode(ctx.island, note, layout);
+  const papers = CHAPTER_TEXT[layout.id].notes;
+  const paper = papers[index % papers.length]!;
+  const code = lockLine(note, layout);
   const text = fill(paper.text, slots);
   return { title: fill(paper.title, slots), text: code ? `${text}\n\n${code}` : text, role: 'chapter' };
-}
-
-/** The number of the lock on a chapter's piece, if this paper tells it. */
-function pieceCode(island: IslandData, note: NoteSpot, { id, piece }: ChapterLayout): string | null {
-  if (note.revealsCodeFor !== piece.id || island.interactables[piece.id]?.type !== 'container') return null;
-  return piece.lock?.type === 'code' ? fill(PIECE_CODES[id], { code: piece.lock.digits }) : null;
 }
 
 /** Deals each theme's texts out in a shuffled order, so none repeats until all have been used. */

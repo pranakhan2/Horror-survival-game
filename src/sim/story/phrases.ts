@@ -106,3 +106,10 @@ export function withArticle(noun: string): string {
 export function siteName(site: Site): string {
   return site.name.replace(/^The /, 'the ').replace(/^Wreck of/, 'the Wreck of');
 }
+
+const NUMBER_WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** A small number as it is spoken. */
+export function numberWord(count: number): string {
+  return NUMBER_WORDS[count] ?? String(count);
+}

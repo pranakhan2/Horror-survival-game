@@ -52,11 +52,14 @@ function labelFor(name: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-/** Any value of the status, on as few lines as it needs. */
+/** Any value of the status in words. Lists of things take a line each. */
 function inWords(value: unknown): string {
   if (value === null || value === undefined) return 'none';
   if (typeof value === 'number') return String(Math.round(value * 10) / 10);
-  if (Array.isArray(value)) return value.length === 0 ? 'none' : value.map(inWords).join(', ');
-  if (typeof value === 'object') return Object.entries(value).map(([name, part]) => `${name}: ${inWords(part)}`).join(', ') || 'none';
+  if (Array.isArray(value)) return value.length === 0 ? 'none' : value.map(inWords).join('\n');
+  if (typeof value === 'object') {
+    const parts = Object.entries(value).filter(([, part]) => part !== null && part !== false && !(Array.isArray(part) && part.length === 0));
+    return parts.map(([name, part]) => (Array.isArray(part) ? `\n${labelFor(name)}:\n${inWords(part)}` : `${labelFor(name).toLowerCase()} ${inWords(part)}`)).join(', ') || 'none';
+  }
   return String(value).replaceAll('_', ' ');
 }

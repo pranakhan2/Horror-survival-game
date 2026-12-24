@@ -15,13 +15,13 @@ export interface ChapterLayout {
   /** Where the piece is; usually the same place. */
   pieceSite: Site;
   piece: ContainerSpot;
-  /** Papers that carry the chapter's texts, in the order the player is sent to them. At most three. */
+  /** Papers that carry the chapter's texts, in the order the player is sent to them: every one that tells the piece's lock, and at least three. */
   notes: readonly NoteSpot[];
   /** For the marsh: the shrines to be shut down, in order, the inmost last. */
   shrines: readonly DeviceSpot[];
 }
 
-const NOTES_PER_CHAPTER = 3;
+const FEWEST_NOTES_PER_CHAPTER = 3;
 const MOST_SHRINES = 3;
 /** Kinds of place where each chapter's piece belongs, best first. */
 const BELONGS_AT: Record<ChapterId, readonly SiteKind[]> = {
@@ -89,7 +89,7 @@ function choosePapers(island: IslandData, piece: ContainerSpot, place: Site, tak
   const others = free
     .filter((note) => note.revealsCodeFor === null && note.id !== landing && isReadable(island, note, place))
     .sort((a, b) => distance(a.tile, place.centre) - distance(b.tile, place.centre));
-  return spreadOut([...own, ...others].slice(0, Math.max(NOTES_PER_CHAPTER, own.length))).slice(0, NOTES_PER_CHAPTER);
+  return spreadOut([...own, ...others].slice(0, Math.max(FEWEST_NOTES_PER_CHAPTER, own.length)));
 }
 
 /** Puts papers from different places first, so that following them is a journey. */

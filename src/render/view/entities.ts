@@ -100,6 +100,8 @@ export class Entities {
       const { position } = actor.model.root;
       actor.model.root.visible = Math.hypot(position.x - focus.x, position.z - focus.z) < reach;
       if (!actor.model.root.visible) continue;
+      // Human figures read this each pose to decide whether a light is held in the hand.
+      actor.model.root.userData['carriesLight'] = view.carriesLight;
       this.animateActor(actor, time);
 
       if (!view.ghostly && shadowCount < MAXIMUM_CONTACT_SHADOWS) {

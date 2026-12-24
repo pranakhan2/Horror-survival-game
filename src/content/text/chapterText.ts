@@ -15,7 +15,7 @@ export type ChapterId = (typeof CHAPTER_IDS)[number];
 
 /** Every kind of step a chapter can have; each chapter uses some of them, and words them its own way. */
 export type ChapterStepId =
-  | 'person' | 'key' | 'second_key' | 'first_note' | 'second_note' | 'household' | 'workbench' | 'fuse' | 'fuel' | 'generator' | 'lamp'
+  | 'person' | 'key' | 'second_key' | 'first_note' | 'second_note' | 'third_note' | 'fourth_note' | 'household' | 'workbench' | 'fuse' | 'fuel' | 'generator' | 'lamp'
   | 'rope' | 'wood' | 'nails' | 'plank' | 'board' | 'wards' | 'shrine' | 'guardian' | 'piece';
 
 export interface ChapterText {
@@ -25,8 +25,8 @@ export interface ChapterText {
   steps: Partial<Record<ChapterStepId, string>>;
   /** Spoken by the person who belongs to the place. */
   spoken: string;
-  /** Papers found there, in order: what the player needs to know, the ring clue, and one more. */
-  notes: readonly [StoryCard, StoryCard, StoryCard];
+  /** Papers found there, in order: what the player needs to know, the ring clue, then the rest. */
+  notes: readonly StoryCard[];
   /** The guardian arrives. */
   guardian: StoryCard;
   /** The journal when the piece is in hand. */
@@ -67,23 +67,26 @@ export const CHAPTER_TEXT: Record<ChapterId, ChapterText> = {
   },
   chapel: {
     title: "The Chapel: open the crypt",
-    description: "The Third Oath kept a piece of the seal close to their dead. My uncle marks {pieceSite} on his map. The chapel is locked, and so is the crypt. {person} knows how those people think, and I should start there. Then I need the keys, and whatever is written in their hymnal.",
+    description: "The Third Oath kept a piece of the seal close to their dead. My uncle marks {pieceSite} on his map. The chapel is locked, and so is the crypt. {person} knows how those people think, and I should start there. Then I need two keys, and every page of their hymnal, because the number of the lock is shared out among the pages.",
     steps: {
       person: "Ask {person} about the chapel ({personSite})",
       key: "Find the chapel key. It should be at {keySite}",
       first_note: "Read the hymnal page at {noteSite}",
       second_note: "Find another page of the hymnal at {noteSite}",
+      third_note: "Find a third page of the hymnal at {noteSite}",
+      fourth_note: "Find the last page of the hymnal at {noteSite}",
       household: "Have two people living at the house, so that it is guarded while you are underground",
       wards: "Make or find an Elder Sign ward for the crypt",
       second_key: "Find the crypt key. It should be at {keySite}",
       guardian: "Kill the Ghouls that come out of the tunnels at {pieceSite}",
       piece: "Search {pieceSite} for the piece of the seal",
     },
-    spoken: "The chapel kept its treasures in the crypt. You need two keys. One opens the chapel. The other opens the crypt, and they hid that inside the chapel itself. Read the hymnal pages too, because they wrote their secrets into the hymns. Take a light. There are tunnels under the graves, and Ghouls use them.",
+    spoken: "The chapel kept its treasures in the crypt. You need two keys. One opens the chapel. The other opens the crypt, and they hid that inside the chapel itself. The chest down there has a number lock. Each page of the old hymnal gives one part of the number, so find every page. Take a light. There are tunnels under the graves, and Ghouls use them.",
     notes: [
       { title: "Hymnal of the Third Oath: the first page", text: "TO THE CHILDREN. Learn this by heart, and tell nobody outside.\n\nThe way down is behind the graves. The key to it hangs in the house of song. What our fathers brought from Innsmouth lies below, in the dark, and is not to be touched until the night of the rite.\n\n(In pencil, in my uncle's hand: 'The house of song is the chapel. They do love a riddle.')" },
       { title: "Hymnal of the Third Oath: the picture verse", text: "Verse the {ordinal}. The children will point to the sign upon the wall as they sing.\n\nThe sign is {glyph}.\n\n(In pencil, in my uncle's hand: 'The {ordinal} stone in the circle{side}. They have been teaching infants how to stop them, every Sunday for fifty years, and not one of them has noticed.')" },
       { title: "Hymnal of the Third Oath: a verse for burials", text: "Below the thunders of the shore,\nBelow the reef, below the light,\nOur fathers keep an open door\nAnd call us softly in the night.\n\n(In pencil, in my uncle's hand: 'Something else calls under this churchyard. The Ghouls have tunnels right up to the crypt wall. They dislike a light, and they will come if the crypt is opened.')" },
+      { title: "Hymnal of the Third Oath: the verse for the changed", text: "Weep not for those who leave the pew\nAnd walk by night along the sand.\nThe tide that calls them calls us too.\nWe only sing till it's at hand.\n\n(In pencil, in my uncle's hand: 'I knew eleven of the people this was sung for. One of them taught me to swim.')" },
     ],
     guardian: { title: "Under the graves", text: "The ground is moving. Ghouls are coming up out of their tunnels at {pieceSite}, and there are several of them. They are quick, and they hunt together. Get your back to a wall so that they cannot surround you." },
     done: "I have the chapel's piece of the seal. It was lying on a velvet cushion, with fresh flowers round it. Nobody living had been down there. The Ghouls had been keeping it nice, I think. One of them had held the gate open.",
@@ -101,10 +104,12 @@ export const CHAPTER_TEXT: Record<ChapterId, ChapterText> = {
       board: "Go to {place} with the rope and get aboard",
       first_note: "Read the ship's log at {noteSite}",
       second_note: "Find another page of the ship's log at {noteSite}",
+      third_note: "Find the last page of the ship's log at {noteSite}",
+      fourth_note: "Find a loose page of the ship's log at {noteSite}",
       guardian: "Kill the Changed who crewed the ship at {place}",
       piece: "Search {pieceSite} for the piece of the seal",
     },
-    spoken: "That ship came for one of the chapel families, the night after the ceremony. She ran onto the rocks in the fog. You can't climb aboard without help. Take a good rope and build a plank to walk across. The captain wrote everything in his log, so look for the pages. And the crew are still there. They've changed, but they haven't left.",
+    spoken: "That ship came for one of the chapel families, the night after the ceremony. She ran onto the rocks in the fog. You can't climb aboard without help. Take a good rope and build a plank to walk across. The captain's safe has a number lock. He split the number between the pages of his log, so find them all. And the crew are still there. They've changed, but they haven't left.",
     notes: [
       { title: "Ship's log: the passengers", text: "October 20th. Took on a family of five at the island, at night, for three times the usual fare. They will not go below. The father has a stone wrapped in his coat, and will not put it down.\n\nI have persuaded him to let me lock it up. It was warm. I do not like having it aboard." },
       { title: "Ship's log: the stone", text: "October 21st. No sight of land, though we have steered for it all day. The compass goes round like a clock.\n\nThe father drew signs on the chart table, over and over, until I stopped him. He said they were the stones on the hill and that he was only trying to remember. '{Glyph} is the {ordinal},' he kept on saying{sideAside}. I have written it here so that he will let the matter rest." },
@@ -144,13 +149,27 @@ export const NOBODY_TO_ASK = "an islander";
 /** The journal when the piece was taken before the chapter had run its course. */
 export const EARLY_PIECE = "I have the piece of the seal from {pieceSite}, and sooner than I had expected. My uncle had supposed that it would be a good deal more trouble. I have not told him otherwise.";
 
-/** What the papers say about the lock on the piece itself. {code} */
+/** What each paper says about the lock on the piece itself. {numbers}: "the first number is 3"; {length} how many the lock has. */
 export const PIECE_CODES: Record<ChapterId, string> = {
-  light: "At the foot, in red pencil: 'My locker: {code}.'",
-  chapel: "Below is a row of verse numbers, to be sung in this order. My uncle has underlined them and written 'the lock on the chest in the crypt'. The numbers are {code}.",
-  wreck: "At the foot of the page: 'Safe: {code}. In case someone else should have to open it.'",
-  marsh: "At the foot: 'The box: {code}.'",
+  light: "At the foot, in red pencil: 'My locker has {length} numbers. Remember, {numbers}.'",
+  chapel: "(Below, underlined by my uncle: 'The lock on the chest in the crypt has {length} numbers. From this page, {numbers}.')",
+  wreck: "At the foot of the page: 'The safe has {length} numbers. I am writing them on different pages, to be careful. Here, {numbers}.'",
+  marsh: "At the foot: 'The box has {length} numbers. On this page, {numbers}.'",
 };
+
+/** How a paper gives its share of a lock's number. {which} {digits} */
+export const CODE_SHARE = {
+  one: "the {which} number is {digits}",
+  several: "the {which} numbers are {digits}",
+  all: "the numbers are {digits}",
+} as const;
+
+/** The journal, once every paper that tells a lock's number has been read. {pieceSite} {digits} */
+export const CODE_COMPLETE = {
+  title: "The number of the lock at {pieceSite}",
+  text: "I have every part of the number now. The lock at {pieceSite} opens with {digits}.",
+  log: "You have the whole number of the lock at {pieceSite}: {digits}. It is in your journal.",
+} as const;
 
 /** The journal's record of what the person said. {name} {spoken} */
 export const PERSON_JOURNAL = "{name} told me: \"{spoken}\"";
