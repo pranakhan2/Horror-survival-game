@@ -88,8 +88,8 @@ export function drawPlayerArrow(pen: CanvasRenderingContext2D, { x, y }: GridPoi
   pen.restore();
 }
 
-/** A red-brown cross within a ring: somewhere a quest wants the player to go. */
-export function drawQuestMark(pen: CanvasRenderingContext2D, { x, y }: GridPoint): void {
+/** A red-brown cross within a ring: somewhere a quest wants the player to go. The one he has asked for is larger. */
+export function drawQuestMark(pen: CanvasRenderingContext2D, { x, y }: GridPoint, isLarge: boolean): void {
   const trace = (width: number, colour: string): void => {
     pen.lineWidth = width;
     pen.strokeStyle = colour;
@@ -103,6 +103,7 @@ export function drawQuestMark(pen: CanvasRenderingContext2D, { x, y }: GridPoint
   };
   pen.save();
   pen.translate(x, y);
+  if (isLarge) pen.scale(1.7, 1.7);
   trace(5, PAPER);
   trace(2, '#8c3a24');
   pen.restore();
@@ -131,6 +132,22 @@ export function drawPersonMark(pen: CanvasRenderingContext2D, { x, y }: GridPoin
   pen.lineWidth = 1.5;
   pen.fill();
   pen.stroke();
+}
+
+/** A small speech bubble at the shoulder of somebody with something to say. */
+export function drawWaitingMark(pen: CanvasRenderingContext2D, { x, y }: GridPoint): void {
+  pen.save();
+  pen.translate(x + 9, y - 10);
+  pen.beginPath();
+  pen.ellipse(0, 0, 8, 6, 0, Math.PI * 0.85, Math.PI * 2.6);
+  pen.lineTo(-7, 9);
+  pen.closePath();
+  pen.fillStyle = '#fdf3dc';
+  pen.strokeStyle = '#3f6a63';
+  pen.lineWidth = 2;
+  pen.fill();
+  pen.stroke();
+  pen.restore();
 }
 
 export function drawCompass(pen: CanvasRenderingContext2D, x: number, y: number): void {

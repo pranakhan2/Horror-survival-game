@@ -9,6 +9,8 @@
 import type { StructureKind } from '../content/ids';
 import type { BaseSummary, BuildOption, IntentResult, RestResult, StoryChoice } from '../sim/story';
 import type { DialogueOption, DialogueView, QuestObjective, QuestState, SurvivorJob } from '../sim/types';
+import type { OpenStep } from './openSteps';
+import type { PuzzleAtHand, PuzzleReply } from './puzzleAtHand';
 
 /** A page of the journal that the story keeps, beside the usual ones: what the player believes, say. Written to be shown as it is. */
 export interface StoryJournalTab {
@@ -71,12 +73,18 @@ export interface StoryPort {
   /** Decisions open to the player: about whoever or whatever he has met, or the device he last used. Usually empty. */
   availableStoryChoices(): StoryChoice[];
   chooseStoryChoice(id: string): IntentResult;
-  /** Looks again at the device last used, from the beginning: a puzzle half entered is cleared. */
-  examineAgain(): IntentResult;
+  /** The puzzle at the device last used, with all that the player has to go on; null when there is none. */
+  puzzleAtHand(): PuzzleAtHand | null;
+  /** Enters a whole answer to it, by position among its options. */
+  enterAnswer(answer: readonly number[]): PuzzleReply;
 
   /** Further tabs for the journal, in order; none when the story has nothing of the kind. */
   journalTabs(): readonly StoryJournalTab[];
 
   /** The step of a quest the player is on. */
   currentObjective(quest: QuestState): QuestObjective | undefined;
+  /** Every step of a quest that can be got on with, the nearest first. */
+  openSteps(quest: QuestState): OpenStep[];
+  /** What somebody the player knows is waiting to say, in a few words each; usually nothing. */
+  waitingToSay(survivorId: number): readonly string[];
 }

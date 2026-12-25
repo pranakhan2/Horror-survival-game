@@ -7,6 +7,7 @@ const MARKS: readonly { mark: string; meaning: string }[] = [
   { mark: '<circle cx="10" cy="10" r="7" fill="none" stroke="#8c3a24" stroke-width="2"/><path d="M7 7l6 6M13 7l-6 6" stroke="#8c3a24" stroke-width="2"/>', meaning: 'Where to go next' },
   { mark: '<path d="M2 10l8-8 8 8h-3v7H5v-7z" fill="#2f281e"/>', meaning: 'Your uncle\'s house' },
   { mark: '<circle cx="10" cy="10" r="4.5" fill="#3f6a63" stroke="#efe6cd"/>', meaning: 'Someone you know' },
+  { mark: '<path d="M4 17l1.5-5A7.5 5.5 0 1 1 9 13.5z" fill="#fdf3dc" stroke="#3f6a63" stroke-width="2"/>', meaning: 'Wants a word with you' },
   { mark: '<path d="M1 10h18" stroke="#4a3b2a" stroke-width="5"/>', meaning: 'Road' },
 ];
 

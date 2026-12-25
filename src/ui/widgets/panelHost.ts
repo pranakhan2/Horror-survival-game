@@ -53,10 +53,12 @@ interface QueuedCard {
   create: CardFactory;
   /** Shown even while cards are being held back. */
   isUrgent: boolean;
+  /** Kept back until the open sheet, a conversation say, is put away. */
+  waitsForSheet: boolean;
 }
 
 const LEAVING_MILLISECONDS = 160;
-/** A card may appear under a finger already on its way down; it takes no taps until this has passed. */
+/** A card or a sheet may appear under a finger already on its way down; taps don't count until this has passed. */
 const SETTLING_MILLISECONDS = 350;
 
 export class PanelHost {
@@ -95,7 +97,10 @@ export class PanelHost {
       element('h2', { class: 'sheet__title', text: sheet.title }), sheet.toolbar,
       button({ label: 'Close', icon: 'close', iconOnly: true, kind: 'quiet', class: 'sheet__close', onPress: () => this.closeSheet() })),
     sheet.ornament === 'signs' && runeRow(), sheet.body, ...frameArt(sheet.ornament ?? 'limbs'));
-    this.sheetLayer.append(element('div', { class: 'scrim', onClick: () => this.closeSheet() }), frame);
+    // The tap that opened it may still be on its way, and must not count as one outside.
+    const openedAt = performance.now();
+    const closeIfMeant = (): void => { if (performance.now() - openedAt > SETTLING_MILLISECONDS) this.closeSheet(); };
+    this.sheetLayer.append(element('div', { class: 'scrim', onClick: closeIfMeant }), frame);
     frame.focus({ preventScroll: true });
   }
 
@@ -105,6 +110,7 @@ export class PanelHost {
     this.sheet = null;
     letLeave(this.sheetLayer);
     sheet.onClose?.();
+    this.schedulePump();
   }
 
   /** Opens the sheet, or closes it when it is the one already open. */
@@ -114,8 +120,8 @@ export class PanelHost {
   }
 
   /** Adds a card to the queue. `tag` lets a group of cards be withdrawn again. */
-  queueCard(create: CardFactory, tag = ''): void {
-    this.queue.push({ tag, create, isUrgent: false });
+  queueCard(create: CardFactory, tag = '', waitsForSheet = false): void {
+    this.queue.push({ tag, create, isUrgent: false, waitsForSheet });
     this.schedulePump();
   }
 
@@ -128,7 +134,7 @@ export class PanelHost {
 
   /** Shows a card at once, ahead of any that are waiting or held back. */
   showCardNext(create: CardFactory, tag = ''): void {
-    this.queue.unshift({ tag, create, isUrgent: true });
+    this.queue.unshift({ tag, create, isUrgent: true, waitsForSheet: false });
     this.schedulePump();
   }
 
@@ -180,7 +186,7 @@ export class PanelHost {
   }
 
   private mayShow(queued: QueuedCard): boolean {
-    return queued.isUrgent || !this.areCardsHeld;
+    return queued.isUrgent || (!this.areCardsHeld && !(queued.waitsForSheet && this.sheet !== null));
   }
 
   private showNextCard(): void {

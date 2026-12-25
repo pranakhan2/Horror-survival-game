@@ -51,9 +51,6 @@ export function interactableName(interactable: Interactable): string {
   }
 }
 
-/** Said of somebody whose own story is ready to go on. */
-export const WAITING_TO_TELL = 'Has something to tell you';
-
 /** Whether this is a curio that has been examined. */
 export function isLookedAt(context: SimContext, thing: Interactable): boolean {
   return thing.type === 'device' && thing.kind === 'curio' && isCurioLookedAt(context, thing);

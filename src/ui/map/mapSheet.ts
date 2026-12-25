@@ -4,11 +4,12 @@ import type { GridPoint } from '../../core/grid';
 import { Game } from '../../game/game';
 import type { Site } from '../../world/types';
 import { element, fillWith } from '../dom';
+import type { OpenStep } from '../openSteps';
 import type { UiContext } from '../uiContext';
 import { button } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
 import { paintChart } from './cartography';
-import { drawCompass, drawHomeMark, drawLabels, drawNeatLine, drawPersonMark, drawPlayerArrow, drawQuestMark, type MapLabel } from './mapMarks';
+import { drawCompass, drawHomeMark, drawLabels, drawNeatLine, drawPersonMark, drawPlayerArrow, drawQuestMark, drawWaitingMark, type MapLabel } from './mapMarks';
 import { mapKey } from './mapKey';
 import { paintUnexplored } from './unexplored';
 
@@ -27,16 +28,24 @@ function chartOf(ui: UiContext): HTMLCanvasElement {
   return paintedChart.chart;
 }
 
-export function createMapSheet(ui: UiContext): Sheet {
+/** How close the map opens on a step, in CSS pixels per tile. */
+const STEP_SCALE = 6;
+
+/** Opens on the whole island, or on a step of a quest that the player has asked to be shown. */
+export function createMapSheet(ui: UiContext, shownStep?: OpenStep): Sheet {
   const { state, island } = ui.game;
   const chart = chartOf(ui);
   const unexplored = paintUnexplored(state.explored, island.size);
   const playerPlace = Game.positionOf(state.player);
   const known = island.sites.filter((site) => state.discoveredSites.includes(site.id));
-  const questSites = new Set(state.quests.filter((quest) => quest.status === 'active').map((quest) => quest.markerSiteId));
+  const openSteps = state.quests.flatMap((quest) => ui.story.openSteps(quest));
+  const questSites = new Set(openSteps.map(({ siteId }) => siteId));
+  const people = state.survivors.filter(({ status }) => ['resident', 'follower', 'met'].includes(status))
+    .map(({ id, tile }) => ({ place: middleOf(tile), isWaiting: ui.story.waitingToSay(id).length > 0 }));
 
   /** Tile at the middle of the canvas, and CSS pixels per tile (0 until the canvas has a size). */
-  const camera = { x: playerPlace.x, y: playerPlace.y, scale: 0 };
+  const opensOn = shownStep?.place ?? playerPlace;
+  const camera = { x: opensOn.x, y: opensOn.y, scale: shownStep ? STEP_SCALE : 0 };
   let selected: Site | null = null;
   let isDrawQueued = false;
 
@@ -108,10 +117,18 @@ export function createMapSheet(ui: UiContext): Sheet {
     drawCompass(pen, width - 52, 58);
   };
 
+  /** One mark for each place, however many things there are to be done at it. */
+  const questMarks = [...new Map(openSteps.filter(({ place }) => place !== null).map((step) => [`${step.place!.x},${step.place!.y}`, step])).values()];
+  /** The house has a mark of its own, which must not be hidden. */
+  const liftedOffHome = ({ siteId, place }: OpenStep): GridPoint => {
+    const { x, y } = toScreen(place!);
+    return siteId === island.landmarks.familyHome ? { x, y: y - 20 } : { x, y };
+  };
+
   const drawMarks = (pen: CanvasRenderingContext2D): void => {
-    for (const survivor of state.survivors) {
-      if (!['resident', 'follower', 'met'].includes(survivor.status)) continue;
-      drawPersonMark(pen, toScreen({ x: survivor.tile.x + 0.5, y: survivor.tile.y + 0.5 }));
+    for (const { place, isWaiting } of people) {
+      drawPersonMark(pen, toScreen(place));
+      if (isWaiting) drawWaitingMark(pen, toScreen(place));
     }
     // The places that matter most are named first, and so keep their names when there is no room for all.
     const importance = (site: Site): number => (site.id === selected?.id ? 3 : questSites.has(site.id) ? 2 : site.id === island.landmarks.familyHome || site.id === island.landmarks.village ? 1 : 0);
@@ -124,21 +141,20 @@ export function createMapSheet(ui: UiContext): Sheet {
     });
     drawLabels(pen, labels, canvas.clientWidth);
     // A quest may point somewhere the player has only heard of, so its mark shows even on blank paper.
-    for (const siteId of questSites) {
-      const site = siteId === null ? undefined : island.sites[siteId];
-      if (!site) continue;
-      const place = toScreen(site.centre);
-      drawQuestMark(pen, site.id === island.landmarks.familyHome ? { x: place.x, y: place.y - 20 } : place);
-    }
+    for (const mark of questMarks) drawQuestMark(pen, liftedOffHome(mark), false);
+    if (shownStep?.place) drawQuestMark(pen, liftedOffHome(shownStep), true);
     drawPlayerArrow(pen, toScreen(playerPlace), state.player.facing);
   };
 
+  const offerToWalk = (name: string, place: GridPoint): void => fillWith(placeCard, element('div', { class: 'map__place-card' },
+    element('span', { class: 'map__place-name', text: name }),
+    button({ label: 'Walk here', kind: 'primary', onPress: () => { ui.panels.closeSheet(); ui.walkTo(place); } }),
+    button({ label: 'Not now', kind: 'quiet', onPress: () => select(null) })));
+
   const select = (site: Site | null): void => {
     selected = site;
-    fillWith(placeCard, site && element('div', { class: 'map__place-card' },
-      element('span', { class: 'map__place-name', text: site.name }),
-      button({ label: 'Walk here', kind: 'primary', onPress: () => { ui.panels.closeSheet(); ui.walkTo(site.centre); } }),
-      button({ label: 'Not now', kind: 'quiet', onPress: () => select(null) })));
+    if (site) offerToWalk(site.name, site.centre);
+    else fillWith(placeCard);
     requestDraw();
   };
 
@@ -165,12 +181,17 @@ export function createMapSheet(ui: UiContext): Sheet {
     onPinch: zoom,
     onWheel: zoom,
   });
+  if (shownStep?.place) offerToWalk(shownStep.objective.description, shownStep.place);
   const resizeObserver = new ResizeObserver(requestDraw);
   resizeObserver.observe(canvas);
   return {
     id: 'map', title: 'Map', className: 'sheet--map sheet--paper', body,
     onClose: () => { gestures.dispose(); resizeObserver.disconnect(); },
   };
+}
+
+function middleOf({ x, y }: GridPoint): GridPoint {
+  return { x: x + 0.5, y: y + 0.5 };
 }
 
 /** Matches the canvas to its size on screen and returns a pen that works in CSS pixels. */

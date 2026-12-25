@@ -13,7 +13,8 @@ import { journalEntryKey } from './panels/journalSheet';
 import { decisionCard } from './panels/decisionCard';
 import { incidentCard, noteCard } from './panels/storyCards';
 import { isDoorRefusal } from './innerDoorWords';
-import { belongsTo, isAskingScene, isPassingScene } from './storyDecisions';
+import { listenForOldChoices } from './oldChoices';
+import { belongsTo, isAskingScene, isPassingScene, isPuzzleProgress } from './storyDecisions';
 import type { UiContext } from './uiContext';
 import type { Toasts } from './widgets/toasts';
 import { stackInWords } from './wording';
@@ -21,6 +22,8 @@ import { stackInWords } from './wording';
 /** Told by the arrival sequence instead, at greater length. */
 const OPENING_INCIDENT = 'opening';
 const REREAD_NOTE_INCIDENT = 'note_reread';
+/** A paper that somebody has handed over, or that turned up with something else. */
+const PAPER_INCIDENT = 'paper:';
 /** Marks cards that an ending makes pointless. */
 const INCIDENT_TAG = 'incident';
 
@@ -111,8 +114,13 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
       offerChoices();
     }),
     events.on('incident', ({ id, title, text }) => {
-      if (id === OPENING_INCIDENT) return;
+      if (id === OPENING_INCIDENT || isPuzzleProgress(id)) return;
       if (isAskingScene(id)) return tellScene(id, title, text);
+      if (id.startsWith(PAPER_INCIDENT)) {
+        // Whoever is handing it over is heard out first. It stays flagged as new in the journal, where it will be wanted again.
+        panels.queueCard(noteCard(title, text), INCIDENT_TAG, true);
+        return;
+      }
       panels.queueCard(id === REREAD_NOTE_INCIDENT ? noteCard(title, text) : incidentCard(title, text), INCIDENT_TAG);
       offerChoices();
     }),
@@ -138,6 +146,7 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
       void curtain.play({ text: COLLAPSE_LINES[cause], isSudden: true });
     }),
     events.on('gameEnded', () => panels.withdrawCards(INCIDENT_TAG)),
+    listenForOldChoices(ui, log),
   ];
   return () => subscriptions.forEach((unsubscribe) => unsubscribe());
 }

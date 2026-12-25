@@ -9,9 +9,13 @@
 .map__zoom-button { width: 48px; height: 48px; padding: 0; font-size: 24px; background: rgb(222 211 180 / 0.93); }
 .map__place { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; justify-content: center; pointer-events: none; }
 .map__place-card { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 20px; border: 1px solid #5b4c34; border-radius: 4px; background: #e2d7b8; box-shadow: 0 6px 20px rgb(0 0 0 / 0.3); pointer-events: auto; }
+.map__place-card { max-width: min(680px, calc(100% - 16px)); }
+.map__place-card .button { flex: none; }
 .map__place-name { font: 600 19px/1.2 var(--display); }
 
 @media (max-width: 700px) {
+  .map__place-card { flex-wrap: wrap; justify-content: center; padding: 12px; }
+  .map__place-card .map__place-name { flex: 1 1 100%; text-align: center; }
   .map__place { left: 8px; right: 8px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); }
   .map__cartouche { left: 12px; top: 12px; padding: 7px 14px; }
   .map__zoom { bottom: max(14px, env(safe-area-inset-bottom)); flex-direction: row; }

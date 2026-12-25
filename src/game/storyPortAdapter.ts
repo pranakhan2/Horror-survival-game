@@ -1,12 +1,14 @@
 /** Connects the interface's `StoryPort` to the story system for one game. */
-import { interactWith } from '../sim/gameplay';
 import { findSurvivor } from '../sim/queries';
 import {
-  FLAGS, assignJob, availableStoryChoices, baseSummary, buildOptions, buildStructure, chooseDialogueOption, chooseStoryChoice,
+  assignJob, availableStoryChoices, baseSummary, buildOptions, buildStructure, chooseDialogueOption, chooseStoryChoice,
   currentObjective, getDialogue, jobRefusal, repairStructure, rest,
 } from '../sim/story';
 import { hasMark } from '../sim/story/scenes/marks';
 import { createBeliefsTab } from '../ui/beliefsTab';
+import { openStepsOf } from '../ui/openSteps';
+import { enterAnswer, puzzleAtHand } from '../ui/puzzleAtHand';
+import { waitingToSay } from '../ui/waiting';
 import type { Confirmation, StoryPort } from '../ui/storyPort';
 import type { SimContext } from '../sim/context';
 import type { DialogueOption } from '../sim/types';
@@ -30,12 +32,12 @@ export function createStoryPort({ context }: Game): StoryPort {
     assignJob: (survivorId, job) => assignJob(context, survivorId, job),
     availableStoryChoices: () => availableStoryChoices(context),
     chooseStoryChoice: (id) => chooseStoryChoice(context, id),
-    examineAgain: () => {
-      const deviceId = context.state.flags[FLAGS.activeDevice];
-      return typeof deviceId === 'number' ? interactWith(context, deviceId) : { ok: false, reason: 'There is nothing here to look at.' };
-    },
+    puzzleAtHand: () => puzzleAtHand(context),
+    enterAnswer: (answer) => enterAnswer(context, answer),
     journalTabs: () => [beliefsTab()],
     currentObjective,
+    openSteps: (quest) => openStepsOf(context, quest),
+    waitingToSay: (survivorId) => waitingToSay(context, survivorId),
   };
 }
 

@@ -9,10 +9,13 @@ import { dealOf } from '../src/sim/story/deal';
 import { setMark } from '../src/sim/story/scenes/marks';
 import { evidenceById, noteEvidence } from '../src/sim/story/truth/evidence';
 import { createBeliefsTab } from '../src/ui/beliefsTab';
+import { morningLine } from '../src/ui/oldChoices';
+import { openStepsOf, stepToShow } from '../src/ui/openSteps';
+import { waitingToSay } from '../src/ui/waiting';
 import { pendingScene } from '../src/ui/pendingScene';
 import { isLongQuest, knownMovements } from '../src/ui/questMovements';
 import type { QuestState } from '../src/sim/types';
-import { StoryDecisions, belongsTo, isAskingScene, isFinalChoice, isPassingScene, isPuzzle } from '../src/ui/storyDecisions';
+import { StoryDecisions, belongsTo, isAskingScene, isFinalChoice, isPassingScene, isPuzzle, isPuzzleProgress } from '../src/ui/storyDecisions';
 import type { StoryChoice } from '../src/sim/story';
 import { type StoryGame, startStoryGame } from './helpers/storyIsland';
 
@@ -77,10 +80,10 @@ describe('scenes and their answers', () => {
     expect(belongsTo('encounter:milk_float', [choice('encounter:milk_float:read')])).toBe(true);
     expect(belongsTo('encounter:milk_float', [choice('encounter:procession:hide')])).toBe(false);
     expect(belongsTo('examine:chapel:bells', [choice('puzzle:bells:0.0:1')])).toBe(true);
-    expect(belongsTo('puzzle_step', [choice('puzzle:bells:0.1:1')])).toBe(true);
     expect(isAskingScene('homecoming')).toBe(false);
     expect(isAskingScene('encounter_after:milk_float')).toBe(false);
-    expect([isPassingScene('guardian:chapel'), isPassingScene('puzzle_step'), isPassingScene('examine:chapel:bells')]).toEqual([true, true, false]);
+    expect([isPassingScene('guardian:chapel'), isPassingScene('examine:chapel:bells')]).toEqual([true, false]);
+    expect([isPuzzleProgress('puzzle_step'), isPuzzleProgress('puzzle_wrong'), isPuzzleProgress('examine:chapel:bells')]).toEqual([true, true, false]);
     expect([isPuzzle([choice('puzzle:bells:0.0:1')]), isPuzzle([])]).toEqual([true, false]);
     expect([isFinalChoice('gate:stay_behind'), isFinalChoice('assemble_seal')]).toEqual([true, false]);
   });
@@ -145,5 +148,35 @@ describe('a long chapter in the journal', () => {
     const { game } = chapter();
     const short = game.state.quests.find((quest) => !isLongQuest(quest) && quest.status === 'completed')!;
     expect(knownMovements(short, game.ctx.island)).toHaveLength(1);
+  });
+});
+
+describe('the steps that can be got on with', () => {
+  it('are put nearest first, and the one shown does not change for a trifle', () => {
+    const game = startStoryGame('beliefs');
+    debugJumpTo(game.ctx, 'light_started');
+    const quest = game.state.quests.find(({ templateId }) => templateId === 'chapter:light')!;
+    debugCompleteObjective(game.ctx, quest.id);
+    const steps = openStepsOf(game.ctx, quest);
+    expect(steps.length).toBeGreaterThan(1);
+    expect(steps.map(({ distance }) => distance)).toEqual(steps.map(({ distance }) => distance).sort((a, b) => a - b));
+    const [first, second] = [{ ...steps[0]!, distance: 10 }, { ...steps[1]!, distance: 12 }];
+    expect(stepToShow([first, second], second.objective)).toBe(second);
+    expect(stepToShow([first, { ...second, distance: 40 }], second.objective)).toBe(first);
+    expect(stepToShow([], second.objective)).toBeUndefined();
+  });
+});
+
+describe('what comes back to the player', () => {
+  it('is told in a line on waking', () => {
+    expect(morningLine(['The bolt'])).toBe('Something you did earlier has come back to you. It is in your journal, under "The bolt".');
+    expect(morningLine(['The bolt', 'Pears'])).toContain('under "The bolt" and "Pears".');
+  });
+
+  it('is never said of strangers', () => {
+    const { ctx, state } = startStoryGame('beliefs');
+    const stranger = state.survivors[0]!;
+    stranger.status = 'stranger';
+    expect(waitingToSay(ctx, stranger.id)).toEqual([]);
   });
 });

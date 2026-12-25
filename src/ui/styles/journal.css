@@ -31,10 +31,17 @@
 .evidence .certainty { margin-top: 3px; font-size: 14.5px; }
 .evidence--disproved h4 span:first-child { text-decoration: line-through; }
 .evidence--disproved p:not(.certainty) { color: var(--text-soft); }
-.objectives { display: flex; flex-direction: column; gap: 8px; }
+.objectives { display: flex; flex-direction: column; gap: 6px; }
 .objective { display: flex; gap: 11px; font: 18px/1.45 var(--display); }
 .objective__mark { flex: none; width: 19px; height: 19px; margin-top: 4px; border: 1.5px solid var(--text-soft); border-radius: 2px; }
 .objective__mark .icon { width: 22px; height: 22px; margin: -5px 0 0 -1px; stroke-width: 2.4; color: var(--accent); }
+/* Still to be done, at a place that can be shown on the map. */
+.objective--open { align-items: flex-start; width: 100%; min-height: 46px; padding: 7px 10px 7px 12px; border: 1px solid var(--rule); border-radius: 4px; background: var(--raised); color: var(--text); text-align: left; cursor: pointer; }
+.objective--open:active { background: var(--raised-strong); }
+.objective__words { flex: 1; min-width: 0; }
+.objective--open { font-size: 17px; }
+.objective--open > .icon { flex: none; align-self: center; width: 24px; height: 24px; color: var(--accent); }
+.page__waiting { color: var(--accent); font-weight: 600; }
 .finished-steps summary { min-height: 44px; padding: 11px 0; font: 600 16px/22px var(--sans); color: var(--accent); cursor: pointer; }
 .finished-steps h4 { margin: 10px 0 6px; font: italic 17px/1.3 var(--display); color: var(--text-soft); }
 .finished-steps .objective { font-size: 16.5px; }

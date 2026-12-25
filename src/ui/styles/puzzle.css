@@ -1,0 +1,47 @@
+/* The card for a puzzle: what there is to read above, the order being laid out beneath, and what came of a wrong try. */
+.card--puzzle { width: min(920px, calc(100vw - 28px)); max-height: calc(100% - 28px); }
+.card--puzzle .card__content { gap: 12px; padding: 20px 28px 18px; }
+.puzzle { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.puzzle__reading { flex: 1 1 auto; min-height: 130px; display: flex; flex-direction: column; gap: 14px; }
+.puzzle__reading > * { flex: none; }
+.puzzle__reading .prose { font-size: 18.5px; }
+.puzzle__reading.is-sources { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; }
+
+.puzzle__source { padding: 12px 16px 14px; border: 1px solid var(--rule); border-radius: 4px; background: var(--raised); }
+.puzzle__source h3, .puzzle__last h3, .puzzle__hint h3 { font: 600 15px/1.3 var(--sans); color: var(--accent); }
+.puzzle__source h4 { margin: 4px 0 8px; font: 600 20px/1.25 var(--display); }
+.puzzle__source .prose { font-size: 17.5px; }
+.puzzle__last, .puzzle__hint { padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--raised); }
+.puzzle__hint { position: relative; }
+.puzzle__stage { position: absolute; right: 14px; top: 10px; font: 14px/1.4 var(--sans); color: var(--text-soft); }
+.puzzle__hint .prose, .puzzle__last .prose { margin-top: 5px; }
+.puzzle__tried { font: italic 17px/1.4 var(--display); color: var(--text-soft); }
+
+.puzzle__entry { flex: none; display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.puzzle__how, .puzzle__cost { text-align: center; font: 15px/1.4 var(--sans); color: var(--text-soft); }
+.puzzle__slots { display: grid; grid-template-columns: repeat(var(--places), 1fr); gap: 8px; }
+.puzzle__slot { display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; min-height: 64px; padding: 7px 10px; border: 1.5px dashed var(--rule); border-radius: 4px; background: none; color: var(--text); text-align: left; }
+.puzzle__slot.is-filled { border: 1.5px solid var(--accent); background: var(--raised-strong); cursor: pointer; }
+.puzzle__place { font: 14px/1.3 var(--sans); color: var(--text-soft); }
+.puzzle__placed { font: 600 17px/1.25 var(--display); }
+.puzzle__options { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+.puzzle__option { min-height: 48px; white-space: normal; }
+
+.card--puzzle-reply { width: min(620px, calc(100vw - 28px)); }
+.puzzle__reply { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.puzzle__reply > * { flex: none; }
+.card--paper .puzzle__response { font-size: 21px; }
+
+/* Where there isn't the height or the width for two parts, everything but the buttons scrolls as one. */
+@media (max-width: 700px), (max-height: 620px) {
+  .card--puzzle .card__content { padding: 16px 16px 14px; }
+  .puzzle { overflow-y: auto; }
+  .puzzle__reading { flex: none; min-height: 0; overflow: visible; }
+}
+@media (max-width: 700px) {
+  .puzzle__reading.is-sources { grid-template-columns: 1fr; gap: 10px; }
+  .puzzle__slots, .puzzle__options { grid-template-columns: 1fr 1fr; }
+  .puzzle__slot { min-height: 56px; }
+}
+/* The drawn capital is for the reply alone. */
+.card--paper .puzzle__hint .prose p:first-child::first-letter { float: none; margin: 0; font-size: inherit; line-height: inherit; color: inherit; }
