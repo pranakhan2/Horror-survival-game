@@ -4,8 +4,9 @@
  * the device takes the graphics context away (iPads do, after a while in the background).
  */
 import { createModelLibrary } from '../render/models';
-import { type MeasurableWorldView, type RenderQuality, createWorldView } from '../render/view';
+import { type MeasurableWorldView, RESOLUTION_PRESETS, type RenderQuality, createWorldView } from '../render/view';
 import type { IslandData } from '../world/types';
+import type { ResolutionLevel } from './settings';
 
 /** On a screen this narrow the usual framing leaves everyone too small to tap, so the view starts closer. */
 const NARROW_SCREEN_WIDTH = 600;
@@ -14,6 +15,7 @@ const NARROW_SCREEN_ZOOM = 1.5;
 const FURTHEST_ZOOM = 24 / 45;
 const CLOSEST_ZOOM = 2;
 
+export interface PictureOptions { quality: RenderQuality; resolution: ResolutionLevel }
 export interface CameraFraming { zoom: number | null; quarterTurns: number }
 
 export class Stage {
@@ -27,7 +29,7 @@ export class Stage {
   constructor(
     readonly surface: HTMLElement,
     private readonly island: IslandData,
-    private quality: RenderQuality,
+    private picture: PictureOptions,
     private readonly dress: (view: MeasurableWorldView) => void,
     framing: CameraFraming,
   ) {
@@ -57,9 +59,15 @@ export class Stage {
   }
 
   setQuality(quality: RenderQuality): void {
-    if (quality === this.quality) return;
-    this.quality = quality;
+    if (quality === this.picture.quality) return;
+    this.picture = { ...this.picture, quality };
     this.rebuild();
+  }
+
+  /** Takes effect at once, in the view already there. */
+  setResolution(resolution: ResolutionLevel): void {
+    this.picture = { ...this.picture, resolution };
+    this.currentView.setResolution(RESOLUTION_PRESETS[resolution]);
   }
 
   dispose(): void {
@@ -79,7 +87,9 @@ export class Stage {
     this.canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => this.rebuild());
     this.surface.append(this.canvas);
-    this.currentView = createWorldView(this.canvas, this.island, createModelLibrary(), { quality: this.quality });
+    this.currentView = createWorldView(this.canvas, this.island, createModelLibrary(), {
+      quality: this.picture.quality, resolution: RESOLUTION_PRESETS[this.picture.resolution],
+    });
     this.fit();
     this.currentView.zoomBy(this.zoom);
     if (this.quarterTurns !== 0) this.currentView.rotateBy(this.quarterTurns);

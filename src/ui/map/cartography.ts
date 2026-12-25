@@ -24,6 +24,8 @@ const SEA_FAR: Colour = [176, 178, 162];
 const CONTOUR_INK: Colour = [104, 88, 66];
 const COAST_INK: Colour = [58, 56, 50];
 
+const DOORWAY = 'rgb(222, 205, 164)';
+
 const LAND_WASH: Record<Terrain, Colour> = {
   [Terrain.DeepWater]: [196, 186, 154], [Terrain.ShallowWater]: [196, 186, 154],
   [Terrain.Beach]: [214, 201, 164], [Terrain.Grass]: [187, 182, 141], [Terrain.Forest]: [148, 154, 118],
@@ -44,6 +46,7 @@ export function paintChart(island: IslandData): HTMLCanvasElement {
   // Roads are two tiles wide, so the strokes of neighbouring tiles run together into one dark band.
   drawWays(pen, island, Terrain.Road, 1.3, ROAD_INK);
   drawBuildings(pen, island);
+  drawRooms(pen, island);
   return chart;
 }
 
@@ -168,4 +171,34 @@ function drawBuildings(pen: CanvasRenderingContext2D, island: IslandData): void 
     pen.strokeRect(x, y, w, h);
   }
   pen.setLineDash([]);
+}
+
+/** The walls between rooms, too fine to notice until the map is brought close, and gaps where the doors are. */
+function drawRooms(pen: CanvasRenderingContext2D, island: IslandData): void {
+  const doorTiles = new Set(island.innerDoors.map(({ tile }) => tileIndex(island.size, tile.x, tile.y)));
+  pen.strokeStyle = INK;
+  pen.lineWidth = 0.22;
+  pen.lineCap = 'butt';
+  pen.beginPath();
+  for (const { footprint } of island.buildings) {
+    const isInnerWall = (x: number, y: number): boolean => {
+      const index = tileIndex(island.size, x, y);
+      return island.terrain[index] === Terrain.Floor && (island.opaque[index] === 1 || doorTiles.has(index));
+    };
+    const [right, bottom] = [footprint.x + footprint.w - 1, footprint.y + footprint.h - 1];
+    const isSolid = (x: number, y: number): boolean => x === footprint.x || y === footprint.y || x === right || y === bottom || isInnerWall(x, y);
+    for (let y = footprint.y + 1; y < bottom; y++) {
+      for (let x = footprint.x + 1; x < right; x++) {
+        if (!isInnerWall(x, y)) continue;
+        for (const [stepX, stepY] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          if (!isSolid(x + stepX, y + stepY)) continue;
+          pen.moveTo(x + 0.5, y + 0.5);
+          pen.lineTo(x + 0.5 + stepX * 0.5, y + 0.5 + stepY * 0.5);
+        }
+      }
+    }
+  }
+  pen.stroke();
+  pen.fillStyle = DOORWAY;
+  for (const { tile } of island.innerDoors) pen.fillRect(tile.x + 0.2, tile.y + 0.2, 0.6, 0.6);
 }

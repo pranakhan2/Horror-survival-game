@@ -10,6 +10,25 @@ import type { StructureKind } from '../content/ids';
 import type { BaseSummary, BuildOption, IntentResult, RestResult, StoryChoice } from '../sim/story';
 import type { DialogueView, QuestObjective, QuestState, SurvivorJob } from '../sim/types';
 
+/** A page of the journal that the story keeps, beside the usual ones: what the player believes, say. Written to be shown as it is. */
+export interface StoryJournalTab {
+  id: string;
+  label: string;
+  /** Shown when there are no entries. */
+  emptyText: string;
+  groups: readonly { heading?: string; entries: readonly StoryJournalEntry[] }[];
+}
+
+export interface StoryJournalEntry {
+  /** Changes whenever the entry should count as new again. */
+  key: string;
+  title: string;
+  subtitle?: string;
+  text: string;
+  /** Settled, or no longer of use. */
+  isFaded?: boolean;
+}
+
 export interface StoryPort {
   /** Opens a conversation. This changes state, so call it once and keep the view it returns. */
   getDialogue(survivorId: number): DialogueView;
@@ -32,6 +51,9 @@ export interface StoryPort {
   /** Decisions open to the player beside the device they last used; usually empty. */
   availableStoryChoices(): StoryChoice[];
   chooseStoryChoice(id: string): IntentResult;
+
+  /** Further tabs for the journal, in order; none when the story has nothing of the kind. */
+  journalTabs(): readonly StoryJournalTab[];
 
   /** The step of a quest the player is on. */
   currentObjective(quest: QuestState): QuestObjective | undefined;

@@ -14,6 +14,10 @@
 .vital--sanity .meter__fill { background: var(--sanity); }
 .vital.is-worrying .vital__number { color: var(--danger); }
 .vitals__trend { min-height: 16px; font-size: 13px; line-height: 16px; color: var(--good); }
+.vitals__states { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 8px; min-height: 18px; }
+.vitals__pace { display: flex; align-items: center; gap: 3px; font: 600 13.5px/18px var(--sans); color: var(--accent); }
+.vitals__pace[hidden] { display: none; }
+.vitals__pace .icon { width: 16px; height: 16px; }
 .vitals__trend.is-falling { color: var(--danger); }
 
 .clock { position: absolute; top: var(--edge-top); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 360px; padding: 4px 44px 12px; text-align: center; background: radial-gradient(closest-side, rgb(var(--slate) / 0.66), rgb(var(--slate) / 0.48) 62%, transparent); }

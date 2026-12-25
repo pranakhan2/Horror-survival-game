@@ -49,6 +49,11 @@
 .loading__lines p { position: absolute; inset: 0 20px; opacity: 0; animation: loading-line 2.6s calc(var(--order) * 2.6s) both; }
 .loading__lines p:first-child { animation-name: loading-first; }
 .loading__lines p:last-child { animation-name: loading-last; }
+.loading__progress { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 20px; text-align: center; }
+.loading__steps { display: flex; gap: 6px; }
+.loading__step { width: 90px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.14); }
+.loading__step.is-done { background: var(--accent); }
+.loading__step.is-current { background: var(--accent); opacity: 0.45; }
 @keyframes loading-line { 0%, 100% { opacity: 0; } 20%, 80% { opacity: 1; } }
 @keyframes loading-first { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes loading-last { 0% { opacity: 0; } 20%, 100% { opacity: 1; } }

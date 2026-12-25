@@ -5,11 +5,13 @@
 import type { ItemId } from '../content/ids';
 import { chebyshevDistance } from '../core/grid';
 import { containerBarredReason } from '../sim/containerBarriers';
+import { DOOR_LOCKED_LINE } from '../sim/gameplay/narration';
 import type { MessageLog } from './hud/messageLog';
 import { codeLockCard } from './panels/codeLockCard';
 import { createContainerSheet } from './panels/containerSheet';
 import { journalEntryKey } from './panels/journalSheet';
 import { incidentCard, noteCard, storyChoiceCard } from './panels/storyCards';
+import { isDoorRefusal } from './innerDoorWords';
 import type { UiContext } from './uiContext';
 import type { Toasts } from './widgets/toasts';
 import { stackInWords } from './wording';
@@ -67,11 +69,20 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
     return storyChoiceCard(ui)(close);
   });
 
+  /** A plain line said this instant: if something was just being used, it is that thing's answer to the player. */
+  let answer: string | null = null;
+  const holdAnswer = (text: string): void => {
+    answer = text;
+    queueMicrotask(() => { answer = null; });
+  };
+
   const subscriptions = [
     events.on('log', ({ text, tone }) => {
       log.add(text, tone);
       // What he has just reached for will not open. He is looking at it, not at the log.
-      if (tone === 'neutral' && isBesideSomethingShut(ui)) toasts.show(text);
+      if (tone !== 'neutral') return;
+      if (isBesideSomethingShut(ui) || text === DOOR_LOCKED_LINE || isDoorRefusal(game.context, text)) toasts.show(text);
+      else holdAnswer(text);
     }),
     events.on('itemAcquired', ({ item, quantity }) => noteGains(item, quantity)),
     events.on('experienceGained', ({ amount, reason }) => log.add(`${reason}. +${Math.round(amount)} discovery`, 'note')),
@@ -87,6 +98,8 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
       panels.queueCard(noteCard(title, text));
     }),
     events.on('interactableUsed', () => {
+      if (answer) toasts.show(answer);
+      answer = null;
       lastOffered = '';
       offerChoices();
     }),

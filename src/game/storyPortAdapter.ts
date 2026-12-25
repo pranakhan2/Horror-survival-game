@@ -23,6 +23,8 @@ export function createStoryPort({ context }: Game): StoryPort {
     assignJob: (survivorId, job) => assignJob(context, survivorId, job),
     availableStoryChoices: () => availableStoryChoices(context),
     chooseStoryChoice: (id) => chooseStoryChoice(context, id),
+    // The story has no pages of its own yet. When it does, they are handed over here and the journal shows them.
+    journalTabs: () => [],
     currentObjective,
   };
 }

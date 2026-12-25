@@ -5,6 +5,7 @@
 import type { SettingsStore } from '../../app/settings';
 import type { Game } from '../../game/game';
 import type { WorldView } from '../../render/api';
+import { isPlayerRunning } from '../../sim/gameplay';
 import type { GameState } from '../../sim/types';
 import { element } from '../dom';
 import type { PanelHost } from '../widgets/panelHost';
@@ -29,7 +30,7 @@ export interface TutorialOptions {
 
 export class Tutorial {
   readonly element = element('div', { class: 'tutorial' });
-  private readonly deeds: Deeds = { tilesWalked: 0, containersOpened: 0, itemsFound: 0, conversations: 0, blowsStruck: 0, turnsTaken: 0, fightsFinished: 0, collapses: 0 };
+  private readonly deeds: Deeds = { tilesWalked: 0, tilesRun: 0, containersOpened: 0, itemsFound: 0, conversations: 0, blowsStruck: 0, turnsTaken: 0, fightsFinished: 0, collapses: 0 };
   private readonly subscriptions: (() => void)[];
   private openedPanels = new Set<string>();
   private current: { lesson: Lesson; mark: CoachMark; shown: Situation; target: LessonTarget } | null = null;
@@ -102,10 +103,13 @@ export class Tutorial {
     this.element.replaceChildren();
   }
 
-  private countDeeds({ events }: Game): (() => void)[] {
+  private countDeeds({ events, context }: Game): (() => void)[] {
     const { deeds } = this;
     return [
-      events.on('playerArrived', () => { deeds.tilesWalked++; }),
+      events.on('playerArrived', () => {
+        deeds.tilesWalked++;
+        if (isPlayerRunning(context)) deeds.tilesRun++;
+      }),
       events.on('containerOpened', () => { deeds.containersOpened++; }),
       events.on('itemAcquired', () => { deeds.itemsFound++; }),
       events.on('survivorMet', () => { deeds.conversations++; }),

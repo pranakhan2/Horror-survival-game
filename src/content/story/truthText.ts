@@ -158,7 +158,7 @@ const BETRAYER: readonly Evidence[] = [
     shows: "{suspect} was writing to a sister inside, which clears {suspectHim}",
   },
   {
-    id: 'lie', topic: 'betrayer', value: 'lie', weight: 'whisper', isFalse: true, by: 'person', toldBy: 'betrayer', title: "What {betrayer} said about {suspect}",
+    id: 'lie', topic: 'betrayer', value: 'lie', weight: 'plain', isFalse: true, by: 'person', toldBy: 'betrayer', title: "What {betrayer} said about {suspect}",
     text: "I don't like to say this. Somebody told the chapel what your uncle was planning, and I've thought a lot about who. {suspect} was up there that week. I'm not accusing anyone. I just think that you ought to be careful what you say in front of {suspect}.",
     shows: "{betrayer} says that it was {suspect}",
   },

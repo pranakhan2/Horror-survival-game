@@ -3,7 +3,7 @@
  * They are kept apart from the saved game, and anything may subscribe to changes.
  * (Difficulty is part of the game itself; see src/sim/difficulty.ts.)
  */
-import type { RenderQuality } from '../render/view';
+import type { RESOLUTION_PRESETS, RenderQuality } from '../render/view';
 
 const STORAGE_KEY = 'horror-survival-game/settings';
 /** Screens narrower than this are taken to be phones, which start on medium quality. */
@@ -11,8 +11,13 @@ const PHONE_WIDTH = 600;
 
 export const QUALITY_LEVELS: readonly RenderQuality[] = ['high', 'medium', 'low'];
 
+/** How finely the scene is drawn; see `RESOLUTION_PRESETS` in the renderer for what each means. */
+export type ResolutionLevel = keyof typeof RESOLUTION_PRESETS;
+export const RESOLUTION_LEVELS: readonly ResolutionLevel[] = ['automatic', 'full', 'balanced', 'fast'];
+
 export interface Settings {
   quality: RenderQuality;
+  resolution: ResolutionLevel;
   /** Sound levels, 0..1. */
   masterVolume: number;
   ambienceVolume: number;
@@ -67,7 +72,7 @@ export class SettingsStore {
 
 function defaultSettings(): Settings {
   const isPhone = Math.min(window.innerWidth, window.innerHeight) < PHONE_WIDTH;
-  return { quality: isPhone ? 'medium' : 'high', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7, cameraZoom: null, cameraTurns: 0,
+  return { quality: isPhone ? 'medium' : 'high', resolution: 'automatic', masterVolume: 0.8, ambienceVolume: 0.8, effectsVolume: 0.8, musicVolume: 0.7, cameraZoom: null, cameraTurns: 0,
     unsettlingEffects: true, tutorialHints: true, lessonsLearned: [], debugMode: false, debugReadout: true };
 }
 
@@ -82,5 +87,6 @@ function loadSettings(): Settings {
   // `?quality=low` in the address overrides the stored choice for one visit.
   const requested = new URLSearchParams(window.location.search).get('quality');
   const quality = QUALITY_LEVELS.find((level) => level === requested) ?? QUALITY_LEVELS.find((level) => level === settings.quality);
-  return { ...settings, quality: quality ?? 'high' };
+  const resolution = RESOLUTION_LEVELS.find((level) => level === settings.resolution);
+  return { ...settings, quality: quality ?? 'high', resolution: resolution ?? 'automatic' };
 }

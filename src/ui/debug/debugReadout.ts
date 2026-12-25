@@ -32,12 +32,12 @@ export class DebugReadout {
     if (settings.current.debugReadout) setText(this.figures, this.describe(statistics));
   }
 
-  private describe({ drawCalls, triangles }: FrameStatistics): string {
+  private describe({ drawCalls, triangles, renderScale, pixelWidth, pixelHeight }: FrameStatistics): string {
     const { game: { state, island }, debug: { frames, timeScale } } = this.ui;
     const { tile } = state.player;
     const site = island.sites[island.siteAt[tileIndex(island.size, tile.x, tile.y)]!];
     return [
-      `${frames.framesPerSecond.toFixed(0)} fps, ${frames.frameMilliseconds.toFixed(1)} ms (code ${frames.workMilliseconds.toFixed(1)})`,
+      `${frames.framesPerSecond.toFixed(0)} fps, ${frames.frameMilliseconds.toFixed(1)} ms (code ${frames.workMilliseconds.toFixed(1)}), scale ${renderScale.toFixed(2)}, ${pixelWidth}×${pixelHeight}`,
       `${drawCalls} draws, ${Math.round(triangles / 1000)}k triangles`,
       `${tile.x},${tile.y} ${site?.name ?? 'open ground'}`,
       `${dayAndTime(state.clockMinutes)}, ${timeScale}×, tension ${Math.round(state.storyteller.tension)}`,

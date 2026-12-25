@@ -58,6 +58,7 @@
 .segment:first-child { border-left: 0; }
 .segment.is-selected { background: var(--raised-strong); color: var(--text); box-shadow: inset 0 -2px var(--accent); }
 .segment.is-selected::before { content: '✓ '; }
+.setting-name { font: 600 16px/1.3 var(--sans); }
 .segment:disabled { opacity: 0.4; }
 .segments--wrap { flex-wrap: wrap; gap: 6px; border: 0; overflow: visible; }
 .segments--wrap .segment { flex: 0 1 auto; min-height: 44px; border: 1px solid var(--rule); border-radius: 4px; font-size: 15px; }

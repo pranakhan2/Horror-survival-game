@@ -139,6 +139,10 @@ export const LESSONS: readonly Lesson[] = [
 
   // -- Finding the house ------------------------------------------------------------
   {
+    id: 'run', group: 'survival', title: 'Running', text: 'When something has seen you, you run. The word Running shows here while you do. Running is noisier, and you cannot keep it up for long. You walk again once it loses you.',
+    isDue: exploring((now) => now.deeds.tilesRun > 0), target: ui('.vitals'),
+  },
+  {
     id: 'move', group: 'basics', title: 'Walking', text: 'Tap the ground to walk there. You can tap a place far off, and you will find the way.',
     isDue: exploring(() => true), target: place((now) => now.playerTile),
     isDone: (now, shown) => now.deeds.tilesWalked >= shown.deeds.tilesWalked + 3,
@@ -171,6 +175,18 @@ export const LESSONS: readonly Lesson[] = [
     id: 'search', group: 'basics', title: 'Searching', text: 'You can search cupboards, crates and other things that glint. Tap one to walk over and open it. The button "Take everything" puts it all in your pack.',
     isDue: exploring((now) => now.containerTile !== null), target: place((now) => now.containerTile),
     isDone: (now, shown) => now.deeds.containersOpened > shown.deeds.containersOpened,
+  },
+  {
+    id: 'curio', group: 'basics', title: 'Things worth a look', text: 'Some things are worth a closer look. Tap to examine.',
+    isDue: exploring((now) => now.curioTile !== null), target: place((now) => now.curioTile),
+  },
+  {
+    id: 'door.locked', group: 'basics', title: 'Locked and sealed doors', text: 'This door will not open yet. Hold a finger on it to see what it needs. A locked door wants its key. A sealed one opens when you have done something else first.',
+    isDue: exploring((now) => now.lockedDoorTile !== null), target: place((now) => now.lockedDoorTile),
+  },
+  {
+    id: 'door', group: 'basics', title: 'Rooms and doors', text: 'There is another room behind this door. Tap the door, or anything beyond it, and you will open it on your way.',
+    isDue: exploring((now) => now.shutDoorTile !== null && now.lockedDoorTile === null), target: place((now) => now.shutDoorTile),
   },
   {
     id: 'pack', group: 'basics', title: 'Your pack', text: 'What you find goes into your pack. Open it to use things, to choose a weapon, or to drop what you do not need. Keep in quick use puts a remedy at the bottom right of the screen.',

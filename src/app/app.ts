@@ -6,7 +6,7 @@ import { nextPaint } from '../ui/dom';
 import { QuickUseChoices } from '../ui/quickUse';
 import { ReadingMarks } from '../ui/readingMarks';
 import { createErrorScreen } from '../ui/screens/error';
-import { createLoadingScreen } from '../ui/screens/loading';
+import { type LoadingScreen, createLoadingScreen } from '../ui/screens/loading';
 import { type NewGameChoices, createTitleScreen } from '../ui/screens/title';
 import { GameSession } from './gameSession';
 import { type SavedGame, inspectSavedGame } from './savedGame';
@@ -43,21 +43,21 @@ export class App {
   }
 
   private async beginGame({ seed, difficulty, background }: NewGameChoices): Promise<void> {
-    await this.showLoading();
+    const loading = await this.showLoading();
     deleteStoredGame();
     ReadingMarks.clear();
     QuickUseChoices.clear();
-    await this.play(() => Game.startNew(seed, difficulty, background), true);
+    await this.play(() => Game.startNew(seed, difficulty, background), true, loading);
   }
 
   private async continueGame(): Promise<void> {
-    await this.showLoading();
+    const loading = await this.showLoading();
     const game = loadStoredGame();
     if (!game) {
       this.showTitle({ status: 'unreadable' });
       return;
     }
-    await this.play(() => game, false);
+    await this.play(() => game, false, loading);
   }
 
   /** Opens a game from its saved text, in place of any being played. Refuses if the text cannot be read. */
@@ -67,24 +67,27 @@ export class App {
     } catch (error) {
       return { ok: false, reason: error instanceof Error ? error.message : 'This is not a saved game.' };
     }
-    void this.showLoading().then(async () => {
+    void this.showLoading().then(async (loading) => {
       this.session?.dispose();
       this.session = null;
-      await this.play(() => Game.resume(save), false);
+      await this.play(() => Game.resume(save), false, loading);
     });
     return { ok: true };
   }
 
   /** Making an island keeps the page busy, so the loading screen must be painted first. */
-  private async showLoading(): Promise<void> {
-    this.interfaceRoot.replaceChildren(createLoadingScreen());
+  private async showLoading(): Promise<LoadingScreen> {
+    const loading = createLoadingScreen();
+    this.interfaceRoot.replaceChildren(loading.element);
     await nextPaint();
+    return loading;
   }
 
   /** Making the island and building the scene each take seconds; the pause between them lets the loading screen move on. */
-  private async play(openGame: () => Game, isNew: boolean): Promise<void> {
+  private async play(openGame: () => Game, isNew: boolean, loading: LoadingScreen): Promise<void> {
     try {
       const game = openGame();
+      loading.showStep(1);
       await nextPaint();
       this.session = new GameSession({
         game, isNew, sceneRoot: this.sceneRoot, interfaceRoot: this.interfaceRoot, settings: this.settings,

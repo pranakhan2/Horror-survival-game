@@ -1,29 +1,35 @@
-/** The name of whatever is under the cursor or a resting finger. */
+/** The name of whatever is under the cursor or a resting finger, and a word about its state where that matters. */
 import type { Stage } from '../../app/stage';
 import { MONSTERS } from '../../content/monsters';
 import type { Game } from '../../game/game';
 import type { PickResult } from '../../render/api';
 import { combatSummary } from '../../sim/gameplay';
 import { findMonster, findSurvivor } from '../../sim/queries';
+import { type NameAndDetail, shutDoorInWords } from '../innerDoorWords';
 import { describeCombatant } from '../combat/turnOrder';
 import { element } from '../dom';
 import type { WorldLabel, WorldLabels } from '../widgets/worldLabels';
-import { healthInWords, interactableName } from '../wording';
+import { healthInWords, interactableName, isLookedAt } from '../wording';
 
 const CREATURE_LABEL_HEIGHT = 1.9;
 const OBJECT_LABEL_HEIGHT = 0.9;
+/** How long the name stays to be read once the finger that hid it has been lifted. */
+const LINGER_MILLISECONDS = 2500;
 
 export class Nameplate {
   private label: WorldLabel | null = null;
   private shownText = '';
+  private lingerTimer = 0;
 
   constructor(private readonly game: Game, private readonly stage: Stage, private readonly labels: WorldLabels) {}
 
   /** Names what lies under a point of the scene, if it has a name. */
   showAt(x: number, y: number): void {
     const picked = this.stage.view.pick(x, y);
-    const text = picked && this.nameOf(picked);
-    if (!picked || !text) {
+    const found = picked && this.describe(picked);
+    const text = found ? `${found.name}\n${found.detail ?? ''}` : '';
+    window.clearTimeout(this.lingerTimer);
+    if (!picked || !found) {
       this.hide();
       return;
     }
@@ -35,21 +41,37 @@ export class Nameplate {
     this.hide();
     this.shownText = text;
     this.label = this.labels.add({
-      content: element('div', { class: 'nameplate', text }), x: picked.tile.x + 0.5, y: picked.tile.y + 0.5,
+      content: element('div', { class: 'nameplate' }, found.name, found.detail !== undefined && element('span', { class: 'nameplate__detail', text: found.detail })), x: picked.tile.x + 0.5, y: picked.tile.y + 0.5,
       height: picked.type === 'entity' ? CREATURE_LABEL_HEIGHT : OBJECT_LABEL_HEIGHT,
     });
   }
 
+  /** Leaves the name up a moment longer. */
+  hideSoon(): void {
+    window.clearTimeout(this.lingerTimer);
+    this.lingerTimer = window.setTimeout(() => this.hide(), LINGER_MILLISECONDS);
+  }
+
   hide(): void {
+    window.clearTimeout(this.lingerTimer);
     if (this.label) this.labels.remove(this.label);
     this.label = null;
     this.shownText = '';
   }
 
-  private nameOf(picked: NonNullable<PickResult>): string {
+  private describe(picked: NonNullable<PickResult>): NameAndDetail | null {
     const { island, state, context } = this.game;
-    if (picked.type === 'tile') return '';
-    if (picked.type === 'interactable') return interactableName(island.interactables[picked.id]!);
+    if (picked.type === 'tile') return shutDoorInWords(context, picked.tile);
+    if (picked.type === 'interactable') {
+      const thing = island.interactables[picked.id]!;
+      return { name: interactableName(thing), detail: isLookedAt(state, thing) ? 'Looked at' : undefined };
+    }
+    const name = this.nameOfCreature(picked);
+    return name ? { name } : null;
+  }
+
+  private nameOfCreature(picked: Extract<PickResult, { type: 'entity' }>): string {
+    const { state, context } = this.game;
     const [type, id] = picked.key.split(':');
     const fighter = combatSummary(context).find(({ ref }) => ref.type !== 'player' && ref.type === type && ref.id === Number(id));
     if (fighter) return `${fighter.name}: ${describeCombatant(fighter)}`;

@@ -1,5 +1,6 @@
 /** The parts of the interface that are plain functions: words, times, seeds and choices of what to show. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ITEMS } from '../src/content/items';
 import { FrameMeter } from '../src/app/frameMeter';
 import { SLOT_COUNT, clearSlot, listSlots, readSlot, renameSlot, storeInSlot } from '../src/app/saveSlots';
 import { suggestSeed, tidySeed } from '../src/app/seedNames';
@@ -8,7 +9,8 @@ import { effectInWords, lightStatus, useAndTell } from '../src/ui/itemActions';
 import { quickUseItems } from '../src/ui/quickUse';
 import { skyProgress } from '../src/ui/hud/clock';
 import { clockTime, dayAndTime, percent, playTime, stackInWords, stageInWords } from '../src/ui/wording';
-import { createTestGame } from './helpers/gameplayFixture';
+import { isDoorRefusal, shutDoorInWords } from '../src/ui/innerDoorWords';
+import { INNER_DOOR, createTestGame, createTwoRoomIsland, placePlayer } from './helpers/gameplayFixture';
 
 describe('wording', () => {
   it('writes times of day with leading zeros and no fractions', () => {
@@ -88,7 +90,7 @@ describe('quick slots', () => {
   });
 
   it('says in words what state the light is in', () => {
-    const lamp = { equippedLight: 'flashlight', lightOn: true, lightFuelMinutes: 558, inventory: [] } as const;
+    const lamp = { equippedLight: 'flashlight', lightOn: true, lightFuelMinutes: ITEMS.flashlight.light!.fuel!.minutesPerUnit * 0.62, inventory: [] } as const;
     expect(lightStatus({ ...lamp, inventory: [] })).toBe('On, 62% left');
     expect(lightStatus({ ...lamp, inventory: [], lightOn: false, lightFuelMinutes: 0 })).toBe('Off, no batteries');
     expect(lightStatus({ ...lamp, inventory: [{ item: 'batteries', quantity: 1 }], lightOn: false, lightFuelMinutes: 0 })).toBe('Off, spare ready');
@@ -147,5 +149,32 @@ describe('the frame meter', () => {
     for (let frame = 0; frame < 50; frame++) meter.record(20, 6);
     expect(meter.framesPerSecond).toBeCloseTo(50);
     expect(meter.workMilliseconds).toBeCloseTo(6);
+  });
+});
+
+describe('inner doors in words', () => {
+  const beside = (door: Parameters<typeof createTwoRoomIsland>[0]) => {
+    const game = createTestGame('doors', createTwoRoomIsland(door));
+    placePlayer(game, INNER_DOOR.x, INNER_DOOR.y + 1);
+    return game;
+  };
+
+  it('names each kind of door and says what it needs', () => {
+    expect(shutDoorInWords(beside({}).context, INNER_DOOR)?.name).toBe('Door');
+    expect(shutDoorInWords(beside({ storyLocked: true }).context, INNER_DOOR)?.name).toBe('Sealed door');
+    const locked = beside({ keyItem: 'cellar_key' });
+    expect(shutDoorInWords(locked.context, INNER_DOOR)).toMatchObject({ name: 'Locked door', detail: expect.stringContaining('cellar key') });
+    locked.context.state.player.inventory.push({ item: 'cellar_key', quantity: 1 });
+    expect(shutDoorInWords(locked.context, INNER_DOOR)?.detail).toContain('You can open it');
+  });
+
+  it('says nothing of a door seen only from outside, and knows a refusal when it hears one', () => {
+    const game = beside({ keyItem: 'cellar_key' });
+    const { detail } = shutDoorInWords(game.context, INNER_DOOR)!;
+    expect(isDoorRefusal(game.context, 'The door is locked.')).toBe(true);
+    expect(detail).toContain('The door is locked.');
+    placePlayer(game, INNER_DOOR.x, INNER_DOOR.y + 8);
+    expect(shutDoorInWords(game.context, INNER_DOOR)).toBeNull();
+    expect(isDoorRefusal(game.context, 'The door is locked.')).toBe(false);
   });
 });

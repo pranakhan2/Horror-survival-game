@@ -16,6 +16,7 @@ export function dressScene(view: WorldView, game: Game): void {
   for (const { plotId, kind } of state.base.structures) view.setStructure(plotId, kind);
   for (const buildingId of Object.keys(state.fortifications)) showFortification(view, game, Number(buildingId));
   for (const buildingId of state.unlockedBuildings) view.setBuildingUnlocked(buildingId);
+  for (const innerDoorId of state.openInnerDoors) view.setInnerDoorOpen(innerDoorId);
   view.setFerryPose(island.ferryBerth.x, island.ferryBerth.y, island.ferryBerth.rotation);
   view.setFerryVisible(isFerryAtDock(state));
   const place = game.state.player.tile;
@@ -38,6 +39,7 @@ export function keepSceneDressed(stage: Stage, game: Game): () => void {
       if (used?.type === 'device' && used.kind === 'rune_stone') stage.view.playEffect('rune', used.tile);
     }),
     events.on('doorUnlocked', ({ buildingId }) => stage.view.setBuildingUnlocked(buildingId)),
+    events.on('innerDoorOpened', ({ innerDoorId }) => stage.view.setInnerDoorOpen(innerDoorId)),
     events.on('structureBuilt', ({ kind, plotId }) => stage.view.setStructure(plotId, kind)),
     events.on('barricadeBuilt', ({ buildingId }) => showFortification(stage.view, game, buildingId)),
     events.on('barricadeRemoved', ({ buildingId }) => showFortification(stage.view, game, buildingId)),

@@ -104,7 +104,7 @@ export class GameSession {
     this.game = game;
     this.ui = this.createUiContext();
     this.audio = new SessionAudio(game, settings);
-    this.stage = new Stage(sceneRoot, game.island, settings.current.quality, (view) => dressScene(view, game),
+    this.stage = new Stage(sceneRoot, game.island, settings.current, (view) => dressScene(view, game),
       { zoom: settings.current.cameraZoom, quarterTurns: settings.current.cameraTurns });
     this.isFerryShown = isFerryAtDock(game.state);
 
@@ -136,7 +136,8 @@ export class GameSession {
       showAttackFeedback(game, this.stage, this.worldLabels),
       startNarrator({ ui: this.ui, log: this.hud.log, toasts: this.toasts, shake: () => this.shake() }),
       game.events.on('gameEnded', () => this.finish()),
-      settings.subscribe(({ quality }, previous) => {
+      settings.subscribe(({ quality, resolution }, previous) => {
+        if (resolution !== previous.resolution) this.stage.setResolution(resolution);
         if (quality === previous.quality) return;
         this.stage.setQuality(quality);
         this.combatHud.refresh();
@@ -154,6 +155,7 @@ export class GameSession {
     this.cleanUps.forEach((cleanUp) => cleanUp());
     this.ui.debug.dispose();
     this.tutorial.dispose();
+    this.nameplate.hide();
     this.keyboard.dispose();
     this.gestures.dispose();
     this.autosave.dispose();
@@ -270,7 +272,7 @@ export class GameSession {
       onWheel: (factor) => this.zoomCamera(factor),
       onHover: (x, y) => this.nameplate.showAt(x, y),
       onLongPress: (x, y) => this.nameplate.showAt(x, y),
-      onHoverEnd: () => this.nameplate.hide(),
+      onHoverEnd: () => this.nameplate.hideSoon(),
     });
   }
 

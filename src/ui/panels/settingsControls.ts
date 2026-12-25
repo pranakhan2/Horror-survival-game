@@ -1,19 +1,24 @@
 /** The controls shared by the title's settings and the in-game menu. */
-import { QUALITY_LEVELS, type SettingsStore } from '../../app/settings';
+import { QUALITY_LEVELS, RESOLUTION_LEVELS, type ResolutionLevel, type SettingsStore } from '../../app/settings';
 import type { RenderQuality } from '../../render/view';
 import { DIFFICULTY_LEVELS, DIFFICULTY_SETTINGS, type DifficultyLevel } from '../../sim/difficulty';
 import { element, fillWith } from '../dom';
 import { button, sectionHeading, segmentedChoice, slider, toggle } from '../widgets/button';
 
 const QUALITY_NAMES: Record<RenderQuality, string> = { high: 'High', medium: 'Medium', low: 'Low' };
+const RESOLUTION_NAMES: Record<ResolutionLevel, string> = { automatic: 'Automatic', full: 'Full', balanced: 'Balanced', fast: 'Fast' };
 
 /** Picture and sound. */
 export function deviceSettings(settings: SettingsStore): HTMLElement {
   const container = element('div', { class: 'stack' });
   const draw = (): void => fillWith(container,
     sectionHeading('Picture'),
+    element('p', { class: 'setting-name', text: 'Detail' }),
     segmentedChoice(QUALITY_LEVELS.map((id) => ({ id, label: QUALITY_NAMES[id] })), settings.current.quality, (quality) => { settings.update({ quality }); draw(); }),
     element('p', { class: 'hint', text: 'Lower this if the fog moves in jerks.' }),
+    element('p', { class: 'setting-name', text: 'Resolution' }),
+    segmentedChoice(RESOLUTION_LEVELS.map((id) => ({ id, label: RESOLUTION_NAMES[id] })), settings.current.resolution, (resolution) => { settings.update({ resolution }); draw(); }),
+    element('p', { class: 'hint', text: 'Automatic keeps the picture as sharp as it can while the game runs smoothly. Fast is the softest and the smoothest.' }),
     toggle('Unsettling interface effects', settings.current.unsettlingEffects, (unsettlingEffects) => settings.update({ unsettlingEffects })),
     element('p', { class: 'hint', text: 'As sanity falls, the buttons and frames begin to play tricks. Nothing shown is ever wrong for longer than a blink.' }),
     sectionHeading('Sound'),

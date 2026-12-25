@@ -17,7 +17,7 @@ import {
 import { flagFor, FLAGS } from '../../src/sim/story/flags';
 import type { QuestObjective, QuestState } from '../../src/sim/types';
 import type { ContainerSpot, DeviceSpot } from '../../src/world/types';
-import { enterHome, give, lootContainer, passTime, StoryGame, useThing, walkTo } from './storyIsland';
+import { enterHome, give, lootContainer, passTime, StoryGame, useDevice, useThing, walkTo } from './storyIsland';
 
 /** What one quest asked of the player. */
 export interface QuestToll {
@@ -213,6 +213,10 @@ function doUncounted(game: StoryGame, quest: QuestState): void {
       walkTo(game, game.ctx.island.sites[game.ctx.island.landmarks.ferryDock]!.centre);
       return passTime(game, 70, 1);
     case 'open': return openLockedRoom(game.ctx);
+    case 'desk_papers':
+      // The first time is for reading what he left; the second for looking behind it.
+      for (let time = 0; time < 2; time++) useDevice(game, 'uncle_desk');
+      return;
     default: return sitAtDesk(game);
   }
 }

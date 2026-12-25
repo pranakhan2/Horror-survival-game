@@ -1,20 +1,23 @@
-/** The journal: quests, things read, people met and creatures seen. This is where the story is kept. */
+/** The journal: quests, things read, people met, creatures seen, and any pages the story adds. This is where the story is kept. */
 import type { JournalEntry, QuestState, SurvivorState } from '../../sim/types';
 import { ITEMS } from '../../content/items';
 import { element, fillWith, paragraphs } from '../dom';
 import { icon } from '../icons';
+import type { StoryJournalEntry, StoryJournalTab } from '../storyPort';
 import type { UiContext } from '../uiContext';
 import { tabRow } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
 import { PROFESSION_NAMES, STATUS_NAMES, dayAndTime, stackInWords, trustInWords } from '../wording';
 import { type IndexEntry, type IndexGroup, indexAndPage } from './indexAndPage';
 
-export type JournalTab = 'quests' | 'pages' | 'people' | 'bestiary';
+type UsualTab = 'quests' | 'pages' | 'people' | 'bestiary';
+/** One of the usual tabs, or the id of one that the story has added. */
+export type JournalTab = UsualTab | `story:${string}`;
 
-const ENTRY_KINDS: Record<Exclude<JournalTab, 'quests'>, readonly JournalEntry['kind'][]> = {
+const ENTRY_KINDS: Record<Exclude<UsualTab, 'quests'>, readonly JournalEntry['kind'][]> = {
   pages: ['lore', 'event', 'quest'], people: ['person'], bestiary: ['bestiary'],
 };
-const EMPTY_TEXTS: Record<JournalTab, string> = {
+const EMPTY_TEXTS: Record<UsualTab, string> = {
   quests: 'Nothing is asked of you. It does not feel like peace.',
   pages: 'No pages yet.',
   people: 'You have met no one here. You have the impression that some of them have met you.',
@@ -26,24 +29,27 @@ export function journalEntryKey(entry: JournalEntry): string {
 }
 
 /** Whether anything in the journal has not been looked at. */
-export function hasUnreadEntries(ui: Pick<UiContext, 'game' | 'readingMarks'>): boolean {
-  return ui.game.state.journal.some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)));
+export function hasUnreadEntries(ui: Pick<UiContext, 'game' | 'readingMarks' | 'story'>): boolean {
+  return ui.game.state.journal.some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)))
+    || ui.story.journalTabs().some((tab) => hasUnreadStoryEntries(ui, tab));
 }
 
 export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests', selectedKey?: string): Sheet {
   const { state } = ui.game;
   const toolbar = element('div', { class: 'sheet__toolbar' });
   const body = element('div', { class: 'sheet__body' });
+  const storyTabs = new Map(ui.story.journalTabs().map((storyTab) => [`story:${storyTab.id}` as const, storyTab]));
   let tab = firstTab;
 
-  const entriesFor = (which: Exclude<JournalTab, 'quests'>): JournalEntry[] =>
+  const entriesFor = (which: Exclude<UsualTab, 'quests'>): JournalEntry[] =>
     state.journal.filter((entry) => ENTRY_KINDS[which].includes(entry.kind)).reverse();
-  const hasNews = (which: Exclude<JournalTab, 'quests'>): boolean =>
+  const hasNews = (which: Exclude<UsualTab, 'quests'>): boolean =>
     entriesFor(which).some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)));
 
   const drawTabs = (): void => fillWith(toolbar, tabRow<JournalTab>([
     { id: 'quests', label: 'Quests' }, { id: 'pages', label: 'Notes & Lore', hasNews: hasNews('pages') },
     { id: 'people', label: 'People', hasNews: hasNews('people') }, { id: 'bestiary', label: 'Bestiary', hasNews: hasNews('bestiary') },
+    ...[...storyTabs].map(([id, storyTab]) => ({ id, label: storyTab.label, hasNews: hasUnreadStoryEntries(ui, storyTab) })),
   ], tab, (id) => { tab = id; drawPage(); }));
 
   const entryToIndex = (entry: JournalEntry): IndexEntry => ({
@@ -51,7 +57,7 @@ export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests
     isUnread: ui.readingMarks.isUnread(journalEntryKey(entry)), createPage: () => entryPage(entry),
   });
 
-  const groupsFor = (which: JournalTab): IndexGroup[] => {
+  const groupsFor = (which: UsualTab): IndexGroup[] => {
     if (which === 'quests') return questGroups(ui);
     const written = entriesFor(which).map(entryToIndex);
     if (which !== 'people') return [{ entries: written }];
@@ -63,8 +69,10 @@ export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests
   };
 
   const drawPage = (): void => {
+    const storyTab = isStoryTab(tab) ? storyTabs.get(tab) : undefined;
+    const usualTab = isStoryTab(tab) ? 'quests' : tab;
     fillWith(body, indexAndPage({
-      groups: groupsFor(tab), emptyText: EMPTY_TEXTS[tab], selectedKey,
+      groups: storyTab ? storyGroups(ui, storyTab) : groupsFor(usualTab), emptyText: storyTab?.emptyText ?? EMPTY_TEXTS[usualTab], selectedKey,
       onRead: (key) => { ui.readingMarks.markRead(key); drawTabs(); },
     }));
     drawTabs();
@@ -72,6 +80,29 @@ export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests
 
   drawPage();
   return { id: 'journal', title: 'Journal', className: 'sheet--wide sheet--paper', toolbar, body };
+}
+
+function isStoryTab(tab: JournalTab): tab is `story:${string}` {
+  return tab.startsWith('story:');
+}
+
+function storyEntryKey(tab: StoryJournalTab, entry: StoryJournalEntry): string {
+  return `story:${tab.id}:${entry.key}`;
+}
+
+function hasUnreadStoryEntries(ui: Pick<UiContext, 'readingMarks'>, tab: StoryJournalTab): boolean {
+  return tab.groups.some(({ entries }) => entries.some((entry) => ui.readingMarks.isUnread(storyEntryKey(tab, entry))));
+}
+
+function storyGroups(ui: UiContext, tab: StoryJournalTab): IndexGroup[] {
+  return tab.groups.map(({ heading, entries }) => ({
+    heading,
+    entries: entries.map((entry) => ({
+      key: storyEntryKey(tab, entry), title: entry.title, subtitle: entry.subtitle, isFaded: entry.isFaded,
+      isUnread: ui.readingMarks.isUnread(storyEntryKey(tab, entry)),
+      createPage: () => element('div', { class: 'page' }, element('h2', { class: 'page__title', text: entry.title }), paragraphs(entry.text)),
+    })),
+  }));
 }
 
 function entryPage(entry: JournalEntry): HTMLElement {

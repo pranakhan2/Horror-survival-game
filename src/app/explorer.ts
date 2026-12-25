@@ -5,8 +5,8 @@
 import { NEIGHBOUR_STEPS, type GridPoint, distance } from '../core/grid';
 import { Game } from '../game/game';
 import type { PickResult } from '../render/api';
-import { engageMonster, interactWith, setPlayerDestination, stopPlayer } from '../sim/gameplay';
-import { findMonster, findSurvivor, isWalkable } from '../sim/queries';
+import { engageMonster, interactWith, playerWalkCost, setPlayerDestination, stopPlayer } from '../sim/gameplay';
+import { findMonster, findSurvivor } from '../sim/queries';
 import type { ActionResult } from '../sim/gameplay';
 import type { Stage } from './stage';
 
@@ -65,7 +65,7 @@ export class Explorer {
     for (let lead = STEERING_LEAD; lead > 0; lead--) {
       const tile = { x: player.tile.x + best.x * lead, y: player.tile.y + best.y * lead };
       // Refusals are not announced: a held key would repeat them endlessly.
-      if (isWalkable(game.context, tile.x, tile.y) && setPlayerDestination(game.context, tile).ok) return;
+      if (playerWalkCost(game.context, tile.x, tile.y) < Infinity && setPlayerDestination(game.context, tile).ok) return;
     }
   }
 

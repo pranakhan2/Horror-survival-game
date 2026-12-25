@@ -3,12 +3,16 @@ import { type GridPoint, chebyshevDistance, distance } from '../../core/grid';
 import { ITEMS } from '../../content/items';
 import type { Game } from '../../game/game';
 import {
-  attackableTargets, combatSummary, fortificationOptions, isOpeningGrace, isPlayerHome, isPlayerTurn, movementOptions, throwableTiles,
+  attackableTargets, combatSummary, fortificationOptions, innerDoorRefusal, isOpeningGrace, isPlayerHome, isPlayerTurn, movementOptions, throwableTiles,
 } from '../../sim/gameplay';
 import { buildingAtTile, livingMonsters, minuteOfDay } from '../../sim/queries';
 import { DAWN_MINUTE, DUSK_MINUTE } from '../../sim/types';
+import { shutDoorsOf } from '../innerDoorWords';
+import { isLookedAt } from '../wording';
 
 const CONTAINER_SIGHT = 7;
+const CURIO_SIGHT = 6;
+const DOOR_SIGHT = 6;
 const PERSON_SIGHT = 9;
 const MONSTER_SIGHT = 14;
 /** Dusk is spoken of this many minutes ahead. */
@@ -17,6 +21,7 @@ const DUSK_WARNING_MINUTES = 120;
 /** What has happened since the session began, counted from the game's events. */
 export interface Deeds {
   tilesWalked: number;
+  tilesRun: number;
   containersOpened: number;
   itemsFound: number;
   conversations: number;
@@ -64,6 +69,11 @@ export interface Situation {
   hasJournalEntries: boolean;
   hasPerkToChoose: boolean;
   containerTile: GridPoint | null;
+  /** The nearest curio not yet examined. */
+  curioTile: GridPoint | null;
+  /** The nearest shut door inside the building he is in, and the nearest that he cannot open. */
+  shutDoorTile: GridPoint | null;
+  lockedDoorTile: GridPoint | null;
   personTile: GridPoint | null;
   monsterTile: GridPoint | null;
   fight: FightSituation | null;
@@ -75,6 +85,7 @@ export function readSituation(game: Game, deeds: Deeds, openedPanels: ReadonlySe
   const minute = minuteOfDay(state);
   const isDark = minute < DAWN_MINUTE || minute >= DUSK_MINUTE;
   const nearestTo = (tiles: readonly GridPoint[], within: number): GridPoint | null => nearest(player.tile, tiles, within);
+  const shutDoors = shutDoorsOf(context, buildingAtTile(game.island, player.tile));
   return {
     deeds, openedPanels, isDark, playSeconds: state.playSeconds, playerTile: player.tile,
     healthShare: player.health / player.maxHealth, sanityShare: player.sanity / player.maxSanity,
@@ -83,6 +94,9 @@ export function readSituation(game: Game, deeds: Deeds, openedPanels: ReadonlySe
     isDuskNear: !isDark && minute >= DUSK_MINUTE - DUSK_WARNING_MINUTES,
     hasJournalEntries: state.journal.length > 0, hasPerkToChoose: player.unspentPerkPoints > 0,
     containerTile: nearestTo(unsearchedContainers(game), CONTAINER_SIGHT),
+    curioTile: nearestTo(unexaminedCurios(game), CURIO_SIGHT),
+    shutDoorTile: nearestTo(shutDoors.map(({ tile }) => tile), DOOR_SIGHT),
+    lockedDoorTile: nearestTo(shutDoors.filter(({ id }) => innerDoorRefusal(context, id) !== null).map(({ tile }) => tile), DOOR_SIGHT),
     personTile: nearestTo(state.survivors.filter(({ status }) => status === 'stranger').map(({ tile }) => tile), PERSON_SIGHT),
     monsterTile: nearestTo(livingMonsters(state).filter(({ mood, isHallucination }) => mood !== 'dormant' && !isHallucination).map(({ tile }) => tile), MONSTER_SIGHT),
     fight: state.combat ? readFight(game) : null,
@@ -116,6 +130,14 @@ function unsearchedContainers({ island, state }: Game): GridPoint[] {
   const room = buildingAtTile(island, state.player.tile);
   return island.interactables
     .filter(({ id, type, tile }) => type === 'container' && state.interactables[id]?.contents === undefined && buildingAtTile(island, tile) === room)
+    .map(({ tile }) => tile);
+}
+
+/** Curios still to be examined, in the same building as the player, or outdoors if he is. */
+function unexaminedCurios({ island, state }: Game): GridPoint[] {
+  const room = buildingAtTile(island, state.player.tile);
+  return island.interactables
+    .filter((thing) => thing.type === 'device' && thing.kind === 'curio' && !isLookedAt(state, thing) && buildingAtTile(island, thing.tile) === room)
     .map(({ tile }) => tile);
 }
 

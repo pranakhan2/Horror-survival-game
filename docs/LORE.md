@@ -75,7 +75,8 @@ was not a key but a **seal**. It had been broken in four in 1928 to be smuggled 
 Innsmouth. Reassembled wrongly, as the rite required, it opens. Reassembled truly, it
 shuts.
 
-On the night, the uncle changed one line of the chant and died for it. The gate opened
+On the night, the uncle spoiled the rite and died for it (how he did it is chosen per game; see
+*What differs from island to island*). The gate opened
 **partway and stayed open**. The Hierophant, standing in it, became **the Unravelled**.
 The four pieces were flung or carried off in the panic. And through the gap comes the
 **fog**: not weather, but the outside leaking in. Inside it distances are unreliable,
@@ -87,10 +88,44 @@ wanted the uncle's work finished. (Which survivor sent it is chosen per game.) B
 Order's remnants also want the nephew: the rite can be completed with a willing
 celebrant **of the blood**.
 
+### What differs from island to island
+
+Each game settles these facts once, and only the evidence for the ones it settled is laid. Nothing
+player-facing may state one of them as true in every game.
+
+- **Who told the Order** what the uncle meant to do, and why: fear for their children, faith, money,
+  love, or blood. The Order learned that he would act, never how. Somebody innocent also looks guilty.
+- **Who else is of the blood**, and hides it.
+- **How the rite was spoiled.** He sang the hymn against two hundred people; or had the hymn sheets
+  printed with one word wrong; or laid an Elder Sign in salt under the grass; or put a plaster piece among
+  the four; or set the chapel clock eleven minutes out, so that they missed the tide. Each still clings to
+  the pieces, and has to be undone at his desk before they will join.
+- **What the Hierophant wanted**: his drowned wife; an end to burials; to be excused; to be thanked.
+- **What became of him.** Something in his robe stands in the gate in every game, and is called the
+  Unravelled. The man may be in it still, counting; or drowned and buried on the Wednesday; or walking the
+  lanes asking his way; or blind, in a cellar, fed by somebody; or gone happily into the sea. Where he is
+  elsewhere, what the gate kept is what he left behind him.
+- **What the uncle hoped for**: that his nephew would finish it; stay away; choose; or come and live there.
+
+### People and places added since
+
+- **The player** was born on the island in 1950, left in 1954 aged four, and is 28. **His mother** took
+  him to Arkham, wrote to one friend on the island for years, and died in 1972.
+- **The parts** islanders may be given: the betrayer, the heir (of the blood), the witness (who counts),
+  the penitent, the keeper, the one the sea writes to, the mother's friend, the sceptic, the child of an
+  Order family. A game has the first three and some of the others.
+- **Lieutenant Farrow** asked in 1928, by wireless, whether the people off Devil Reef were people. The
+  mast is still sending his question. **Pratt**, at Kingsport, has been calling the island with no orders to.
+- **The ferry** came once before, on the twentieth, for a crowd who waved, and did not land. Her master
+  will come in only to a dock that has been kept clear for an hour.
+- **One old key** fits both the chapel crypt and the locked room at the uncle's house: the same locksmith
+  fitted both.
+
 ### The three endings
 
 - **The seal** (`ritual_undone`). Lay the four pieces truly on the altar stone and speak
-  the uncle's corrected line. The gate shuts; the fog lifts on an ordinary cold morning.
+  the uncle's corrected line: alone, with the heir, with the betrayer holding the gap, or from the other
+  side of it, which leaves nobody to come down. The gate shuts; the fog lifts on an ordinary cold morning.
   The changed do not change back.
 - **The ferry** (`escaped`). Leave. The island stays as it is, and the fog is a little
   further out each year. In the last lines the player notices his own eyes in the ferry

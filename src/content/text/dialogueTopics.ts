@@ -125,7 +125,7 @@ export const FOG_ACCOUNTS: Record<SurvivorProfession, readonly string[]> = {
   lighthouse_keeper: ["I was watching from the lighthouse. The beam bent towards {ritual}, as if something was pulling it. Then the lamp went out. The fog came in, and I haven't been able to get back there since."],
   publican: ["I had two customers that night. At two in the morning they both stood up and walked out without their coats. I've seen them since, down on the shore. They have gills now."],
   drifter: ["The chapel invited me to their ceremony. I saw my name on a card at the front, beside the altar, and I ran. I was half a mile away when the sky lit up. After that there was only fog."],
-  ex_cultist: ["The chapel people were trying to open a gate. {hierophant}, our leader, called on something from outside this world. Your uncle was hiding in the crowd. He sang one line wrong on purpose, and the gate jammed half open. The fog comes out of it."],
+  ex_cultist: ["The chapel people were trying to open a gate. {hierophant}, our leader, called on something from outside this world. Your uncle was hiding in the crowd. He had done something to spoil it, and I never found out what. The gate jammed half open. The fog comes out of it."],
 };
 
 // ---------------------------------------------------------------------------

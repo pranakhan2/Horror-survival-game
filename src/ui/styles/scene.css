@@ -13,7 +13,8 @@
 .world-label { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; justify-content: center; align-items: flex-end; will-change: transform; }
 .world-label > * { flex: none; white-space: nowrap; }
 
-.nameplate { padding: 5px 11px; border: 1px solid var(--rule); border-radius: 3px; background: rgb(var(--slate) / 0.88); font: 600 15px/1.3 var(--sans); }
+.nameplate__detail { display: block; margin-top: 2px; font-weight: 400; color: var(--text-soft); white-space: normal; }
+.nameplate { max-width: min(300px, 80vw); text-align: center; padding: 5px 11px; border: 1px solid var(--rule); border-radius: 3px; background: rgb(var(--slate) / 0.88); font: 600 15px/1.3 var(--sans); }
 
 .floating { font: 700 22px/1 var(--sans); text-shadow: 0 0 4px #000, 0 1px 3px #000; animation: float-away 1.5s ease-out forwards; }
 .floating--theirs { color: #ffe2b8; margin-bottom: 52px; } /* clear of the hit chance */

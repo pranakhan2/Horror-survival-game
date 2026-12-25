@@ -6,9 +6,9 @@ import type { FightSituation, Situation } from '../src/ui/tutorial/situation';
 import { dreadAt } from '../src/ui/unease/unease';
 
 const CALM: Situation = {
-  deeds: { tilesWalked: 0, containersOpened: 0, itemsFound: 0, conversations: 0, blowsStruck: 0, turnsTaken: 0, fightsFinished: 0, collapses: 0 },
+  deeds: { tilesWalked: 0, tilesRun: 0, containersOpened: 0, itemsFound: 0, conversations: 0, blowsStruck: 0, turnsTaken: 0, fightsFinished: 0, collapses: 0 },
   playSeconds: 5, openedPanels: new Set(), playerTile: { x: 10, y: 10 }, healthShare: 1, sanityShare: 1, isOpeningGrace: true, isAtHome: false, canFortify: false,
-  hasLight: true, hasRemedy: true, isDark: false, isDuskNear: false, hasJournalEntries: false, hasPerkToChoose: false, containerTile: null, personTile: null, monsterTile: null, fight: null,
+  hasLight: true, hasRemedy: true, isDark: false, isDuskNear: false, hasJournalEntries: false, hasPerkToChoose: false, containerTile: null, curioTile: null, shutDoorTile: null, lockedDoorTile: null, personTile: null, monsterTile: null, fight: null,
 };
 const FIGHT: FightSituation = {
   isPlayersTurn: true, round: 1, canAttack: false, targetTile: null, stepTile: { x: 11, y: 10 }, provokingTile: null, swapTile: null, isEnemyBeside: false,
@@ -35,6 +35,19 @@ describe('the order of lessons', () => {
     const due = allDue(situation({ deeds: deeds({ tilesWalked: 8 }) }));
     expect(due).toContain('hands');
     expect(due.indexOf('hands')).toBeLessThan(due.indexOf('map'));
+  });
+
+  it('speaks of running as soon as it has happened, before anything else', () => {
+    expect(allDue(CALM)).not.toContain('run');
+    expect(allDue(situation({ deeds: deeds({ tilesRun: 1 }) }))[0]).toBe('run');
+  });
+
+  it('explains curios and doors when they are met, and a locked door as locked', () => {
+    const tile = { x: 12, y: 10 };
+    expect(allDue(situation({ curioTile: tile, shutDoorTile: tile }))).toEqual(expect.arrayContaining(['curio', 'door']));
+    const besideLocked = allDue(situation({ shutDoorTile: tile, lockedDoorTile: tile }));
+    expect(besideLocked).toContain('door.locked');
+    expect(besideLocked).not.toContain('door');
   });
 
   it('never gives a lesson twice', () => expect(nextLesson(CALM, new Set(['move', 'look', 'objective']))).toBeNull());
