@@ -5,7 +5,7 @@
  */
 import { DEFAULT_HUMAN_TIME, HumanTimeModel, OVERHEAD_CATEGORIES, totalOverhead } from './humanTime';
 import type { PlaythroughResult } from './playthrough';
-import { MILESTONES, SEGMENT_IDS, SegmentId, SegmentTally, emptyTally, estimatedSeconds } from './recorder';
+import { MILESTONES, SEGMENT_IDS, SegmentId, SegmentTally, addTallies, emptyTally, estimatedSeconds } from './recorder';
 
 /** Games played the same way on different seeds. */
 export interface Batch {
@@ -140,6 +140,9 @@ export function markdownReport(survey: Survey): string {
     '## The course of a game', courseTable(batches),
     '## Each part in detail', ...batches.map(detailTable),
     '## The chapters by telling', tellingsTable(batches),
+    '## What the chapters are made of', chapterMakeUp(batches), chapterStepsTable(batches),
+    '## Strands', strandsTable(batches),
+    '## Calls that came to nothing', callsTable(batches),
     '## People and encounters', peopleTables(batches),
     '## Puzzles', puzzlesTable(batches),
     '## Guardians and the dock', fightsTable(batches),
@@ -280,6 +283,50 @@ function tellingsTable(batches: readonly Batch[]): string {
     return [telling, new Set(games.map(({ seed }) => seed)).size, begun.length, done.length, begun.filter((game) => !game.isDone && game.isGameFinished).length, describeSpread(spreadOf(done.map(({ minutes }) => minutes)), 0)];
   });
   return `Over every game. Minutes are what the chapter's own steps took. The mast can be left alone or left off, and so can chapters by someone who sails away.\n\n${table(['Telling', 'Seeds dealt it', 'Games that worked at it', 'Finished it', 'Not finished, though the game was', 'Minutes'], rows)}`;
+}
+
+const CHAPTER_SEGMENTS = ['chapter:light', 'chapter:chapel', 'chapter:wreck', 'chapter:marsh'] as const satisfies readonly SegmentId[];
+
+/** Whether the four chapters are thinking and reading, or only walking and searching. */
+function chapterMakeUp(batches: readonly Batch[]): string {
+  const sums = batches.map(({ results }) => results.filter(isFinished).map((result) => addTallies(CHAPTER_SEGMENTS.map((id) => result.segments[id] ?? emptyTally()))));
+  const parts: [string, (tally: SegmentTally) => number][] = [
+    ['Reading', (t) => t.overhead.reading], ['Working out and deciding', (t) => t.overhead.thinking],
+    ['Walking, simulated and added', (t) => t.walkingSeconds + t.overhead.walking],
+    ['Fighting, simulated standing still and added', (t) => t.simulatedSeconds - t.walkingSeconds + t.overhead.fighting],
+    ['Menus and looking round', (t) => t.overhead.menus + t.overhead.looking], ['All of it', estimatedSeconds],
+    ['Of all of it, while something was wanting', (t) => Object.values(t.waitingOn).reduce((sum, seconds) => sum + seconds, 0)],
+  ];
+  return `Median minutes a finished game spent on the four chapters' own steps, all together. Boxes, papers and curios gone through at the same places for their own sake are not in it.\n\n${table(['', ...batches.map(({ title }) => title)],
+    parts.map(([name, measure]) => [name, ...sums.map((tallies) => spreadOf(tallies.map((tally) => measure(tally) / 60))?.median.toFixed(0) ?? 'n/a')]))}`;
+}
+
+function chapterStepsTable(batches: readonly Batch[]): string {
+  const steps = everyGame(batches).filter(isFinished).flatMap((result) => result.story.steps);
+  const rows = grouped(steps, ({ kind }) => kind).map(([kind, some]) => {
+    const seconds = some.map((step) => step.seconds);
+    return [kind, some.length, describeSpread(spreadOf(seconds.map((s) => s / 60))), `${((100 * seconds.reduce((a, b) => a + b, 0)) / steps.reduce((sum, step) => sum + step.seconds, 0)).toFixed(0)}%`];
+  });
+  return `By kind of step, the mast included, over all finished games. A step's time runs from the one before it and so includes the walk there.\n\n${table(['Kind', 'Steps done', 'Minutes for one', 'Share of chapter time'], rows)}`;
+}
+
+function callsTable(batches: readonly Batch[]): string {
+  const rows = batches.map(({ title, results }) => {
+    const done = results.filter(isFinished);
+    const over = (measure: (result: PlaythroughResult) => number, digits = 1): string => describeSpread(spreadOf(done.map(measure)), digits);
+    const emptyHours = (result: PlaythroughResult): number => result.story.calls.emptySeconds / SECONDS_PER_HOUR;
+    return [title, over(({ story }) => story.calls.made, 0), over(({ story }) => story.calls.empty, 0), over(emptyHours, 2), over((result) => hoursOf(result) - emptyHours(result))];
+  });
+  return `He goes round everybody he knows on the chance of a favour or more of their story, and goes round again some hours later. A person would give that up sooner, so the truth for a person lies between the usual hours and the last column.\n\n${table(['Games', 'Calls', 'With nothing new', 'Hours on those', 'Hours of the game without them'], rows)}`;
+}
+
+function strandsTable(batches: readonly Batch[]): string {
+  const strands = everyGame(batches).filter(isFinished).flatMap((result) => grouped(result.story.steps.filter(({ strand }) => strand !== null), ({ strand }) => strand!)
+    .map(([strand, steps]) => ({ strand: `${steps[0]!.ground}: ${strand}`, seed: result.seed, count: steps.length, minutes: steps.reduce((sum, step) => sum + step.seconds, 0) / 60 })));
+  const rows = grouped(strands, ({ strand }) => strand).map(([strand, games]) => [
+    strand, new Set(games.map(({ seed }) => seed)).size, games.length, describeSpread(spreadOf(games.map(({ count }) => count)), 0), describeSpread(spreadOf(games.map(({ minutes }) => minutes)), 0),
+  ]);
+  return `Two are woven into each of the four chapters; their minutes are part of the telling's. A game that sails away may have left one half done.\n\n${table(['Strand', 'Seeds dealt it', 'Games', 'Steps', 'Minutes'], rows)}`;
 }
 
 function peopleTables(batches: readonly Batch[]): string {

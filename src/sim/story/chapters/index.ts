@@ -14,7 +14,7 @@ import { flagFor, flagNumber, flagSet } from '../flags';
 import { writeJournal } from '../journal';
 import { capitalise, fill } from '../phrases';
 import { isAtSite } from '../places';
-import { changeQuestLines, currentObjective, currentStepId, questTrack, setStepProgress, settleQuest, startQuest } from '../quests/engine';
+import { changeQuestLines, currentObjective, currentStepId, questTrack, redirectStep, setStepProgress, settleQuest, startQuest } from '../quests/engine';
 import { storyQuest } from '../quests/storyQuest';
 import { learnRuneClue } from '../runes';
 import { carryOut } from '../scenes/effects';
@@ -24,7 +24,7 @@ import { openEarnedDoors } from './doors';
 import { meetGuardian } from './guardians';
 import { ChapterLayout, Ground, chapterLayouts, layoutOf, radioGround } from './layout';
 import { chapterQuest, chapterTemplate } from './progress';
-import { chapterSlots, chapterSteps } from './steps';
+import { chapterSlots, chapterSteps, siteOfPerson } from './steps';
 import { personFor, settlePerson, tellingOf } from './telling';
 
 export { chapterQuest, chapterTemplate } from './progress';
@@ -84,6 +84,7 @@ export function tendChapters(ctx: SimContext): void {
     const quest = chapterQuest(ctx, layout.id);
     if (quest?.status !== 'active') continue;
     passOverTheLost(ctx, quest);
+    keepUpWithWhoIsAsked(ctx, layout, quest);
     settleAccounts(ctx, quest);
     openEarnedDoors(ctx, layout, quest);
     noteCompany(ctx, layout);
@@ -93,6 +94,7 @@ export function tendChapters(ctx: SimContext): void {
   const quest = chapterQuest(ctx, mast.id);
   if (quest?.status === 'active') {
     passOverTheLost(ctx, quest);
+    keepUpWithWhoIsAsked(ctx, mast, quest);
     openEarnedDoors(ctx, mast, quest);
   }
   if (!ctx.state.combat) putHalvesTogether(ctx);
@@ -107,6 +109,19 @@ function passOverTheLost(ctx: SimContext, quest: QuestState): void {
   if (person && person.status !== 'dead' && person.tile.x >= 0) return;
   ctx.events.emit('log', { text: NOBODY_LEFT_TO_ASK, tone: 'eerie' });
   setStepProgress(ctx, quest, stepId, step.count);
+}
+
+/** Whoever is to be asked may have moved, most often to the house, since the chapter began. The journal and the map keep up. */
+function keepUpWithWhoIsAsked(ctx: SimContext, ground: Ground, quest: QuestState): void {
+  const step = currentObjective(quest);
+  const stepId = currentStepId(ctx, quest);
+  const person = step?.kind === 'talk_to' ? findSurvivor(ctx.state, step.targetId ?? -1) : undefined;
+  // For somebody lost there is a search of its own, which says where to look.
+  if (!step || !stepId || !person || person.status === 'missing') return;
+  const siteId = siteOfPerson(ctx, person);
+  if (questTrack(ctx, quest).find(({ id }) => id === stepId)?.siteId === siteId) return;
+  const rewritten = chapterSteps(ctx, ground).find(({ id }) => id === stepId);
+  if (rewritten) redirectStep(ctx, quest, stepId, siteId, rewritten.objective.description);
 }
 
 /** The person the chapter belongs to has something to say if the player brings them to the place. */

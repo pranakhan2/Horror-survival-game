@@ -7,7 +7,7 @@ import { MINUTES_PER_DAY } from '../sim/types';
 import { openClaim } from '../sim/story/chapters/examine';
 import { allHold } from '../sim/story/scenes/conditions';
 import type { DeviceSpot } from '../world/types';
-import { readChoices, take, takeAny } from './choosing';
+import { offered, readChoices, take, takeAny } from './choosing';
 import { answerFromTexts } from './clues';
 import { AutoPlayer, use, wait } from './hands';
 import { getIntoPack } from './supplies';
@@ -71,10 +71,10 @@ function waitForHour(player: AutoPlayer, hour: number): boolean {
 // Puzzles
 // ---------------------------------------------------------------------------
 
-/** Tries until it comes out right. */
+/** Tries until it comes out right. The options were read on coming to it; going back to them is part of the time each attempt is given. */
 function workOut(player: AutoPlayer): void {
   for (let attempt = 1; attempt <= MOST_ATTEMPTS; attempt++) {
-    const choices = readChoices(player, 'puzzle:');
+    const choices = offered(player, 'puzzle:');
     if (choices.length === 0 || player.state.combat) return;
     player.recorder.charge('thinking', player.time.secondsPerPuzzleAttempt);
     const known = answerFromTexts(choices.map(({ label }) => label), player.recorder.textsRead());
@@ -87,9 +87,9 @@ function workOut(player: AutoPlayer): void {
 function setItOut(player: AutoPlayer, plan: readonly number[]): void {
   const triesOf = (id: string): string => id.split(':')[2]!.split('.')[0]!;
   const tried = new Set<number>();
-  const attempt = triesOf(readChoices(player, 'puzzle:')[0]!.id);
+  const attempt = triesOf(offered(player, 'puzzle:')[0]!.id);
   for (let move = 0; ; move++) {
-    const choices = readChoices(player, 'puzzle:');
+    const choices = offered(player, 'puzzle:');
     if (choices.length === 0 || triesOf(choices[0]!.id) !== attempt) return;
     const options = choices.map((_, index) => index);
     const fresh = options.filter((option) => !tried.has(option));

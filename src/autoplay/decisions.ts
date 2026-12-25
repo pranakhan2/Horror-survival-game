@@ -26,7 +26,7 @@ export function takeNextStep(player: AutoPlayer): boolean {
   setPeopleToWork(player);
   noteNewPieces(player);
   if (isFacingGuardian(player)) {
-    player.recorder.setFocus(story);
+    player.recorder.setFocus(story, stepInHand(player));
     if (faceGuardian(player)) return true;
   }
   if (needsRest(player)) {
@@ -38,7 +38,7 @@ export function takeNextStep(player: AutoPlayer): boolean {
   player.recorder.setFocus(story === 'act_one' ? story : 'side:exploring');
   if (lookInPassing(player)) return true;
   if (takeDetour(player, story)) return true;
-  player.recorder.setFocus(story);
+  player.recorder.setFocus(story, stepInHand(player));
   if (followStory(player)) return true;
   // The way is blocked: somewhere on the island there may be what is wanted.
   player.recorder.setFocus(story === 'act_one' ? story : 'side:exploring');
@@ -127,6 +127,14 @@ function segmentOfStory(player: AutoPlayer): SegmentId {
   if (stage === 'the_choice' || stage === 'ended') return isPreparingRite(player, quest) ? 'rite' : 'act_three';
   const chapter = CHAPTER_IDS.find((id) => quest?.templateId === `chapter:${id}`);
   return chapter ? `chapter:${chapter}` : 'between_chapters';
+}
+
+/** The step of a chapter he is on, as the books name it; null when he follows something else. */
+function stepInHand(player: AutoPlayer): string | null {
+  const quest = questToFollow(player);
+  const ground = quest?.templateId === 'main:radio' ? 'radio' : /^chapter:(\w+)$/.exec(quest?.templateId ?? '')?.[1];
+  const step = quest && ground ? currentStepId(player.ctx, quest) : null;
+  return step === null ? null : `step:${ground}:${step}`;
 }
 
 /** Gathering what the rite wants, making it ready, and joining the pieces. */
@@ -245,8 +253,22 @@ function askAround(player: AutoPlayer): boolean {
   if (!person) return false;
   player.askAgainAt.set(person.id, clockMinutes + ASK_AGAIN_MINUTES);
   player.recorder.setFocus(mayWantSomething(player, person) ? 'side:people' : 'side:stories', `person:${person.id}`);
+  const before = whatHeHasHeard(player);
+  const secondsBefore = player.recorder.estimatedSeconds;
   callOn(player, person.id, mayWantSomething(player, person));
+  player.calls.made++;
+  if (whatHeHasHeard(player) === before) {
+    player.calls.empty++;
+    player.calls.emptySeconds += player.recorder.estimatedSeconds - secondsBefore;
+  }
   return true;
+}
+
+/** Changes with anything a call can bring but small talk: a favour, a thing handed over, a topic, a page of the journal, a scene. */
+function whatHeHasHeard({ state, topicsRaised }: AutoPlayer): string {
+  const settled = state.quests.filter(({ status }) => status !== 'active').length;
+  const scenes = Object.entries(state.flags).filter(([flag]) => flag.startsWith('roleScene:')).map(([, played]) => played);
+  return [state.quests.length, settled, state.journal.length, topicsRaised.size, ...scenes].join();
 }
 
 /** For someone who will not leave until he has seen it all: between chapters what is near, and before the end everything. */

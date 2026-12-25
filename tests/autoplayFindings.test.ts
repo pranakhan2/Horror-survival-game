@@ -7,9 +7,15 @@ import { moveToStash, putIntoContainer, takeAllFromContainer, takeFromStash } fr
 import { useContainer } from '../src/sim/gameplay/containers';
 import { stashCapacity } from '../src/sim/gameplay/stash';
 import { countItem } from '../src/sim/inventory';
+import { findSurvivor } from '../src/sim/queries';
 import { beginDay } from '../src/sim/story/base/dawn';
+import { beginOnGround, chapterQuest, tendChapters } from '../src/sim/story/chapters/index';
+import { radioGround } from '../src/sim/story/chapters/layout';
 import { addToStash } from '../src/sim/story/effects';
 import { FLAGS } from '../src/sim/story/flags';
+import { siteName } from '../src/sim/story/phrases';
+import { joinHousehold } from '../src/sim/story/survivors';
+import { currentObjective } from '../src/sim/story/quests/engine';
 import { randomTileAround } from '../src/sim/story/places';
 import type { ContainerSpot } from '../src/world/types';
 import { give, settleIn, startStoryGame, StoryGame } from './helpers/storyIsland';
@@ -124,5 +130,28 @@ describe('where things are put mid-game', () => {
       expect(tile, 'there is plenty of open ground').not.toBeNull();
       expect(tile).not.toEqual(pocket);
     }
+  });
+});
+
+describe('somebody a chapter sends the player to ask', () => {
+  it('is looked for at the house once they have come to live there', () => {
+    const game = startStoryGame('moving house');
+    settleIn(game);
+    beginOnGround(game.ctx, radioGround(game.ctx.island));
+    const quest = chapterQuest(game.ctx, 'radio')!;
+    for (const step of quest.objectives) {
+      if (step.kind === 'talk_to') break;
+      Object.assign(step, { hidden: false, done: true, progress: step.count });
+    }
+    Object.assign(quest.objectives.find(({ kind }) => kind === 'talk_to')!, { hidden: false });
+    const step = currentObjective(quest)!;
+    const person = findSurvivor(game.state, step.targetId!)!;
+    const { sites, landmarks } = game.ctx.island;
+    expect(step.description).toContain(siteName(sites[person.homeSiteId]!));
+    joinHousehold(game.ctx, person);
+    tendChapters(game.ctx);
+    expect(quest.markerSiteId).toBe(landmarks.familyHome);
+    expect(step.description).toContain(siteName(sites[landmarks.familyHome]!));
+    expect(step.done).toBe(false);
   });
 });

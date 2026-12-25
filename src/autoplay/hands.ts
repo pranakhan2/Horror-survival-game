@@ -88,6 +88,8 @@ export class AutoPlayer {
   chaptersDone = 0;
   /** Curios he has laid a hand on. */
   readonly curiosLookedAt = new Set<number>();
+  /** Calls on people, made on the chance of a favour or a story: how many, and how many gave him nothing new; for the report. */
+  readonly calls = { made: 0, empty: 0, emptySeconds: 0 };
   /** Curios that wanted something he had not got, or another hour. */
   readonly curiosPutOff = new Set<number>();
   /** Every puzzle he has met: how often he tried, and at which attempt he had read enough to know the answer. */

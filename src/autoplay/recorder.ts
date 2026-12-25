@@ -30,6 +30,8 @@ export interface SegmentTally {
   simulatedSeconds: number;
   overhead: OverheadTally;
   gameMinutes: number;
+  /** Of the simulated seconds, those spent on the move. */
+  walkingSeconds: number;
   tilesWalked: number;
   fightsWon: number;
   fightsFled: number;
@@ -58,7 +60,7 @@ const TILES_THAT_COUNT_AS_NEWS = 250;
 
 export function emptyTally(): SegmentTally {
   return {
-    simulatedSeconds: 0, overhead: emptyOverhead(), gameMinutes: 0, tilesWalked: 0, fightsWon: 0, fightsFled: 0, fightsLost: 0, collapses: 0,
+    simulatedSeconds: 0, overhead: emptyOverhead(), gameMinutes: 0, walkingSeconds: 0, tilesWalked: 0, fightsWon: 0, fightsFled: 0, fightsLost: 0, collapses: 0,
     damageTaken: 0, sanityLost: 0, containersOpened: 0, notesRead: 0, itemsUsed: {}, waitingOn: {},
   };
 }
@@ -80,7 +82,7 @@ export function addTallies(tallies: Iterable<SegmentTally>): SegmentTally {
 }
 
 const NUMERIC_FIELDS = [
-  'simulatedSeconds', 'gameMinutes', 'tilesWalked', 'fightsWon', 'fightsFled', 'fightsLost', 'collapses', 'damageTaken', 'sanityLost',
+  'simulatedSeconds', 'gameMinutes', 'walkingSeconds', 'tilesWalked', 'fightsWon', 'fightsFled', 'fightsLost', 'collapses', 'damageTaken', 'sanityLost',
   'containersOpened', 'notesRead',
 ] as const satisfies readonly (keyof SegmentTally)[];
 
@@ -96,7 +98,7 @@ export class PlayRecorder {
   /** Called whenever something new happens, for the stuck detector. */
   onProgress: (what: string) => void = () => {};
 
-  /** Estimated seconds by a finer division than the segments: a person, an encounter. */
+  /** Estimated seconds by a finer division than the segments: a person, an encounter, a step of a chapter. */
   readonly details = new Map<string, number>();
   private focus: SegmentId = 'act_one';
   private detail: string | null = null;
@@ -190,6 +192,7 @@ export class PlayRecorder {
     tally.damageTaken += Math.max(0, this.last.health - now.health);
     tally.sanityLost += Math.max(0, this.last.sanity - now.sanity);
     this.last = now;
+    if (isWalking) tally.walkingSeconds += seconds;
     if (isWalking) this.charge('walking', extraWalkingSeconds(seconds, this.model));
     if (this.journalToRead.length > 0) this.readJournal();
     this.watchForMilestones();

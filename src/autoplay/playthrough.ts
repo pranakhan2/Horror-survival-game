@@ -9,6 +9,9 @@ import { findPlayerPath } from '../sim/gameplay';
 import { baseResidents, livingMonsters } from '../sim/queries';
 import { debugStoryTruth } from '../sim/story';
 import type { GameState } from '../sim/types';
+import { variantById } from '../content/story/chapters/index';
+import type { VariantStep } from '../content/story/chapters/variantTypes';
+import { STRANDS } from '../content/story/chapters/strands';
 import { leadingQuest, takeNextStep } from './decisions';
 import { AutoPlayer, PlayerSettings, StopPlaying, StopReason, wait } from './hands';
 import { DEFAULT_HUMAN_TIME, HumanTimeModel } from './humanTime';
@@ -86,8 +89,10 @@ export interface PlaythroughResult {
 /** What the game was dealt, looked up only when play was over, and how much of it the player came to. */
 export interface StoryRecord {
   truth: Record<string, string>;
-  /** Chapter to telling. */
+  /** Chapter to telling, without what was woven into it. */
   tellings: Record<string, string>;
+  /** Every step of a chapter he spent time on. */
+  steps: ChapterStepTime[];
   roles: { role: string; scenesPlayed: number; outcome: string | null; seconds: number }[];
   /** By encounter: estimated seconds it took. Only those met. */
   encounters: Record<string, number>;
@@ -98,6 +103,8 @@ export interface StoryRecord {
   /** Fights with guardians that were fought, and fights at the dock. */
   fightsThatCount: { over: string; outcome: string }[];
   curiosLookedAt: number;
+  /** Calls made on people on the chance of something, and those that brought nothing (estimated seconds, the walk included). */
+  calls: { made: number; empty: number; emptySeconds: number };
   curiosInAll: number;
   /** Which way the gate was meant to be shut, and which were offered at the altar. */
   finalWanted: string;
@@ -106,6 +113,19 @@ export interface StoryRecord {
   /** How he had been told to deal with guardians. */
   guardiansWanted: string;
 }
+
+export interface ChapterStepTime {
+  ground: string;
+  step: string;
+  kind: StepKind;
+  /** The strand it belongs to; null for the telling's own. */
+  strand: string | null;
+  /** Estimated. */
+  seconds: number;
+}
+
+/** What a step of a chapter chiefly asks of the player. */
+export type StepKind = 'puzzle' | 'decision' | 'look' | 'read' | 'ask' | 'fetch or make' | 'work a machine' | 'go' | 'guardian' | 'piece';
 
 /** Plays a game through. Never throws on account of the game: a crash is one of the outcomes. */
 export function playThrough(options: PlaythroughOptions): PlaythroughResult {
@@ -183,16 +203,47 @@ function recordStory(player: AutoPlayer): StoryRecord {
   const idOf = (name: string): number => state.survivors.find((survivor) => survivor.name === name)?.id ?? -1;
   return {
     truth: { ...truth },
-    tellings: Object.fromEntries(chapters.map(({ ground, variant }) => [ground, variant])),
+    tellings: Object.fromEntries(chapters.map(({ ground, variant }) => [ground, plainName(variant)])),
+    steps: chapters.flatMap(({ ground, variant }) => chapterStepTimes(ground, variant, recorder.details)),
     roles: cast.map(({ role, name, scenesPlayed, outcome }) => ({ role, scenesPlayed, outcome, seconds: secondsOf(`person:${idOf(name)}`) })),
     encounters: Object.fromEntries(encounters.filter(({ met }) => met).map(({ id }) => [id, secondsOf(`encounter:${id}`)])),
     beliefs: { ...beliefs },
     puzzles: [...player.puzzles].map(([puzzle, record]) => ({ puzzle, ...record })),
     guardians: [...player.guardiansMet], fightsThatCount: [...player.fightsThatCount],
     curiosLookedAt: player.curiosLookedAt.size,
+    calls: { ...player.calls },
     curiosInAll: island.interactables.filter((thing) => thing.type === 'device' && thing.kind === 'curio').length,
     finalWanted: player.settings.final, finalWaysOffered: player.finalWaysOffered, finalWaysTaken: player.finalWaysTaken, guardiansWanted: player.settings.guardians,
   };
+}
+
+/** Tellings are named after themselves and then whatever is woven into them. */
+function plainName(variant: string): string {
+  return variant.split('+')[0]!;
+}
+
+/** The time that went on each step of a chapter, with what kind of step it was. */
+function chapterStepTimes(ground: string, variant: string, details: ReadonlyMap<string, number>): ChapterStepTime[] {
+  const { steps } = variantById(variant);
+  const woven = STRANDS.filter(({ id, chapter }) => chapter === ground && variant.split('+').includes(id));
+  const strandOf = (id: string): string | null => woven.find(({ approach, place, after }) => [...approach, ...place, ...after].some((step) => step.id === id))?.id ?? null;
+  const prefix = `step:${ground}:`;
+  return [...details].filter(([key]) => key.startsWith(prefix)).map(([key, seconds]) => {
+    const step = key.slice(prefix.length);
+    // Steps the game adds for itself are more papers, or the key to one more door.
+    const written = steps.find(({ id }) => id === step) ?? steps.find(({ id }) => `${id}_room` === step);
+    return { ground, step, kind: written ? kindOfStep(written) : 'read', strand: strandOf(step), seconds };
+  });
+}
+
+function kindOfStep(step: VariantStep): StepKind {
+  switch (step.do) {
+    case 'examine': return step.puzzle ? 'puzzle' : step.answers ? 'decision' : 'look';
+    case 'read': case 'ask': case 'guardian': case 'piece': return step.do;
+    case 'key': case 'part': case 'bring': case 'build': case 'company': case 'plank': return 'fetch or make';
+    case 'power': case 'lamp': case 'transmitter': case 'shrines': return 'work a machine';
+    case 'board': return 'go';
+  }
 }
 
 /** Tiles beyond the edge of a place within which something there would still be come across. */

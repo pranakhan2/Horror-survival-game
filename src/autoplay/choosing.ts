@@ -10,9 +10,14 @@ import { findRest, healthShare, setLight } from './survival';
 /** Fit enough to start a fight he can put off. */
 const READY_HEALTH = 0.7;
 
-/** What is on offer now, by the beginning of its id. A person has to read it all. */
+/** What is on offer now, by the beginning of its id, to someone who knows the words already. */
+export function offered(player: AutoPlayer, prefix = ''): StoryChoice[] {
+  return availableStoryChoices(player.ctx).filter(({ id }) => id.startsWith(prefix));
+}
+
+/** The same, for the first time: a person has to read it all. */
 export function readChoices(player: AutoPlayer, prefix = ''): StoryChoice[] {
-  const choices = availableStoryChoices(player.ctx).filter(({ id }) => id.startsWith(prefix));
+  const choices = offered(player, prefix);
   for (const { label, description } of choices) player.recorder.read(`${label}. ${description}`);
   return choices;
 }

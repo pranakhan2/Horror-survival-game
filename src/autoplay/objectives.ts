@@ -57,12 +57,18 @@ function speakTo(player: AutoPlayer, quest: QuestState, survivorId: number): boo
   if (!survivor || survivor.status === 'dead') return false;
   // Someone lost shows himself only when the player is close; until then there is just the place to go to.
   if (survivor.status === 'missing') {
-    const siteId = quest.markerSiteId ?? survivor.homeSiteId;
+    const siteId = whereLastHeardOf(player, survivorId) ?? quest.markerSiteId ?? survivor.homeSiteId;
     if (!goToSite(player, siteId)) return false;
     wait(player, 2);
     return findSurvivor(player.state, survivorId)?.status !== 'missing' || wander(player, player.island.sites[siteId]!);
   }
   return talkTo(player, survivorId);
+}
+
+/** Where the journal says to look for someone who has walked out of the house, whatever else he is wanted for. */
+function whereLastHeardOf(player: AutoPlayer, survivorId: number): number | null {
+  const search = player.state.quests.find((quest) => quest.status === 'active' && quest.templateId === 'missing_resident' && currentObjective(quest)?.targetId === survivorId);
+  return search?.markerSiteId ?? null;
 }
 
 function acquire(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
