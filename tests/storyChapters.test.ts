@@ -1,6 +1,10 @@
 /** The shape of the long game: the guided first evening, the four chapters, the threads between them, and the first fight. */
 import { describe, expect, it } from 'vitest';
 import type { DifficultyLevel } from '../src/sim/difficulty';
+import { debugCompleteObjective, debugCompleteQuest, debugJumpTo } from '../src/sim/story/index';
+import { tellingOf } from '../src/sim/story/chapters/telling';
+import { fill } from '../src/sim/story/phrases';
+import { sceneSlots } from '../src/sim/story/scenes/sceneSlots';
 import { chooseDialogueOption, chooseStoryChoice, currentObjective, getDialogue, pieceBarredReason } from '../src/sim/story/index';
 import { chapterLayouts } from '../src/sim/story/chapters/layout';
 import { FLAGS, flagFor } from '../src/sim/story/flags';
@@ -13,7 +17,7 @@ import type { NoteSpot } from '../src/world/types';
 import { PLAYER_WALK_SPEED, QuestState } from '../src/sim/types';
 import { generateIsland } from '../src/worldgen/index';
 import {
-  allWriting, brokenLines, enterHome, give, lootContainer, makeStoryIsland, passTime, RUNE_ORDER, settleIn, startStoryGame, startStoryGameOn, StoryGame,
+  allWriting, brokenLines, enterHome, FIXTURE_PEOPLE, give, lootContainer, makeStoryIsland, passTime, RUNE_ORDER, settleIn, startStoryGame, startStoryGameOn, StoryGame,
   useDevice, walkTo,
 } from './helpers/storyIsland';
 import { playToTheSeal, skipFirstFight } from './helpers/storyPlay';
@@ -40,7 +44,7 @@ describe('before the house', () => {
       expect(game.state.monsters.length, 'nobody has been loosed').toBe(monsters);
       const told = game.state.storyteller.history.filter((entry) => entry.includes('#')).map((entry) => entry.split('#')[0]);
       for (const id of told) expect(['whispers', 'footprints', 'distant_bell', 'washed_ashore']).toContain(id);
-      expect(game.state.survivors).toHaveLength(6);
+      expect(game.state.survivors).toHaveLength(FIXTURE_PEOPLE);
     }
   });
 
@@ -162,13 +166,15 @@ describe('the chapters', () => {
       expect(quest.status).toBe('active');
       walkTo(game, wreck.place.centre);
       expect(game.incidents.at(-1)!.id).toBe('guardian:wreck');
+      expect(game.state.monsters.length, 'nothing happens until he chooses').toBe(before);
+      expect(chooseStoryChoice(game.ctx, 'guardian:wreck:fight').ok).toBe(true);
       return game.state.monsters.length - before;
     };
     expect(crew('wanderer')).toBeLessThan(crew('harrowed'));
     expect(crew('wanderer')).toBeGreaterThan(0);
   });
 
-  it('survive the piece being taken early, but still ask for the lamp to be lit', () => {
+  it('survive the piece being taken early, and teach its sign all the same', () => {
     const game = startStoryGame('early');
     reachGathering(game);
     const [light, , wreck] = chapterLayouts(game.ctx.island);
@@ -176,17 +182,17 @@ describe('the chapters', () => {
     lootContainer(game, wreck!.piece.id);
     expect(questOf(game, 'chapter:wreck')!.status).toBe('completed');
     lootContainer(game, light!.piece.id);
-    expect(questOf(game, 'chapter:light')!.status).toBe('active');
-    expect(currentStepId(game.ctx, questOf(game, 'chapter:light')!)).toBe('fuse');
+    expect(questOf(game, 'chapter:light')!.status).toBe('completed');
+    for (const position of [1, 3]) expect(game.state.flags[flagFor.runeClue(position)]).toBe(true);
   });
 
   it('go on without the person they would have asked', () => {
     const game = startStoryGame('bereaved');
     reachGathering(game);
     const quest = questOf(game, 'chapter:light')!;
-    expect(currentStepId(game.ctx, quest)).toBe('person');
+    expect(currentStepId(game.ctx, quest)).toBe('ask');
     for (const survivor of game.state.survivors) killSurvivor(game.ctx, survivor);
-    expect(currentStepId(game.ctx, quest)).not.toBe('person');
+    expect(currentStepId(game.ctx, quest)).not.toBe('ask');
     expect(quest.status).toBe('active');
     expect(leader(game)!.templateId).toBe('chapter:light');
   });
@@ -195,23 +201,24 @@ describe('the chapters', () => {
     const game = startStoryGame('testimony');
     reachGathering(game);
     const quest = questOf(game, 'chapter:light')!;
-    expect(getDialogue(game.ctx, currentObjective(quest)!.targetId!).text).toContain('The lighthouse can thin the fog.');
-    expect(currentStepId(game.ctx, quest)).not.toBe('person');
-    expect(game.state.journal.some((entry) => entry.text.includes('told me: "The lighthouse can thin the fog.'))).toBe(true);
+    const spoken = fill(tellingOf(game.ctx, 'light').spoken, sceneSlots(game.ctx));
+    expect(getDialogue(game.ctx, currentObjective(quest)!.targetId!).text).toContain(spoken);
+    expect(currentStepId(game.ctx, quest)).not.toBe('ask');
+    expect(game.state.journal.some((entry) => entry.text.includes(`told me: "${spoken}`))).toBe(true);
   });
 
-  it('keep the wreck and the marsh out of reach until the way is made', () => {
+  it('keep every piece out of reach until its place has been earned', () => {
     const game = startStoryGame('barred');
     reachGathering(game);
     const barred = (id: string): string | null => pieceBarredReason(game.ctx, chapterLayouts(game.ctx.island).find((l) => l.id === id)!.piece.id);
-    expect(barred('light')).toBeNull();
-    expect(barred('chapel')).toBeNull();
-    expect(barred('wreck')).toMatch(/plank/);
-    expect(barred('marsh')).toMatch(/shrines/);
-    useDevice(game, 'shrine');
-    give(game, { item: 'salt_ward', quantity: 1 });
-    expect(chooseStoryChoice(game.ctx, 'cleanse_shrine').ok).toBe(true);
-    expect(barred('marsh')).toBeNull();
+    for (const id of ['light', 'chapel', 'wreck', 'marsh']) {
+      expect(barred(id), id).toMatch(/\w/);
+      debugJumpTo(game.ctx, `${id}_started`);
+      const quest = questOf(game, `chapter:${id}`)!;
+      while (currentStepId(game.ctx, quest) !== 'piece') debugCompleteObjective(game.ctx, quest.id);
+      expect(barred(id), id).toBeNull();
+      debugCompleteQuest(game.ctx, quest.id);
+    }
   });
 
   it('are told somewhere else if a piece is not where it belongs', () => {

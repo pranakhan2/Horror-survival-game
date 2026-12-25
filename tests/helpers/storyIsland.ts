@@ -13,8 +13,9 @@ import type { GameState, SurvivorState } from '../../src/sim/types';
 import { createEmptyGameState } from '../../src/sim/gameplay/newGame';
 import { spawnMonster } from '../../src/sim/gameplay/monsters';
 import { storySystem } from '../../src/sim/story/index';
+import { partOf } from '../../src/sim/story/scenes/sceneSlots';
 import {
-  Building, BuildingKind, ContainerKind, ContainerSpot, DeviceSpot, Interactable, IslandData, NoteSpot, Site, SiteKind, Terrain,
+  Building, BuildingKind, ContainerKind, ContainerSpot, CurioLook, DeviceSpot, Interactable, IslandData, NoteSpot, Site, SiteKind, Terrain,
 } from '../../src/world/types';
 
 const SIZE = 100;
@@ -28,6 +29,8 @@ const SITES: readonly [SiteKind, string, number, number][] = [
   ['ritual_site', 'The Gate', 85, 50], ['standing_stones', 'The First Ring', 70, 25], ['radio_tower', 'The Signal Station', 70, 85],
   ['farm', 'Hoag Farm', 40, 80], ['marsh_shrine', 'The Low Shrine', 20, 85], ['shipwreck', 'Wreck of the Hetty', 90, 90],
 ];
+/** One of each thing that a chapter may want to be there. */
+const CURIO_LOOKS_THERE = ['machine', 'loose_boards', 'grandfather_clock', 'mirror', 'map_table', 'ship_bell', 'lever', 'portrait', 'altar_niche'] as const satisfies readonly CurioLook[];
 const siteId = (kind: SiteKind): number => SITES.findIndex(([candidate]) => candidate === kind);
 
 /** Builds the fixture; the seed changes only names, texts and people. */
@@ -50,7 +53,7 @@ export function makeStoryIsland(seed: string): IslandData {
   addBuilding(island, 'shop', { x: 20, y: 46, w: 6, h: 5 }, siteId('village'));
   addBuilding(island, 'barn', { x: 37, y: 76, w: 6, h: 5 }, siteId('farm'));
   furnish(island);
-  for (const kind of ['village', 'village', 'farm', 'cemetery', 'radio_tower', 'shipwreck'] as const) {
+  for (const kind of ['village', 'village', 'farm', 'cemetery', 'radio_tower', 'shipwreck', 'church', 'lighthouse', 'marsh_shrine'] as const) {
     const site = island.sites[siteId(kind)]!;
     island.survivorSpawns.push({ tile: { x: site.centre.x + island.survivorSpawns.length - 3, y: site.centre.y + 5 }, siteId: site.id, buildingId: null });
   }
@@ -123,9 +126,24 @@ function furnish(island: IslandData): void {
   const codeNote = note('village', 'villager', 5, 5, safe);
   (island.interactables[safe] as ContainerSpot).lock = { type: 'code', digits: SAFE_DIGITS, clueNoteId: codeNote };
 
+  const curio = (site: SiteKind, look: CurioLook, dx: number, dy: number, extra: Partial<DeviceSpot> = {}): number =>
+    add({ type: 'device', kind: 'curio', look, tile: at(site, dx, dy), siteId: siteId(site), buildingId: null, ...extra });
+  for (const site of ['lighthouse', 'church', 'shipwreck', 'marsh_shrine'] as const) {
+    CURIO_LOOKS_THERE.forEach((look, index) => curio(site, look, -5 + index, -6));
+  }
+  (['machine', 'writing_desk', 'loose_boards'] as const).forEach((look, index) => curio('family_home', look, 0, 0, { buildingId: 0, tile: { x: 47 + index * 2, y: 51 } }));
+  (['machine', 'lever'] as const).forEach((look, index) => curio('radio_tower', look, index, -4));
+  for (const site of ['village', 'farm', 'cemetery', 'standing_stones'] as const) {
+    (['mirror', 'strongbox', 'gravestone', 'bookshelf', 'loose_boards'] as const).forEach((look, index) => curio(site, look, -6, -2 + index));
+  }
+
   const themes: readonly NoteSpot['theme'][] = ['villager', 'cult', 'uncle', 'official', 'warning'];
-  for (let i = 0; i < 20; i++) note(i % 2 === 0 ? 'church' : 'farm', themes[i % themes.length]!, -5 + (i % 6), 5 + Math.floor(i / 6));
+  const papersAt: readonly SiteKind[] = ['church', 'farm', 'lighthouse', 'shipwreck', 'marsh_shrine', 'radio_tower'];
+  for (let i = 0; i < 60; i++) note(papersAt[i % papersAt.length]!, themes[i % themes.length]!, -5 + Math.floor(i / 6), 6);
 }
+
+/** How many people live on the fixture island. */
+export const FIXTURE_PEOPLE = 9;
 
 export interface StoryGame {
   ctx: SimContext;
@@ -134,6 +152,8 @@ export interface StoryGame {
   incidents: GameEventMap['incident'][];
   notes: GameEventMap['noteRead'][];
   logs: string[];
+  /** How the scripted player gets past what waits at the end of a chapter; it fights unless told otherwise. */
+  guardianWay?: 'spare';
 }
 
 /** A new game on the fixture island with the story attached. Defaults to the difficulty whose multipliers are all 1. */
@@ -271,4 +291,9 @@ export function allWriting(game: StoryGame): string[] {
 /** Lines that are empty or betray the machinery behind them. */
 export function brokenLines(lines: readonly string[]): string[] {
   return lines.filter((line) => line.trim() === '' || /[{}]|undefined|NaN|\bnull\b|\[object| {2}/.test(line));
+}
+
+/** Somebody who was given no part in the island's story this time, and so has only their own affairs to talk of. */
+export function someoneUncast({ ctx, state }: StoryGame): SurvivorState {
+  return state.survivors.find((survivor) => partOf(ctx, survivor.id) === undefined)!;
 }

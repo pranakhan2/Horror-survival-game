@@ -11,6 +11,9 @@ import type { GameState } from '../types';
 const LAST_CLOCK = 'gameplay.lastClockMinute';
 const GOAL_BEYOND_DOOR = 'gameplay.goalBeyondDoor';
 const HEAD_START_UNTIL = 'gameplay.headStartUntilMinute';
+const RUNNING_UNTIL = 'gameplay.runningUntilMinute';
+const WINDED_UNTIL = 'gameplay.windedUntilMinute';
+const BREATH_SPENT = 'gameplay.breathSpentSeconds';
 const FUEL_LEFT = 'gameplay.fuelLeft.';
 const LAST_USED = 'gameplay.lastUsed.';
 const SECOND_WIND_SPENT = 'gameplay.secondWindSpent';
@@ -22,6 +25,11 @@ const HEMMED_IN_NOTED = 'gameplay.hemmedInNoted';
 function readNumber(state: GameState, key: string): number | null {
   const value = state.flags[key];
   return typeof value === 'number' ? value : null;
+}
+
+function writeNumber(state: GameState, key: string, value: number | null): void {
+  if (value === null) delete state.flags[key];
+  else state.flags[key] = value;
 }
 
 /** The clock as the day/night watcher last saw it; the current time on the very first look. */
@@ -51,6 +59,33 @@ export function setHeadStart(state: GameState, untilMinute: number): void {
 
 export function hasHeadStart(state: GameState): boolean {
   return state.clockMinutes < (readNumber(state, HEAD_START_UNTIL) ?? 0);
+}
+
+/** Until this clock minute the player keeps running though nothing may be after him; null for not at all. */
+export function setRunningUntil(state: GameState, untilMinute: number | null): void {
+  writeNumber(state, RUNNING_UNTIL, untilMinute);
+}
+
+export function isStillRunning(state: GameState): boolean {
+  return state.clockMinutes < (readNumber(state, RUNNING_UNTIL) ?? 0);
+}
+
+/** Until this clock minute the player is too short of breath to run; null for not at all. */
+export function setWindedUntil(state: GameState, untilMinute: number | null): void {
+  writeNumber(state, WINDED_UNTIL, untilMinute);
+}
+
+export function isWinded(state: GameState): boolean {
+  return state.clockMinutes < (readNumber(state, WINDED_UNTIL) ?? 0);
+}
+
+/** Seconds of running the player has not yet got his breath back from. */
+export function breathSpent(state: GameState): number {
+  return readNumber(state, BREATH_SPENT) ?? 0;
+}
+
+export function setBreathSpent(state: GameState, seconds: number): void {
+  writeNumber(state, BREATH_SPENT, seconds > 0 ? seconds : null);
 }
 
 /** Fuel left in a light that is not currently equipped. */

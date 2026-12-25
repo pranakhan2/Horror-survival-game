@@ -4,7 +4,10 @@ import type { DialogueView, SurvivorProfession } from '../src/sim/types';
 import { TRAITS } from '../src/content/text/peopleText';
 import * as topics from '../src/content/text/dialogueTopics';
 import * as voices from '../src/content/text/dialogueVoice';
-import { CHAPTER_TEXT } from '../src/content/text/chapterText';
+import { ACCUSE_OPENING, CONFESSIONS, DENIALS, JUDGEMENTS, WRONGED_ANSWERS } from '../src/content/story/confrontation';
+import { VARIANTS } from '../src/content/story/chapters/index';
+import { ROLE_ARCS } from '../src/content/story/roles/index';
+import { EVIDENCE } from '../src/content/story/truthText';
 import { PERSONAL_STORIES } from '../src/content/text/personalText';
 import { chooseDialogueOption, debugOfferQuest, debugListQuestTemplates, getDialogue } from '../src/sim/story/index';
 import { passTime, settleIn, startStoryGame, StoryGame } from './helpers/storyIsland';
@@ -77,8 +80,17 @@ describe('what people say', () => {
   });
 
   it('keeps to them in the lines these few people did not happen to say', () => {
-    const spoken = Object.values(CHAPTER_TEXT).map((chapter) => chapter.spoken);
-    expect(stringsIn([topics, voices, spoken, PERSONAL_STORIES]).flatMap(tooLong)).toEqual([]);
+    const spoken = VARIANTS.map((variant) => variant.spoken);
+    const testimony = EVIDENCE.filter((piece) => piece.by === 'person').map((piece) => piece.text);
+    const scenes = Object.values(ROLE_ARCS).flatMap(({ scenes: played }) => played.flatMap(({ says, answers }) => [says, ...answers.map(({ then }) => then)]));
+    const accusing = [Object.values(CONFESSIONS), Object.values(DENIALS), [...JUDGEMENTS, ...WRONGED_ANSWERS].map(({ then }) => then)];
+    expect(stringsIn([topics, voices, spoken, testimony, scenes, accusing, PERSONAL_STORIES]).flatMap(tooLong)).toEqual([]);
+  });
+
+  it('puts every answer in a scene on a button that will hold it', () => {
+    const answers = [...Object.values(ROLE_ARCS).flatMap(({ scenes }) => scenes.flatMap((scene) => scene.answers)), ...JUDGEMENTS, ...WRONGED_ANSWERS];
+    const openings = Object.values(ROLE_ARCS).flatMap(({ scenes }) => scenes.map(({ opening }) => opening));
+    expect([...answers.map(({ label }) => label), ...openings, ACCUSE_OPENING].filter((label) => label.length > 48)).toEqual([]);
   });
 
   it('never opens with someone or something not yet named', () => {

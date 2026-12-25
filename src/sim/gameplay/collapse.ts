@@ -17,6 +17,7 @@ import { haltMover } from './movers';
 import { COLLAPSE_LINES, FINAL_LINES } from './narration';
 import { endGame } from './playerCondition';
 import { forgetIntentions } from './playerMovement';
+import { stopRunning } from './running';
 import { setHeadStart } from './scratchState';
 import {
   COLLAPSE_HOURS, COLLAPSE_MIN_SANITY, COLLAPSE_WAKING_HEALTH_SHARE, WAKING_GRACE_SECONDS,
@@ -50,6 +51,7 @@ function wakeSomewhereSafe(context: SimContext, cause: CollapseCause): void {
   const wakesAtHome = state.base.established;
 
   callOffTheHunt(context);
+  stopRunning(context);
   player.health = Math.round(player.maxHealth * COLLAPSE_WAKING_HEALTH_SHARE);
   player.sanity = Math.max(player.sanity, COLLAPSE_MIN_SANITY);
   passGameTime(context, COLLAPSE_HOURS * MINUTES_PER_HOUR);

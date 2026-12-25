@@ -61,7 +61,7 @@ export const MONSTERS: Record<MonsterKind, MonsterDef> = {
       + 'glibbering softly to the others. They have been here longer than the church.',
     maxHealth: 24,
     actionPoints: 6,
-    roamSpeed: 2.2,
+    roamSpeed: 1.8,
     sightRange: 13,
     attacks: [
       { name: 'Ghoul\'s bite', minDamage: 4, maxDamage: 8, sanityDamage: 1, accuracy: 0.6, range: 1, actionCost: 3 },

@@ -7,7 +7,7 @@ import type { BackgroundId, PerkId } from '../../content/ids';
 import { EXPLORE_RADIUS, GameState, PLAYER_INVENTORY_SLOTS } from '../types';
 import {
   CARPENTER_STRENGTH_MULTIPLIER, CARPENTER_WOOD_MULTIPLIER, DOOR_BARRICADE_STRENGTH, DRIFTER_NOTICE_MULTIPLIER,
-  FIELD_MEDICINE_MULTIPLIER, KEEN_EYE_LOOT_MULTIPLIER, LIBRARIAN_READING_MULTIPLIER, LIBRARIAN_SANITY_LOSS_MULTIPLIER,
+  FIELD_MEDICINE_MULTIPLIER, FLEET_FOOTED_BREATH_MULTIPLIER, KEEN_EYE_LOOT_MULTIPLIER, LIBRARIAN_READING_MULTIPLIER, LIBRARIAN_SANITY_LOSS_MULTIPLIER,
   LIGHT_SLEEPER_REST_MULTIPLIER, MECHANIC_EXTRA_YIELD_CHANCE, MECHANIC_WOOD_MULTIPLIER, MEDIC_HEALING_MULTIPLIER,
   PACK_MULE_EXTRA_SLOTS, QUIET_STEP_NOTICE_MULTIPLIER, REPORTER_EXTRA_SIGHT_TILES, REPORTER_LOOT_MULTIPLIER,
   SCHOLAR_READING_MULTIPLIER, STEADY_NERVES_MULTIPLIER, TINKERER_EXTRA_YIELD_CHANCE,
@@ -59,6 +59,11 @@ export function lootMultiplier(state: GameState): number {
 export function noticeMultiplier(state: GameState): number {
   return combined(
     [hasBackground(state, 'drifter'), DRIFTER_NOTICE_MULTIPLIER], [hasPerk(state, 'quiet_step'), QUIET_STEP_NOTICE_MULTIPLIER]);
+}
+
+/** On how long the player can run before he is out of breath. */
+export function breathMultiplier(state: GameState): number {
+  return combined([hasPerk(state, 'fleet_footed'), FLEET_FOOTED_BREATH_MULTIPLIER]);
 }
 
 /** Tiles around the player that go onto the map. */

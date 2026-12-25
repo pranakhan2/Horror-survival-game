@@ -108,7 +108,7 @@ const MR_REED: ChapterVariant = {
   id: 'marsh_man', chapter: 'marsh', title: "The Marsh: Mr. Reed",
   description: "The last of the four families went into the marsh, to the shrine at {pieceSite}, and gave their piece of the seal to somebody there to mind. My uncle's note says, 'Mr. Reed has it. Be careful how you ask. He's the best neighbour I ever had, and I have never been able to find out where he was born. I don't believe he was.' {person} knows him.",
   asks: ['mothers_friend', 'sceptic', 'witness'],
-  spoken: "Mr. Reed? Everybody likes him. He came out of the marsh one spring, must be thirty years ago, and asked if there was any work. He's never been ill. He's never been late. He comes to all the funerals, and he copies the rest of us, when to sit and when to stand. I asked him once what his first name was, and he laughed, and went home, and I heard him asking it to himself all the way down the lane.",
+  spoken: "Mr. Reed? Everybody likes him. He came out of the marsh one spring, must be thirty years ago, and asked if there was any work. He's never been ill. He's never been late. He comes to all the funerals, and he copies the rest of us, when to sit and when to stand. I asked him once what his first name was. He laughed, and went home. I heard him asking it to himself all the way down the lane.",
   company: { title: "{person} calls on Mr. Reed", text: "'Morning, Mr. Reed!' calls {person}. 'Morning, Mr. Reed!' says a pleasant voice behind the reeds; then, after just a moment too long, it says, 'Morning, {person}.' {person} smiles. 'He always does that,' {person} says. Then the smile stays where it is for a while, with nothing behind it." },
   steps: [
     { id: 'ask', do: 'ask', task: "Ask {person} about Mr. Reed ({personSite})" },

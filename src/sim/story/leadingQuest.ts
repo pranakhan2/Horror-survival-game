@@ -8,7 +8,7 @@ import { activeQuests, isStoryQuest } from './quests/engine';
 
 /** Earlier leads. Chapters come between these two lists, in the order they were begun. */
 const BEFORE_CHAPTERS: readonly string[] = ['main:seal', 'main:arrival', 'main:study', 'main:first_favour'];
-const AFTER_CHAPTERS: readonly string[] = ['main:stones', 'main:line', 'main:radio', 'main:ferry', 'main:settle', 'main:grave'];
+const AFTER_CHAPTERS: readonly string[] = ['main:stones', 'main:line', 'main:radio', 'main:ferry', 'main:cellar', 'main:settle', 'main:grave'];
 
 function rank(ctx: SimContext, quest: QuestState): number {
   // Making the house safe leads only while it is the newest thing to have happened.

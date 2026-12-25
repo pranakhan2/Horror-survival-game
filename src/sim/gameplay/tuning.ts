@@ -34,7 +34,18 @@ export const COLLAPSE_HOURS = 6;
 export const COLLAPSE_WAKING_HEALTH_SHARE = 0.5;
 export const COLLAPSE_MIN_SANITY = 40;
 /** Seconds after waking during which nothing closes in. */
-export const WAKING_GRACE_SECONDS = 15;
+export const WAKING_GRACE_SECONDS = 24;
+
+// -- Running ----------------------------------------------------------------
+
+/** Tiles over which running feet are heard; about as far as the Changed see by day, but through walls, fog and dark. */
+export const RUN_NOISE = 7;
+/** Seconds he keeps running after the last of them gives up, so that he does not falter in the middle of a chase. */
+export const RUN_LINGER_SECONDS = 4;
+/** Seconds he can run at a stretch: more than enough to lose anything slower than he is. Got back at the same rate. */
+export const RUN_BREATH_SECONDS = 14;
+/** Seconds he must then walk. Both are scaled by `recovery` for the difficulty. */
+export const WINDED_SECONDS = 4;
 
 // -- Doors and locks --------------------------------------------------------
 
@@ -63,24 +74,25 @@ export const STATION_RANGE_TILES = 10;
 export const REUSABLE_ITEM_COOLDOWN_MINUTES: Partial<Record<ItemId, number>> = { family_photo: 12 * 60 };
 
 // -- Sanity (all rates are per game minute; 30 of them pass in a real minute) ---------------------------------
+// Those met with on the road are set by the journey: a walk of 100 tiles takes 25 minutes of the clock.
 
-/** Outdoors at night with no light. A whole night of it (18 real minutes) costs about 60. */
-export const DARKNESS_DRAIN = 0.11;
+/** Outdoors at night with no light. A whole night of it (18 real minutes) costs about 38. */
+export const DARKNESS_DRAIN = 0.07;
 /** Extra while standing in the ritual site, day or night. */
-export const RITUAL_SITE_DRAIN = 0.5;
+export const RITUAL_SITE_DRAIN = 0.31;
 /** Tiles within which an aware monster frays the nerves. */
 export const DREAD_RANGE_TILES = 6;
 /** However many monsters are near, dread never exceeds this. */
 export const MAX_DREAD = 6;
-export const DAYLIGHT_REGAIN = 0.045;
+export const DAYLIGHT_REGAIN = 0.028;
 /** Inside the established family home, at any hour. */
 export const HOME_REGAIN = 0.32;
 
 export const LOW_SANITY_THRESHOLD = 35;
 /** Chance per game minute of a whisper line when sanity is low. */
-export const WHISPER_CHANCE_PER_MINUTE = 0.09;
+export const WHISPER_CHANCE_PER_MINUTE = 0.056;
 /** Chance per game minute of a hallucination when sanity is low. */
-export const HALLUCINATION_CHANCE_PER_MINUTE = 0.06;
+export const HALLUCINATION_CHANCE_PER_MINUTE = 0.038;
 export const MAX_HALLUCINATIONS = 2;
 export const HALLUCINATION_MIN_DISTANCE = 7;
 export const HALLUCINATION_MAX_DISTANCE = 11;
@@ -115,6 +127,11 @@ export const LIT_SIGHT_MULTIPLIER = 1.1;
 /** Dormant monsters that are not ambushers sleep lightly. */
 export const DORMANT_SIGHT_MULTIPLIER = 0.5;
 export const AMBUSH_RANGE_TILES = 2.5;
+/**
+ * On `MonsterDef.roamSpeed`. Against a walk of 2 and a run of 3.2, the Changed, the spawn, the
+ * Colour and the Unravelled can be walked away from; Acolytes and Deep Ones must be run from;
+ * ghouls keep up with a runner until he is out of breath.
+ */
 export const STALK_SPEED_MULTIPLIER = 1.7;
 /** Combat begins when a stalker with a clear view gets this close. */
 export const ENGAGE_RANGE_TILES = 3;
@@ -129,7 +146,7 @@ export const NOISE_MEMORY_SECONDS = 26;
 /** Seconds knocked off a stalker's memory each time it finds no way to the player. */
 export const BLOCKED_MEMORY_PENALTY_SECONDS = 3;
 /** After giving up, a monster walks home and ignores the player for this long. */
-export const WITHDRAW_SECONDS = 15;
+export const WITHDRAW_SECONDS = 24;
 /** Tiles a monster's path search may examine. Keeps many monsters cheap. */
 export const MONSTER_PATH_EXPANSIONS = 1500;
 /** The player may start a fight with something this many tiles away. */
@@ -307,6 +324,7 @@ export const PACK_MULE_EXTRA_SLOTS = 6;
 export const MEDIC_HEALING_MULTIPLIER = 1.25;
 export const FIELD_MEDICINE_MULTIPLIER = 1.3;
 export const FLEET_FOOTED_FLEE_BONUS = 0.2;
+export const FLEET_FOOTED_BREATH_MULTIPLIER = 1.5;
 export const SECOND_WIND = { belowHealthShare: 0.25, recovers: 20 } as const;
 export const LIBRARIAN_SANITY_LOSS_MULTIPLIER = 0.85;
 export const STEADY_NERVES_MULTIPLIER = 0.8;
@@ -340,7 +358,7 @@ export const SHY_BERTH_TILES = 8;
 /** ...and one with nowhere to go is simply gone once he is this close. */
 export const SHY_VANISH_TILES = 8;
 /** Comfortably faster than the player walks. */
-export const SHY_RETREAT_SPEED = 4.4;
+export const SHY_RETREAT_SPEED = 3;
 export const SHY_RETRY_SECONDS = 1;
 /** Least time between one glimpse worth mentioning and the next: three real minutes. */
 export const GLIMPSE_COOLDOWN_MINUTES = 90;

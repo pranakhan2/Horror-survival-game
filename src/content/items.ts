@@ -145,18 +145,18 @@ const ITEM_DETAILS: Record<ItemId, ItemDetails> = {
     4, 5, { heal: 5, actionCost: 3, message: 'You eat it as it is. It troubles you how little you mind.' }),
 
   // -- Light ----------------------------------------------------------------
-  // Half a game minute passes each second: 900 minutes of light are half an hour of play.
+  // Half a game minute passes each second: 1440 minutes of light are 48 minutes of play, or some 5800 tiles on foot.
   flashlight: lightSource('Flashlight',
     'A chrome Eveready that needs a slap now and then. In the fog the beam looks solid.',
-    1, 15, { radius: 7, fuel: { item: 'batteries', minutesPerUnit: 900 } }),
+    1, 15, { radius: 7, fuel: { item: 'batteries', minutesPerUnit: 1440 } }),
   batteries: plainItem('light', 'Batteries', 'D cells. You warm them in your palms to get the last out of them.', 6, 8),
   oil_lantern: lightSource('Oil lantern',
     'Brass, with a tall chimney. The light is gentle and goes all the way round.',
-    1, 22, { radius: 9, fuel: { item: 'lamp_oil', minutesPerUnit: 1080 } }),
+    1, 22, { radius: 9, fuel: { item: 'lamp_oil', minutesPerUnit: 1720 } }),
   lamp_oil: plainItem('light', 'Lamp oil', 'Kerosene in a jelly jar. The islanders kept their lamps when the power came.', 4, 8),
   torch: lightSource('Torch',
     'Rag and pitch on a stave. It will not last, and everything will see it.',
-    4, 4, { radius: 8, fuel: { item: 'torch', minutesPerUnit: 360 } }),
+    4, 4, { radius: 8, fuel: { item: 'torch', minutesPerUnit: 580 } }),
 
   // -- Materials ------------------------------------------------------------
   scrap_wood: plainItem('material', 'Scrap wood', 'Broken pallet, shutter, pew. It is all planks now.', 20, 1),

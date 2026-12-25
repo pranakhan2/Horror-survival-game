@@ -12,6 +12,8 @@ interface RoomPlan {
   doors: readonly InnerDoor[];
   /** By tile: how many doors of its building's order must be open. Absent means it cannot be reached at all. */
   depth: ReadonlyMap<number, number>;
+  /** Tiles that can be reached without the key to any room, the story's doors all being open. */
+  keyless: ReadonlySet<number>;
 }
 
 const remembered = new WeakMap<IslandData, Map<number, RoomPlan>>();
@@ -24,38 +26,44 @@ function planOf(island: IslandData, buildingId: number): RoomPlan {
   return known;
 }
 
-/** Floods the building from its door, then opens the first shut door it has come to and floods again. */
+/** Floods the building from its door, then opens the first shut door it has come to and floods again. Whoever comes with a room's key is let through. */
 function planRooms(island: IslandData, buildingId: number): RoomPlan {
-  const building = island.buildings[buildingId]!;
   const indexOf = ({ x, y }: GridPoint): number => tileIndex(island.size, x, y);
   const doorsHere = island.innerDoors.filter((door) => door.buildingId === buildingId);
   const shut = new Map(doorsHere.filter((door) => door.storyLocked).map((door) => [indexOf(door.tile), door]));
-  // A room with a key of its own is no part of the story's plan: it is left out as if it were walled up.
   const keyed = new Set(doorsHere.filter((door) => door.keyItem !== null).map((door) => indexOf(door.tile)));
   const doors: InnerDoor[] = [];
   const depth = new Map<number, number>();
-  for (let next: InnerDoor | undefined, isFirst = true; isFirst || next; isFirst = false) {
-    if (next) {
-      doors.push(next);
-      shut.delete(indexOf(next.tile));
-    }
-    const seen = new Set<number>();
-    const queue: GridPoint[] = [building.door];
-    next = undefined;
-    for (const tile of queue) {
-      const index = indexOf(tile);
-      if (seen.has(index)) continue;
-      seen.add(index);
-      if (!depth.has(index)) depth.set(index, doors.length);
-      for (const step of NEIGHBOUR_STEPS.slice(0, 4)) {
-        const beside = { x: tile.x + step.x, y: tile.y + step.y };
-        if (!inBounds(island.size, beside.x, beside.y) || island.buildingAt[indexOf(beside)] !== buildingId || keyed.has(indexOf(beside))) continue;
-        if (shut.has(indexOf(beside))) next ??= shut.get(indexOf(beside));
-        else if (island.blocked[indexOf(beside)] !== 1) queue.push(beside);
-      }
+  for (;;) {
+    const { reached, stoppedAt } = flood(island, buildingId, new Set(shut.keys()));
+    for (const index of reached) if (!depth.has(index)) depth.set(index, doors.length);
+    const next = stoppedAt === undefined ? undefined : shut.get(stoppedAt);
+    if (!next) break;
+    doors.push(next);
+    shut.delete(stoppedAt!);
+  }
+  return { doors, depth, keyless: flood(island, buildingId, keyed).reached };
+}
+
+/** Every tile of a building that can be walked to from its front door, and the first of the closed tiles come upon. */
+function flood(island: IslandData, buildingId: number, closed: ReadonlySet<number>): { reached: Set<number>; stoppedAt: number | undefined } {
+  const reached = new Set<number>();
+  let stoppedAt: number | undefined;
+  const queue: GridPoint[] = [island.buildings[buildingId]!.door];
+  for (const tile of queue) {
+    const index = tileIndex(island.size, tile.x, tile.y);
+    if (reached.has(index)) continue;
+    reached.add(index);
+    for (const step of NEIGHBOUR_STEPS.slice(0, 4)) {
+      const beside = { x: tile.x + step.x, y: tile.y + step.y };
+      if (!inBounds(island.size, beside.x, beside.y)) continue;
+      const besideIndex = tileIndex(island.size, beside.x, beside.y);
+      if (island.buildingAt[besideIndex] !== buildingId) continue;
+      if (closed.has(besideIndex)) stoppedAt ??= besideIndex;
+      else if (island.blocked[besideIndex] !== 1) queue.push(beside);
     }
   }
-  return { doors, depth };
+  return { reached, stoppedAt };
 }
 
 /** The story-locked doors of a site's buildings, in the order they can be come to. */
@@ -73,11 +81,11 @@ export function doorsBefore(island: IslandData, thing: Pick<Interactable, 'tile'
 }
 
 /** Whether a room door that wants a key of its own shuts a thing in, all the story's doors being open. */
-function isBehindKeyedDoor(island: IslandData, thing: Pick<Interactable, 'tile' | 'buildingId'>): boolean {
+export function isBehindKeyedDoor(island: IslandData, thing: Pick<Interactable, 'tile' | 'buildingId'>): boolean {
   const { buildingId } = thing;
   if (buildingId === null || !island.innerDoors.some((door) => door.keyItem !== null && door.buildingId === buildingId)) return false;
-  const { depth } = planOf(island, buildingId);
-  return !NEIGHBOUR_STEPS.some((step) => depth.has(tileIndex(island.size, thing.tile.x + step.x, thing.tile.y + step.y)));
+  const { keyless } = planOf(island, buildingId);
+  return !NEIGHBOUR_STEPS.some((step) => keyless.has(tileIndex(island.size, thing.tile.x + step.x, thing.tile.y + step.y)));
 }
 
 /** Whether a thing can be got at from the start: no story door, room key or locked house in the way. */

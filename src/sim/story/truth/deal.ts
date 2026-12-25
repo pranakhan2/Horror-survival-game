@@ -3,12 +3,12 @@
  * in finding it out, and lays the evidence where it can be found.
  */
 import { CHAPTER_IDS } from '../../../content/text/chapterText';
-import type { RoleId } from '../../../content/story/sceneTypes';
+import type { Encounter, RoleId } from '../../../content/story/sceneTypes';
 import {
   EVIDENCE, Evidence, FATE_IDS, HERRING_IDS, HOPE_IDS, MOTIVE_IDS, SPOILING_IDS, WANT_IDS,
 } from '../../../content/story/truthText';
 import { VARIANTS } from '../../../content/story/chapters/index';
-import { ENCOUNTERS } from '../../../content/story/encounters/index';
+import { ENCOUNTERS, partsNamedIn } from '../../../content/story/encounters/index';
 import { Rng } from '../../../core/rng';
 import type { DeviceSpot, NoteSpot } from '../../../world/types';
 import type { SimContext } from '../../context';
@@ -30,7 +30,9 @@ const SUITED_TO: Partial<Record<RoleId, readonly SurvivorProfession[]>> = {
   penitent: ['ex_cultist', 'priest'], keeper: ['lighthouse_keeper', 'priest', 'teacher'],
   sceptic: ['doctor', 'teacher', 'mechanic', 'constable'], order_child: ['ex_cultist', 'publican'], sea_bound: ['fisher', 'drifter'],
 };
-/** Parts that somebody always has; the rest are dealt while there are people left. */
+/** Of the parts not everybody's story needs, how many are dealt. The rest wait for another game, and leave some people with only their own affairs. */
+const OTHER_PARTS_DEALT = 4;
+/** Parts that somebody always has. */
 const ALWAYS_CAST: readonly RoleId[] = ['witness'];
 const OFTEN_CAST: readonly RoleId[] = ['penitent', 'keeper', 'sea_bound', 'mothers_friend', 'sceptic', 'order_child'];
 
@@ -40,10 +42,10 @@ export function dealStory(ctx: SimContext): void {
   const people = [...ctx.state.survivors];
   if (people.length < 3) throw new Error('A story needs at least three people');
   const truth = dealTruth(ctx, rng.fork('truth'), people);
-  const cast = dealParts(rng.fork('cast'), people, truth);
+  const cast = dealParts(rng.fork('cast'), people, truth, flagNumber(ctx.state, FLAGS.noticeSender, -1));
   const deal: StoryDeal = {
     truth, cast, chapters: dealChapters(rng.fork('chapters')),
-    encounters: rng.fork('encounters').shuffled(ENCOUNTERS).slice(0, ENCOUNTERS_DEALT).map(({ id }) => id),
+    encounters: rng.fork('encounters').shuffled(ENCOUNTERS.filter((encounter) => couldHappen(encounter, truth, cast))).slice(0, ENCOUNTERS_DEALT).map(({ id }) => id),
     evidence: [],
   };
   // The chapters choose their things first; the evidence is laid among what is left.
@@ -56,23 +58,31 @@ function dealTruth(ctx: SimContext, rng: Rng, people: readonly SurvivorState[]):
   // The one who told was an outsider to the chapel, and is not the one who sent for the player, if there is anybody else.
   const outsiders = people.filter((person) => person.profession !== 'ex_cultist' && person.id !== sender);
   const betrayer = rng.pick(outsiders.length > 0 ? outsiders : people);
-  const [heir, suspect] = rng.shuffled(people.filter((person) => person !== betrayer));
+  // Whoever sent for the player has a story of their own to tell.
+  const others = rng.shuffled(people.filter((person) => person !== betrayer)).sort((a, b) => Number(a.id === sender) - Number(b.id === sender));
+  const [heir, suspect] = others;
   return {
     betrayerId: betrayer.id, motive: rng.pick(MOTIVE_IDS), heirId: heir!.id, spoiling: rng.pick(SPOILING_IDS), want: rng.pick(WANT_IDS),
     fate: rng.pick(FATE_IDS), hope: rng.pick(HOPE_IDS), suspectId: suspect!.id, herring: rng.pick(HERRING_IDS),
   };
 }
 
-function dealParts(rng: Rng, people: readonly SurvivorState[], truth: IslandTruth): StoryDeal['cast'] {
+function dealParts(rng: Rng, people: readonly SurvivorState[], truth: IslandTruth, senderId: number): StoryDeal['cast'] {
   const cast: StoryDeal['cast'] = { betrayer: truth.betrayerId, heir: truth.heirId };
-  const free = rng.shuffled(people.filter(({ id }) => id !== truth.betrayerId && id !== truth.heirId));
-  for (const role of [...ALWAYS_CAST, ...rng.shuffled(OFTEN_CAST)]) {
+  const free = rng.shuffled(people.filter(({ id }) => id !== truth.betrayerId && id !== truth.heirId && id !== senderId));
+  for (const role of [...ALWAYS_CAST, ...rng.shuffled(OFTEN_CAST).slice(0, OTHER_PARTS_DEALT)]) {
     const suited = free.findIndex(({ profession }) => SUITED_TO[role]?.includes(profession));
     const [person] = free.splice(Math.max(0, suited), 1);
     if (!person) break;
     cast[role] = person.id;
   }
   return cast;
+}
+
+/** Leaves out encounters that turn on some other island's truth, or on a part that nobody has here. */
+function couldHappen(encounter: Encounter, truth: IslandTruth, cast: StoryDeal['cast']): boolean {
+  const fitsTruth = (encounter.when ?? []).every((condition) => condition.is !== 'truth' || truth[condition.topic] === condition.value);
+  return fitsTruth && partsNamedIn(encounter).every((role) => cast[role] !== undefined);
 }
 
 function dealChapters(rng: Rng): StoryDeal['chapters'] {

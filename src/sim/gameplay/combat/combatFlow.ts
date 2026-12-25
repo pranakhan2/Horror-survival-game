@@ -15,6 +15,7 @@ import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
 import { barricadeBetween, hasOpenLine, hasWindowLine } from '../sightLines';
 import { isOpeningGrace, isSettlingIn } from '../pacing';
+import { stopRunning } from '../running';
 import { setHemmedInNoted, setGoalBeyondDoor, setSecondWindSpent } from '../scratchState';
 import { FEAR_OF_FIRE_LINE, MONSTER_REFERENCE, capitalised } from '../narration';
 import {
@@ -140,6 +141,7 @@ export function finishCombat(context: SimContext, outcome: 'victory' | 'fled' | 
   const { state, events } = context;
   setSecondWindSpent(state, false);
   setHemmedInNoted(state, false);
+  stopRunning(context);
   state.combat = null;
   if (outcome === 'victory') events.emit('log', { text: 'It is quiet again. You had forgotten to breathe.', tone: 'good' });
   events.emit('combatEnded', { outcome });

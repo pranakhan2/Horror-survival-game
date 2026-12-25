@@ -7,7 +7,7 @@ import {
   deserialiseGameState, equipLight, gameplaySystem, playerLightRadius, sanityChangePerMinute, serialiseGameState, setPlayerDestination,
   spawnMonster, toggleLight,
 } from '../src/sim/gameplay';
-import { FIXTURE_SIZE, TestGame, createTestGame, eventsNamed, logText, placePlayer, runFor } from './helpers/gameplayFixture';
+import { FIXTURE_SIZE, TestGame, createTestGame, eventsNamed, logText, placePlayer, runFor, secondsToWalk } from './helpers/gameplayFixture';
 
 function makeItNight(game: TestGame): void {
   game.context.state.clockMinutes = DUSK_MINUTE + 60;
@@ -103,13 +103,13 @@ describe('carried lights', () => {
 });
 
 describe('real time', () => {
-  it('a set of batteries lasts about half an hour of play', () => {
+  it('a set of batteries lasts for some 5800 tiles on foot', () => {
     const game = createTestGame();
     makeItNight(game);
     toggleLight(game.context);
-    runFor(game, 25 * 60, 1);
+    runFor(game, secondsToWalk(5400), 1);
     expect(countItem(game.context.state.player.inventory, 'batteries')).toBe(2); // still on the set that came loaded
-    runFor(game, 15 * 60, 1);
+    runFor(game, secondsToWalk(800), 1);
     expect(countItem(game.context.state.player.inventory, 'batteries')).toBe(1);
   });
 });

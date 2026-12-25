@@ -1,18 +1,24 @@
 /** The main story, its puzzles and side journeys, and each of its endings. */
 import { describe, expect, it } from 'vitest';
-import type { GameState } from '../src/sim/types';
-import { acceptTheFog, availableStoryChoices, chooseStoryChoice, confirmLeaveIsland, performRitual } from '../src/sim/story/index';
+import type { GameState, QuestState } from '../src/sim/types';
+import {
+  acceptTheFog, availableStoryChoices, chooseStoryChoice, confirmLeaveIsland, debugCompleteQuest, debugJumpTo, performRitual,
+} from '../src/sim/story/index';
 import { FLAGS } from '../src/sim/story/flags';
 import { noteContent, readNote } from '../src/sim/story/notes';
+import type { ItemStack } from '../src/content/defs';
 import type { NoteSpot } from '../src/world/types';
 import {
   allWriting, brokenLines, enterHome, give, lootContainer, passTime, RUNE_ORDER, SAFE_DIGITS, settleResident, startStoryGame, StoryGame,
-  useDevice,
+  goToSite, useDevice,
 } from './helpers/storyIsland';
+import { playQuest, skipFirstFight } from './helpers/storyPlay';
 
 const stageOf = (game: StoryGame): GameState['storyteller']['mainStoryStage'] => game.state.storyteller.mainStoryStage;
 const questStatus = (game: StoryGame, templateId: string): string | undefined =>
   game.state.quests.find((quest) => quest.templateId === templateId)?.status;
+
+const questNamed = (game: StoryGame, templateId: string): QuestState => game.state.quests.find((quest) => quest.templateId === templateId)!;
 
 function reachGathering(game: StoryGame): void {
   enterHome(game);
@@ -28,9 +34,14 @@ function joinSeal(game: StoryGame): void {
   gatherFragments(game);
   give(game, { item: 'journal_page', quantity: 3 });
   touchStones(game, RUNE_ORDER);
+  give(game, ...RITE_NEEDS);
   useDevice(game, 'uncle_desk');
+  expect(chooseStoryChoice(game.ctx, 'prepare_rite').ok).toBe(true);
   expect(chooseStoryChoice(game.ctx, 'assemble_seal').ok).toBe(true);
 }
+
+/** Whatever it was that the uncle did, one of these undoes it. */
+const RITE_NEEDS: ItemStack[] = [{ item: 'candle', quantity: 2 }, { item: 'wire', quantity: 1 }, { item: 'salt', quantity: 1 }, { item: 'scrap_metal', quantity: 1 }];
 
 function gatherFragments(game: StoryGame): void {
   for (const spot of game.ctx.island.interactables) {
@@ -89,6 +100,10 @@ describe('main story', () => {
     useDevice(game, 'ritual_altar');
     expect(performRitual(game.ctx).ok, 'the pieces must be joined first').toBe(false);
     useDevice(game, 'uncle_desk');
+    expect(availableStoryChoices(game.ctx), 'the ceremony is still spoiled').toEqual([]);
+    give(game, ...RITE_NEEDS);
+    expect(availableStoryChoices(game.ctx).map((c) => c.id)).toEqual(['prepare_rite']);
+    chooseStoryChoice(game.ctx, 'prepare_rite');
     expect(availableStoryChoices(game.ctx).map((c) => c.id)).toEqual(['assemble_seal']);
     chooseStoryChoice(game.ctx, 'assemble_seal');
     expect(game.state.player.inventory.some((stack) => stack.item === 'ritual_fragment')).toBe(false);
@@ -127,23 +142,31 @@ describe('main story', () => {
     const game = startStoryGame('ferry');
     reachGathering(game);
     settleResident(game, game.state.survivors[0]!);
-    const tower = game.ctx.island.landmarks.radioTower;
+    skipFirstFight(game);
     useDevice(game, 'radio_transmitter');
-    expect(game.state.flags[FLAGS.ferryRecalled], 'no power yet').toBeUndefined();
-    powerUp(game, tower);
+    powerUp(game, game.ctx.island.landmarks.radioTower);
     give(game, { item: 'radio_part', quantity: 1 });
     useDevice(game, 'radio_transmitter');
-    expect(game.state.flags[FLAGS.ferryRecalled], 'nothing to speak into').toBeUndefined();
-    game.state.base.structures.push({ kind: 'radio_set', plotId: 1, condition: 100 });
-    game.ctx.events.emit('structureBuilt', { kind: 'radio_set', plotId: 1 });
+    expect(game.logs.at(-1), 'the gate is drowning everything').toContain('dance tune');
+    expect(questStatus(game, 'main:radio')).toBeUndefined();
+    for (const id of ['light', 'chapel']) debugCompleteQuest(game.ctx, (debugJumpTo(game.ctx, `${id}_started`), questNamed(game, `chapter:${id}`).id));
+    expect(questStatus(game, 'main:radio')).toBe('active');
+    playQuest(game, questNamed(game, 'main:radio'));
     expect(game.state.flags[FLAGS.ferryRecalled]).toBe(true);
-    expect(questStatus(game, 'main:radio')).toBe('completed');
     const due = game.state.flags[FLAGS.ferryArrivesAt] as number;
     expect(due - game.state.clockMinutes).toBeGreaterThan(24 * 60);
     useDevice(game, 'ferry_ramp');
     expect(confirmLeaveIsland(game.ctx).ok).toBe(false);
+    enterHome(game);
     game.state.clockMinutes = due;
-    passTime(game, 5);
+    passTime(game, 90, 1);
+    expect(game.state.flags[FLAGS.ferryArrived], 'she waits for the dock to be kept').toBeUndefined();
+    goToSite(game, game.ctx.island.landmarks.ferryDock);
+    const before = game.state.monsters.length;
+    passTime(game, 40, 1);
+    expect(game.state.monsters.length).toBeGreaterThan(before);
+    expect(game.state.flags[FLAGS.ferryArrived]).toBeUndefined();
+    passTime(game, 25, 1);
     expect(game.state.flags[FLAGS.ferryArrived]).toBe(true);
     useDevice(game, 'ferry_ramp');
     expect(availableStoryChoices(game.ctx).map((c) => c.id)).toEqual(['leave_with_residents', 'leave_alone']);

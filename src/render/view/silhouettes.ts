@@ -17,7 +17,7 @@ const DEPTH_ORDER = 11;
 const COLOUR_ORDER = 12;
 
 /** A pale shape keeps this share of its own colour in the dark, so that it is pale by night as well. */
-const PALE_GLOW = 0.16;
+const PALE_GLOW = 0.09;
 
 export class Silhouette {
   readonly root: THREE.Object3D;

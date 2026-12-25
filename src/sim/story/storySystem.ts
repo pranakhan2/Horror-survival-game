@@ -111,7 +111,10 @@ function listenToTravels(ctx: SimContext): void {
 function listenToHandling(ctx: SimContext): void {
   const { events, island } = ctx;
   events.on('itemAcquired', ({ item, quantity, from }) => {
-    if (item === 'ritual_fragment') onFragmentAcquired(ctx);
+    if (item === 'ritual_fragment') {
+      onFragmentAcquired(ctx);
+      startRadioQuest(ctx);
+    }
     if (item === 'journal_page') takeUpPages(ctx, quantity, from);
     if (item === 'journal_page') countPagesForSeal(ctx);
     lookAround(ctx);

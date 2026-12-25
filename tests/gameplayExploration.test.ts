@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { chebyshevDistance, tileIndex } from '../src/core/grid';
 import { countItem } from '../src/sim/inventory';
 import { PLAYER_INVENTORY_SLOTS } from '../src/sim/types';
+import { TERRAIN_MOVE_COST, Terrain } from '../src/world/types';
 import {
   interactWith, putIntoContainer, setPlayerDestination, spawnMonster, stopPlayer, submitLockCode, takeAllFromContainer, takeFromContainer,
 } from '../src/sim/gameplay';
 import {
-  FIXTURE_SIZE, HOME_BUILDING_ID, SAFE_CODE, SHED_BUILDING_ID, SPOTS, TestGame, createTestGame, eventsNamed, logText, placePlayer, runFor,
+  FIXTURE_SIZE, HOME_BUILDING_ID, SAFE_CODE, SHED_BUILDING_ID, SPOTS, TestGame, createTestGame, eventsNamed, logText, placePlayer, runFor, secondsToWalk,
 } from './helpers/gameplayFixture';
 
 const INSIDE_HOME = { x: 33, y: 33 };
@@ -26,9 +27,9 @@ describe('walking', () => {
   it('walks to a tapped tile at road speed, announcing every tile', () => {
     const game = createTestGame();
     expect(setPlayerDestination(game.context, { x: 20, y: 28 })).toEqual({ ok: true });
-    runFor(game, 1);
-    expect(game.context.state.player.tile).toEqual({ x: 20, y: 23 }); // 3.2 tiles a second
-    runFor(game, 2);
+    runFor(game, secondsToWalk(3));
+    expect(game.context.state.player.tile).toEqual({ x: 20, y: 23 });
+    runFor(game, secondsToWalk(5));
     expect(game.context.state.player.tile).toEqual({ x: 20, y: 28 });
     expect(eventsNamed(game, 'playerArrived')).toHaveLength(8);
   });
@@ -37,7 +38,7 @@ describe('walking', () => {
     const game = createTestGame();
     setPlayerDestination(game.context, { x: 20, y: 28 });
     game.context.state.player.facing = 1;
-    runFor(game, 3, 3);
+    runFor(game, secondsToWalk(8), secondsToWalk(8));
     expect(game.context.state.player.tile).toEqual({ x: 20, y: 28 });
     expect(game.context.state.player.facing).toBeCloseTo(0);
   });
@@ -46,7 +47,7 @@ describe('walking', () => {
     const game = createTestGame();
     placePlayer(game, 6, 6);
     setPlayerDestination(game.context, { x: 6, y: 9 });
-    runFor(game, 1);
+    runFor(game, secondsToWalk(TERRAIN_MOVE_COST[Terrain.Marsh]!));
     expect(game.context.state.player.tile).toEqual({ x: 6, y: 7 });
   });
 
@@ -96,9 +97,9 @@ describe('discovery', () => {
     runFor(game, 0.1);
     expect(eventsNamed(game, 'siteDiscovered')).toEqual([{ siteId: 0 }]);
     setPlayerDestination(game.context, { x: 32, y: 14 });
-    runFor(game, 6);
+    runFor(game, secondsToWalk(16));
     setPlayerDestination(game.context, { x: 20, y: 20 });
-    runFor(game, 6);
+    runFor(game, secondsToWalk(16));
     expect(eventsNamed(game, 'siteDiscovered')).toEqual([{ siteId: 0 }, { siteId: 1 }]);
     expect(logText(game)).toContain('Harrow\'s Rest');
   });
@@ -114,21 +115,21 @@ describe('locked doors', () => {
   it('opens with the right key, then carries on inside', () => {
     const game = createTestGame();
     setPlayerDestination(game.context, INSIDE_HOME);
-    runFor(game, 12);
+    runFor(game, secondsToWalk(35));
     const { state } = game.context;
     expect(state.unlockedBuildings).toEqual([HOME_BUILDING_ID]);
     expect(state.player.tile).toEqual(INSIDE_HOME);
     expect(eventsNamed(game, 'doorUnlocked')).toEqual([{ buildingId: HOME_BUILDING_ID }]);
     expect(eventsNamed(game, 'buildingEntered')).toEqual([{ buildingId: HOME_BUILDING_ID }]);
     setPlayerDestination(game.context, { x: 34, y: 42 });
-    runFor(game, 6);
+    runFor(game, secondsToWalk(12));
     expect(eventsNamed(game, 'buildingLeft')).toEqual([{ buildingId: HOME_BUILDING_ID }]);
   });
 
   it('stays shut without key or tools', () => {
     const game = createTestGame();
     setPlayerDestination(game.context, INSIDE_SHED);
-    runFor(game, 10);
+    runFor(game, secondsToWalk(32));
     const { state } = game.context;
     expect(state.unlockedBuildings).toEqual([]);
     expect(chebyshevDistance(state.player.tile, { x: 13, y: 35 })).toBe(1);
@@ -166,7 +167,7 @@ describe('locked doors', () => {
     const game = createTestGame();
     carry(game, 'cellar_key');
     interactWith(game.context, SPOTS.shedChest);
-    runFor(game, 10);
+    runFor(game, secondsToWalk(32));
     expect(eventsNamed(game, 'containerOpened')).toEqual([{ interactableId: SPOTS.shedChest }]);
   });
 });
@@ -247,7 +248,7 @@ describe('containers', () => {
   ] as const)('locked spot %i opens only with %s', (spot, item) => {
     const game = createTestGame();
     interactWith(game.context, spot);
-    runFor(game, 5);
+    runFor(game, secondsToWalk(14));
     expect(eventsNamed(game, 'containerOpened')).toHaveLength(0);
     carry(game, item);
     interactWith(game.context, spot);
@@ -267,6 +268,6 @@ it('a missing key keeps even the family home shut', () => {
   const game = createTestGame();
   leaveBehind(game, 'family_home_key');
   setPlayerDestination(game.context, INSIDE_HOME);
-  runFor(game, 12);
+  runFor(game, secondsToWalk(35));
   expect(game.context.state.unlockedBuildings).toEqual([]);
 });

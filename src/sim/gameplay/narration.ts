@@ -158,6 +158,8 @@ export const GLIMPSE_LINES: readonly string[] = [
 ];
 export const HEMMED_IN_LINE = 'You cannot get at anything from here. You can stand guard, brace yourself, see to your things, or run.';
 
+export const OUT_OF_BREATH_LINE = 'You are out of breath. You will have to walk until it comes back.';
+
 export const SECOND_WIND_LINE = 'You find that you are still standing. Something in you has decided so.';
 
 /** Heard through a barred door as it weakens, strongest first. Each covers a quarter of its strength. */

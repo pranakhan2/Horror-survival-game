@@ -10,7 +10,7 @@ import type { BackgroundId } from '../../src/content/ids';
 import type { DifficultyLevel } from '../../src/sim/difficulty';
 import type { GameEventMap } from '../../src/sim/events';
 import type { SimContext } from '../../src/sim/context';
-import { MINUTES_PER_DAY, MonsterState, SurvivorState } from '../../src/sim/types';
+import { MINUTES_PER_DAY, MonsterState, PLAYER_WALK_SPEED, SurvivorState } from '../../src/sim/types';
 import { createEmptyGameState, gameplaySystem } from '../../src/sim/gameplay';
 import { Building, ContainerSpot, DeviceSpot, InnerDoor, IslandData, LockSpec, Terrain } from '../../src/world/types';
 
@@ -182,6 +182,11 @@ export function beforeFindingHome({ context }: TestGame): void {
 export function runFor({ context }: TestGame, seconds: number, frameSeconds = 0.1): void {
   const frames = Math.round(seconds / frameSeconds);
   for (let frame = 0; frame < frames; frame++) gameplaySystem.update?.(context, frameSeconds);
+}
+
+/** Seconds the player takes to walk this many tiles of road, with a moment over for rounding. */
+export function secondsToWalk(tiles: number): number {
+  return tiles / PLAYER_WALK_SPEED + 0.1;
 }
 
 export function placePlayer({ context }: TestGame, x: number, y: number): void {

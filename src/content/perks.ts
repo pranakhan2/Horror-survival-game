@@ -26,7 +26,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
   fleet_footed: {
     id: 'fleet_footed', name: 'Fleet-footed', group: 'body',
     description: 'You have learned when to go, which is slightly before you want to.',
-    benefit: 'Stepping away from an enemy gives it no free attack. 20% better chance to flee.',
+    benefit: 'Stepping away from an enemy gives it no free attack. 20% better chance to flee. Run half as long again before tiring.',
   },
   second_wind: {
     id: 'second_wind', name: 'Second wind', group: 'body',

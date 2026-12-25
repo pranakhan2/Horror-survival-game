@@ -13,6 +13,7 @@ import { populateGameplay } from './newGame';
 import { attachProgression } from './progression';
 import { updatePlayerMovement } from './playerMovement';
 import { watchForEstablishment } from './pacing';
+import { updateRunning } from './running';
 import { updateSanity } from './sanity';
 import { MAX_STEP_SECONDS } from './tuning';
 
@@ -38,6 +39,7 @@ function exploreFor(context: SimContext, seconds: number): void {
   watchForEstablishment(context.state);
   burnLight(context, minutes);
   discoverNearbySites(context);
+  updateRunning(context, seconds);
   updatePlayerMovement(context, seconds);
   updateSanity(context, minutes);
   updateMonsters(context, seconds);

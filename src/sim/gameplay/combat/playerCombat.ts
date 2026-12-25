@@ -12,6 +12,7 @@ import type { CombatantRef, MonsterState } from '../../types';
 import { ActionResult, SUCCESS, refuse } from '../actionResult';
 import { useItem } from '../itemUse';
 import { playerHas, takePlayerItem } from '../playerItems';
+import { runFor } from '../running';
 import { setHeadStart } from '../scratchState';
 import { hasPerk } from '../talents';
 import {
@@ -200,6 +201,7 @@ export function breakAway(context: SimContext): void {
   setHeadStart(state, state.clockMinutes + FLEE_HEAD_START_SECONDS * GAME_MINUTES_PER_SECOND);
   events.emit('log', { text: 'You run. Behind you something takes its time.', tone: 'neutral' });
   finishCombat(context, 'fled');
+  runFor(context, FLEE_HEAD_START_SECONDS);
 }
 
 /** Takes one round, or the thrown thing itself, from the pack. */

@@ -6,12 +6,17 @@ import { distance, GridPoint } from '../../src/core/grid';
 import type { ItemId, StructureKind } from '../../src/content/ids';
 import { STRUCTURES } from '../../src/content/structures';
 import { findSurvivor, findWalkingPath } from '../../src/sim/queries';
+import type { Condition } from '../../src/content/story/sceneTypes';
+import { openLockedRoom } from '../../src/sim/story/cellar';
+import { openClaim, solutionOf } from '../../src/sim/story/chapters/examine';
+import { currentStepId } from '../../src/sim/story/quests/engine';
+import { allHold } from '../../src/sim/story/scenes/conditions';
 import {
-  buildStructure, chooseDialogueOption, chooseStoryChoice, currentObjective, getDialogue, performRitual, pieceBarredReason, storySystem,
+  availableStoryChoices, buildStructure, chooseDialogueOption, chooseStoryChoice, currentObjective, getDialogue, performRitual, pieceBarredReason, storySystem,
 } from '../../src/sim/story/index';
 import { flagFor, FLAGS } from '../../src/sim/story/flags';
 import type { QuestObjective, QuestState } from '../../src/sim/types';
-import type { ContainerSpot } from '../../src/world/types';
+import type { ContainerSpot, DeviceSpot } from '../../src/world/types';
 import { enterHome, give, lootContainer, passTime, StoryGame, useThing, walkTo } from './storyIsland';
 
 /** What one quest asked of the player. */
@@ -38,6 +43,7 @@ export function playToTheSeal(game: StoryGame): PlayReport {
     const quest = leaders[0];
     if (!quest) throw new Error(`Nothing leads the story at stage ${game.state.storyteller.mainStoryStage}`);
     if (report.ledBy.at(-1) !== quest.templateId) report.ledBy.push(quest.templateId);
+    settleEncounter(game);
     const step = currentObjective(quest)!;
     if (quest.markerSiteId !== game.ctx.island.landmarks.familyHome) goOutdoors(game);
     const before = JSON.stringify(quest.objectives);
@@ -51,6 +57,19 @@ export function playToTheSeal(game: StoryGame): PlayReport {
   }
   if (!game.state.ending) throw new Error('The story did not end');
   return report;
+}
+
+/** Plays one quest from wherever it stands to its end. */
+export function playQuest(game: StoryGame, quest: QuestState): void {
+  for (let turn = 0; turn < MOST_TURNS && quest.status === 'active' && !game.state.ending; turn++) {
+    settleEncounter(game);
+    const step = currentObjective(quest)!;
+    const before = JSON.stringify(quest.objectives);
+    doStep(game, quest, step);
+    storySystem.update!(game.ctx, 0.1);
+    if (quest.status === 'active' && JSON.stringify(quest.objectives) === before) throw new Error(`Stuck on ${quest.templateId}: ${step.description}`);
+  }
+  if (quest.status !== 'completed') throw new Error(`${quest.templateId} came out ${quest.status}`);
 }
 
 /** Leaving the house is itself what opens the second act. */
@@ -88,7 +107,7 @@ function doStep(game: StoryGame, quest: QuestState, step: QuestObjective): void 
       return;
     case 'acquire_item': return findItem(game, step.item!, step.count - step.progress);
     case 'search_container': return target < 0 ? findItem(game, 'journal_page', 1) : search(game, target);
-    case 'use_device': return target < 0 ? sitAtDesk(game) : operate(game, target);
+    case 'use_device': return target < 0 ? doUncounted(game, quest) : operate(game, target);
     case 'build_structure':
       enterHome(game);
       if (step.structure) return build(game, step.structure);
@@ -129,6 +148,7 @@ function operate(game: StoryGame, interactableId: number): void {
     for (const glyph of ctx.island.runeOrder) useThing(game, ctx.island.interactables.find((i) => i.type === 'device' && i.kind === 'rune_stone' && i.glyph === glyph)!.id);
     return;
   }
+  if (spot.kind === 'curio') return examine(game, spot);
   useThing(game, interactableId);
   if (spot.kind === 'shrine') {
     give(game, { item: 'salt_ward', quantity: 1 });
@@ -137,16 +157,70 @@ function operate(game: StoryGame, interactableId: number): void {
   if (spot.kind === 'ritual_altar') demand(performRitual(ctx));
 }
 
+/** Gets whatever a step at a curio wants, looks at it, and works the puzzle out or gives the first answer there is. */
+export function examine(game: StoryGame, curio: DeviceSpot): void {
+  const { ctx } = game;
+  const claim = openClaim(ctx, curio);
+  if (!claim) throw new Error(`Sent to a curio that nothing waits for: ${curio.look}`);
+  const chosen = claim.step.answers?.find((answer) => answer.lacking === undefined || arrange(game, answer.when)) ?? claim.step.answers?.[0];
+  arrange(game, claim.step.when);
+  arrange(game, chosen?.when);
+  useThing(game, curio.id);
+  for (const option of solutionOf(ctx, claim)) {
+    const choice = availableStoryChoices(ctx).find(({ id }) => id.startsWith('puzzle:') && id.endsWith(`:${option}`));
+    if (!choice) throw new Error(`No way to enter option ${option} at ${claim.step.id}`);
+    demand(chooseStoryChoice(ctx, choice.id));
+  }
+  if (chosen) demand(chooseStoryChoice(ctx, availableStoryChoices(ctx).find(({ id }) => id.endsWith(`:${chosen.id}`))!.id));
+}
+
+/** Brings about what a scene waits for, as a player could: things to carry, the hour, the lamp, company. */
+export function arrange(game: StoryGame, conditions: readonly Condition[] | undefined): boolean {
+  const { state } = game;
+  for (const condition of conditions ?? []) {
+    switch (condition.is) {
+      case 'carrying': give(game, { item: condition.item, quantity: condition.count ?? 1 }); break;
+      case 'hour': state.clockMinutes = Math.floor(state.clockMinutes / 1440) * 1440 + ((condition.from + 0.5) % 24) * 60; break;
+      case 'lightOut': state.player.lightOn = false; break;
+      case 'lightLit': Object.assign(state.player, { lightOn: true, equippedLight: 'flashlight' }); break;
+      case 'accompanied': state.player.followerId ??= state.survivors.find((s) => s.status !== 'dead' && s.status !== 'missing')!.id; break;
+      case 'anyOf': arrange(game, condition.of.slice(0, 1)); break;
+      default: return allHold(game.ctx, [condition]);
+    }
+  }
+  return allHold(game.ctx, conditions);
+}
+
+/** Answers anybody met by chance, so that the way is clear. */
+function settleEncounter(game: StoryGame): void {
+  const open = availableStoryChoices(game.ctx).filter(({ id }) => id.startsWith('encounter:'));
+  for (const { id } of open) if (chooseStoryChoice(game.ctx, id).ok) return;
+}
+
 function sitAtDesk(game: StoryGame): void {
-  if (!game.state.base.established) return enterHome(game);
   const desk = game.ctx.island.interactables.find((i) => i.type === 'device' && i.kind === 'uncle_desk')!;
   useThing(game, desk.id);
-  demand(chooseStoryChoice(game.ctx, 'assemble_seal'));
+  const [next] = availableStoryChoices(game.ctx);
+  if (!next) throw new Error('There is nothing to be done at the desk');
+  demand(chooseStoryChoice(game.ctx, next.id));
+}
+
+/** Steps that the story counts for itself. */
+function doUncounted(game: StoryGame, quest: QuestState): void {
+  switch (currentStepId(game.ctx, quest)) {
+    case 'enter': return enterHome(game);
+    case 'hold':
+      walkTo(game, game.ctx.island.sites[game.ctx.island.landmarks.ferryDock]!.centre);
+      return passTime(game, 70, 1);
+    case 'open': return openLockedRoom(game.ctx);
+    default: return sitAtDesk(game);
+  }
 }
 
 function build(game: StoryGame, kind: StructureKind): void {
   const { structures } = game.state.base;
-  if (kind !== 'campfire' && !structures.some((s) => s.kind === 'campfire')) build(game, 'campfire');
+  if (structures.some((s) => s.kind === kind)) return;
+  for (const first of STRUCTURES[kind].requires) build(game, first);
   give(game, ...STRUCTURES[kind].cost.map((stack) => ({ ...stack })));
   const plot = game.ctx.island.buildPlots.find(({ id }) => !structures.some((s) => s.plotId === id))!;
   demand(buildStructure(game.ctx, kind, plot.id));
@@ -164,6 +238,10 @@ function inviteSomeone(game: StoryGame): void {
 function fight(game: StoryGame, siteId: number): void {
   walkTo(game, game.ctx.island.sites[siteId]!.centre);
   storySystem.update!(game.ctx, 0.1);
+  const ways = availableStoryChoices(game.ctx).filter(({ id }) => id.startsWith('guardian:'));
+  // Each way past a guardian is as good as another; those that lack something fall through to the fight.
+  const chosen = game.guardianWay === 'spare' ? ways.find(({ id }) => chooseStoryChoice(game.ctx, id).ok) : undefined;
+  if (!chosen && ways.length > 0) demand(chooseStoryChoice(game.ctx, ways.at(-1)!.id));
   for (const monster of game.state.monsters.filter((m) => m.siteId === siteId && m.mood !== 'dead' && !m.isHallucination)) {
     monster.mood = 'dead';
     game.ctx.events.emit('monsterKilled', { monsterId: monster.id, kind: monster.kind, tile: monster.tile, siteId });

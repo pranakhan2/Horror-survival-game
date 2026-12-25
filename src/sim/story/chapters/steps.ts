@@ -13,6 +13,7 @@ import { Slots, fill, siteName } from '../phrases';
 import { allContainers, devicesOfKind, siteById } from '../places';
 import { objective } from '../quests/engine';
 import type { StoryStep } from '../quests/storyQuest';
+import { isBehindKeyedDoor } from '../rooms';
 import { sceneSlots } from '../scenes/sceneSlots';
 import { livesAtHouse } from '../survivors';
 import { curioForStep } from './curioClaims';
@@ -103,13 +104,21 @@ class StepBuilder {
     }
   }
 
-  /** The key to a locked building of the chapter's; nothing if it stands open or no key is known of. */
+  /** The key to a locked building of the chapter's, or to the room in it where the piece is; nothing if all stands open or no key is known of. */
   private key(step: VariantStep, siteId: number): StoryStep[] {
-    const { ctx } = this;
-    const building: Building | undefined = ctx.island.buildings.find((b) => b.siteId === siteId && b.keyItem !== null);
-    const keySite = building?.keyItem ? siteHolding(ctx, building.keyItem) : null;
-    if (!building?.keyItem || keySite === null) return [];
-    return [this.step(step, keySite, objective('acquire_item', '', { item: building.keyItem, targetId: building.id }), { keySite: siteName(siteById(ctx, keySite)) })];
+    const { ctx, ground } = this;
+    const isPlaceItself = step.do === 'key' && step.to === 'place';
+    // Where the piece lies in the chapter's own building, the way into that has been asked for already.
+    const building: Building | undefined = isPlaceItself || siteId !== ground.place.id
+      ? ctx.island.buildings.find((b) => b.siteId === siteId && b.keyItem !== null) : undefined;
+    const room = !isPlaceItself && ground.piece?.siteId === siteId && isBehindKeyedDoor(ctx.island, ground.piece)
+      ? ctx.island.innerDoors.find((door) => door.buildingId === ground.piece!.buildingId && door.keyItem !== null) : undefined;
+    const locked = [building, room].flatMap((lock) => (lock?.keyItem ? [{ keyItem: lock.keyItem, targetId: lock === building ? building?.id : undefined }] : []));
+    return locked.flatMap(({ keyItem, targetId }, index) => {
+      const keySite = siteHolding(ctx, keyItem);
+      return keySite === null ? [] : [this.step(index === 0 ? step : { ...step, id: `${step.id}_room` }, keySite,
+        objective('acquire_item', '', { item: keyItem, targetId }), { keySite: siteName(siteById(ctx, keySite)) })];
+    });
   }
 
   private paper(step: Pick<VariantStep, 'id' | 'task'>, note: NoteSpot | undefined): StoryStep[] {

@@ -10,7 +10,7 @@ import {
   fleeChance, isPlayerTurn, reachableTiles, setPlayerDestination, spawnMonster, startCombat, stepCombat, toggleLight,
 } from '../src/sim/gameplay';
 import {
-  TestGame, addFollower, createTestGame, eventsNamed, logText, monsterRef, placePlayer, runFor,
+  TestGame, addFollower, createTestGame, eventsNamed, logText, monsterRef, placePlayer, runFor, secondsToWalk,
 } from './helpers/gameplayFixture';
 
 function arm(game: TestGame, weapon: ItemId, ammunition?: ItemId, rounds = 5): void {
@@ -66,7 +66,7 @@ describe('noticing', () => {
     runFor(game, 2);
     expect(lurker.mood).toBe('dormant');
     setPlayerDestination(game.context, { x: 24, y: 23 });
-    runFor(game, 2);
+    runFor(game, secondsToWalk(distance({ x: 20, y: 20 }, { x: 24, y: 23 })));
     expect(game.context.state.combat).not.toBeNull();
     expect(currentCombatant(game.context)).toEqual(monsterRef(lurker));
   });
