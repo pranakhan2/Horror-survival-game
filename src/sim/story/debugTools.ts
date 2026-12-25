@@ -19,20 +19,24 @@ import { STRUCTURES } from '../../content/structures';
 import { adjustedCost } from './progression';
 import { activate, isActivated } from './deviceState';
 import { useDevice } from './devices';
+import { openLockedRoom } from './cellar';
+import { openClaim, settleClaim } from './chapters/examine';
 import { chapterLayouts } from './chapters/layout';
 import { ChapterStatus, chapterQuest, chapterStatus, startChapter } from './chapters/index';
 import { IntentResult, OK, addToStash, changeMorale, countOwned, giveItems, refuse } from './effects';
-import { checkFerry } from './ferry';
+import { finishDockWatch, isAirClearing, startRadioQuest, tendFerry } from './ferry';
 import { triggerFirstFight } from './firstFight';
 import { FLAGS, flagFor, flagNumber, flagSet } from './flags';
 import { enterFamilyHome, setOutFromHouse } from './mainStory';
+import { FACING_FLAG } from './pending';
 import { readNote } from './notes';
 import { triggerNightAttack } from './nightAttack';
 import { devicesOfKind, siteById } from './places';
-import { activeQuests, currentObjective, currentStepId, deliver, noteTalk, refreshAllQuests, refreshQuest } from './quests/engine';
+import { activeQuests, currentObjective, currentStepId, deliver, findQuest, noteTalk, refreshAllQuests, refreshQuest } from './quests/engine';
 import { hasStandingOffer, makeOffer } from './quests/offers';
 import { learnRuneClue, runeCluesKnown } from './runes';
-import { assembleSeal, assemblyRefusal } from './seal';
+import { lookThroughDesk } from './scenes/roleScenes';
+import { assembleSeal, assemblyRefusal, prepareRite, riteRefusal } from './seal';
 import { INCIDENTS } from './storyteller';
 import { household, joinHousehold, livesAtHouse, meetSurvivor } from './survivors';
 import { FRAGMENTS_NEEDED, PAGES_NEEDED } from './tuning';
@@ -87,7 +91,7 @@ export function debugStoryStatus(ctx: SimContext): DebugStoryStatus {
     },
     tension: Math.round(tension),
     minutesToNextIncident: nextIncident > 0 ? Math.max(0, Math.round(nextIncident - state.clockMinutes)) : null,
-    flags: Object.fromEntries(Object.entries(state.flags).filter(([name]) => !/^quest(Lines|Track):/.test(name))),
+    flags: Object.fromEntries(Object.entries(state.flags).filter(([name]) => !/^(quest(Lines|Track):|story\.deal$)/.test(name))),
   };
 }
 
@@ -199,8 +203,11 @@ function wakeRing(ctx: SimContext): void {
 
 function callFerry(ctx: SimContext): void {
   setOut(ctx);
-  for (const radio of devicesOfKind(ctx, 'radio_transmitter')) operate(ctx, radio);
-  putUp(ctx, 'radio_set');
+  // Nothing gets through until the gate has lost two of its pieces.
+  for (const { id } of chapterLayouts(ctx.island)) if (!isAirClearing(ctx)) finishChapter(ctx, id);
+  startRadioQuest(ctx);
+  const quest = findQuest(ctx, 'main:radio');
+  if (quest) finishQuest(ctx, quest);
 }
 
 function takeAllPieces(ctx: SimContext): void {
@@ -212,7 +219,14 @@ function joinSeal(ctx: SimContext): void {
   takeAllPieces(ctx);
   findPages(ctx);
   wakeRing(ctx);
+  prepareTheRite(ctx);
   if (assemblyRefusal(ctx) === null) assembleSeal(ctx);
+}
+
+function prepareTheRite(ctx: SimContext): void {
+  const quest = findQuest(ctx, 'main:seal');
+  for (const step of quest?.objectives ?? []) if (step.kind === 'acquire_item' && step.item !== 'salt_ward') provide(ctx, step.item!, step.count);
+  if (riteRefusal(ctx) === null) prepareRite(ctx);
 }
 
 // ---------------------------------------------------------------------------
@@ -287,6 +301,10 @@ function finishUncountedStep(ctx: SimContext, quest: QuestState): void {
     case 'enter': return reachHouse(ctx);
     case 'clues': return ctx.island.runeOrder.forEach((_, position) => learnRuneClue(ctx, position));
     case 'pages': return findPages(ctx);
+    case 'rite': return prepareTheRite(ctx);
+    case 'hold': return finishDockWatch(ctx);
+    case 'open': return openLockedRoom(ctx);
+    case 'desk_papers': lookThroughDesk(ctx); return;
     case 'join': if (assemblyRefusal(ctx) === null) assembleSeal(ctx);
   }
 }
@@ -320,7 +338,7 @@ function arriveAt(ctx: SimContext, siteId: number, carrying: ItemId | undefined)
 
 function waitUntil(ctx: SimContext, minute: number): void {
   debugAdvanceTime(ctx, Math.max(0, minute - ctx.state.clockMinutes + 1));
-  checkFerry(ctx);
+  tendFerry(ctx, 1);
 }
 
 function operateById(ctx: SimContext, interactableId: number): void {
@@ -342,6 +360,8 @@ function operate(ctx: SimContext, device: DeviceSpot): void {
     ctx.state.flags[flagFor.shrineCleansed(device.siteId)] = true;
     return activate(ctx, device);
   }
+  const claim = device.kind === 'curio' ? openClaim(ctx, device) : null;
+  if (claim) return settleClaim(ctx, claim);
   // An altar does its work only at the end of the game, which is the player's to choose.
   useDevice(ctx, device);
 }
@@ -364,6 +384,7 @@ function search(ctx: SimContext, interactableId: number): void {
 
 function clearAway(ctx: SimContext, quest: QuestState, step: QuestObjective): void {
   delete ctx.state.flags[flagFor.guardianAwaited(quest.id)];
+  delete ctx.state.flags[FACING_FLAG];
   const quarry = livingMonsters(ctx.state).filter((m) => !m.isHallucination
     && (step.targetId === undefined || m.siteId === step.targetId) && (step.monsterKind === undefined || m.kind === step.monsterKind));
   for (const monster of quarry.slice(0, step.targetId === undefined || step.monsterKind ? step.count - step.progress : quarry.length)) {

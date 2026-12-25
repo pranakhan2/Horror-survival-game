@@ -12,7 +12,7 @@ export { setDifficulty } from './setDifficulty';
 export { serialiseGameState, deserialiseGameState } from './save';
 
 // Exploring
-export { setPlayerDestination, interactWith, stopPlayer } from './playerMovement';
+export { setPlayerDestination, interactWith, stopPlayer, isPlayerRunning } from './playerMovement';
 export { openInnerDoor, innerDoorRefusal, findPlayerPath, playerWalkCost } from './innerDoors';
 export { submitLockCode, takeFromContainer, takeAllFromContainer, putIntoContainer } from './containers';
 

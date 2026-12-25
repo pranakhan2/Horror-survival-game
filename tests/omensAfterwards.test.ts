@@ -162,6 +162,23 @@ describe('the rest of the game', () => {
     expect(uncleSeen(failing).length).toBeGreaterThan(0);
   });
 
+  it('marks as unreal the uncle and the voices of a failing mind, and nothing a sound mind meets', () => {
+    expect(countInHours(4, sane).some(({ unreal }) => unreal)).toBe(false);
+    const game = omenGame();
+    failing(game);
+    let unclesNamed = 0;
+    game.context.events.on('log', ({ text }) => {
+      if (!UNCLE_LINES.includes(text)) return;
+      unclesNamed++;
+      expect(game.omens.at(-1)).toMatchObject({ kind: 'figure_in_fog', unreal: true });
+    });
+    wander(game, 2 * HOUR);
+    const unreal = game.omens.filter((omen) => omen.unreal);
+    expect(unclesNamed).toBeGreaterThan(0);
+    expect(unreal.filter(({ kind }) => kind === 'figure_in_fog')).toHaveLength(unclesNamed);
+    expect(new Set(unreal.map(({ kind }) => kind))).toEqual(new Set(['figure_in_fog', 'whisper_close']));
+  });
+
   it('heralds a night attack once', () => {
     const game = omenGame('islander', IN_THE_YARD);
     const { state } = game.context;
@@ -216,6 +233,21 @@ describe('the tools and the music', () => {
     }
     expect(debugOmenStatus(game.context)).toMatchObject({ phase: 'afterwards', opening: { count: 0 } });
     expect(debugOmenStatus(game.context).recentKinds.at(-1)).toBe('distant_cry');
+  });
+
+  it('footsteps asked for in mid-step come once, when the step ends', () => {
+    const game = omenGame();
+    const { events, state } = game.context;
+    const next = { x: AWAY.x + 1, y: AWAY.y };
+    state.player.path = [next, { x: AWAY.x + 2, y: AWAY.y }];
+    state.player.progress = 0.5;
+    state.player.facing = Math.PI / 2;
+    expect(debugTriggerOmen(game.context, 'footsteps_behind')).toEqual({ ok: true });
+    expect(game.omens).toHaveLength(0);
+    Object.assign(state.player, { tile: next, path: [], progress: 0 });
+    events.emit('playerArrived', { tile: next });
+    events.emit('playerArrived', { tile: next });
+    expect(game.omens.map(({ kind }) => kind)).toEqual(['footsteps_behind']);
   });
 
   it('dread rises along the way, and gives place to a hush near the house', () => {

@@ -116,15 +116,6 @@ export const FRAGMENT_FOUND_LINES = [
   "The fourth piece of the seal. For a moment all the fog around you stops moving. You have them all.",
 ] as const;
 
-export const RADIO_QUEST = {
-  title: "Call the ferry back",
-  description: "The mast at {radio} could reach the mainland. It needs a can of fuel and a fuse for the generator, and a radio part for the transmitter. Then I need a radio set at the house to talk through it. The set takes {electronicsNeeded} electronics and some wire. There are some of both at {radio} and in the village shop, and more in sheds and cars. If I can call the ferry, there is a way off this island for all of us.{keyHint}",
-  objectives: ["Start the generator at {radio} (fuel can and fuse)", "Repair the transmitter at {radio} (radio part)", "Build a radio set at the house"],
-  done: "I have spoken to the mainland. They will send the ferry as soon as she can find a way through the fog. They asked how many of us there were.",
-} as const;
-/** Appended to a quest whose building is locked and whose key is known to be somewhere. */
-export const KEY_HINT = " The door is locked. The key should be at {keySite}.";
-
 export const STONES_QUEST = {
   title: "Wake the stone circle",
   description: "Five of the stones at {stones} have signs on them. My uncle believed the circle was built to protect this island, and that it wakes when the signs are touched in the right order. He wrote down the first. The other four are written down in the chapel, the lighthouse, the wreck and the marsh.",

@@ -2,7 +2,7 @@
  * Development page for looking at the world view on its own (viewer.html).
  *
  * URL parameters: hour, sanity, x, y, zoom, yaw (quarter turns), combat=1,
- * inside=<building id>, fog=<density scale>, burning=1, fortified=1, structures=1, active=1 (everything switched on or opened), lamp=<radius>, omen=<kind> (at omenx, omeny, making for towardsx, towardsy; faint=1), quality=high|medium|low,
+ * inside=<building id>, fog=<density scale>, burning=1, fortified=1, structures=1, active=1 (everything switched on or opened), lamp=<radius>, omen=<kind> (at omenx, omeny, making for towardsx, towardsy; faint=1, unreal=1), quality=high|medium|low,
  * scale=<fixed render scale> (automatic when running, 1 when paused), seed, real=1 (use the
  * real island generator and model library), paused=1 (advance only via `__viewer.step`).
  * Drag pans, wheel or pinch zooms, Q and E turn, click logs what was hit.
@@ -181,6 +181,7 @@ if (omenKind) {
   view.render([], conditions, 0); // a watcher needs to know where it is seen from
   view.showOmen({
     kind: omenKind as OmenKind, tile, intensity: parameters.get('faint') === '1' ? 'faint' : 'sharp',
+    unreal: parameters.get('unreal') === '1',
     towards: { x: numberParameter('towardsx', tile.x + 8), y: numberParameter('towardsy', tile.y) },
   });
 }

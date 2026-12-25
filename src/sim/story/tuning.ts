@@ -165,7 +165,7 @@ export const JOIN_THE_FOG_SANITY = 25;
 export const WE_VOICE_SANITY = 30;
 export const SANITY = {
   study: -6, runeRight: 20, runeWrong: -12, grave: 25, lampLit: 12, radio: 10, shrineCleansed: 8,
-  offeringTaken: -14, loreHeard: -1, page: -2, homecoming: 5, lightInWindow: -7, doorTried: -4,
+  offeringTaken: -14, loreHeard: -1, page: -2, homecoming: 5, lightInWindow: -7, doorTried: -4, riteForeseen: 8,
 };
 /** How near the player must stand to a device to be offered its choices. */
 export const DEVICE_REACH = 2;
@@ -208,6 +208,10 @@ export const WRONG_TRIES_BEFORE_NUDGE = 2;
 export const PIECES_BEFORE_THE_MAST = 2;
 /** How long the dock has to be kept once the ferry is due. */
 export const DOCK_WATCH_MINUTES = 60;
+/** How many come for the dock each time, on the middle difficulty. */
+export const DOCK_ATTACKERS = 3;
+/** The most of any one tick that counts as time spent keeping watch, in minutes. */
+export const LONGEST_TICK_AT_THE_DOCK = 5;
 /** Trust a person must have before they will say what they saw of somebody else. */
 export const TRUST_FOR_TESTIMONY = 30;
 /** Trust lost by accusing somebody of a thing they did not do. */

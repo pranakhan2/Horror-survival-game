@@ -3,78 +3,62 @@
  * through it, a voice from the mainland, and the ferry, in her own time.
  */
 import { RADIO_SET_CARD } from '../../content/text/baseText';
-import { FERRY_ARRIVES, FERRY_QUEST, KEY_HINT, RADIO_CONTACT, RADIO_QUEST } from '../../content/text/storyText';
-import { STRUCTURES } from '../../content/structures';
+import {
+  DEVICE_LINES, DOCK_WATCH_BEGINS, FERRY_ARRIVES, FERRY_QUEST, FERRY_STANDS_OFF, RADIO_CONTACT, StoryCard,
+} from '../../content/text/storyText';
 import type { SimContext } from '../context';
 import { DAWN_MINUTE, DUSK_MINUTE, MINUTES_PER_DAY } from '../types';
 import { showCard } from './cards';
-import { siteHolding } from './chapters/steps';
-import { changeSanity, countOwned } from './effects';
+import { claimedCurios } from './chapters/curioClaims';
+import { beginOnGround } from './chapters/index';
+import { radioGround } from './chapters/layout';
+import { changeSanity } from './effects';
 import { FLAGS, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
-import { fill, numberWord, siteName, worldSlots } from './phrases';
-import { devicesOfKind, siteById } from './places';
-import { adjustedCost } from './progression';
-import { findQuest, objective, startQuest } from './quests/engine';
-import { StoryStep, storyQuest } from './quests/storyQuest';
-import { FERRY_WAIT_MINUTES, MINUTES_PER_HOUR, SANITY } from './tuning';
+import { fill, worldSlots } from './phrases';
+import { devicesOfKind, isAtSite } from './places';
+import { findQuest, objective, setStepProgress, startQuest } from './quests/engine';
+import { storyQuest } from './quests/storyQuest';
+import { piecesFound } from './scenes/conditions';
+import { bringOut } from './scenes/effects';
+import { DOCK_ATTACKERS, DOCK_WATCH_MINUTES, FERRY_WAIT_MINUTES, LONGEST_TICK_AT_THE_DOCK, MINUTES_PER_HOUR, PIECES_BEFORE_THE_MAST, SANITY } from './tuning';
+
+const STANDS_OFF_FLAG = 'story.ferryStandsOff';
+/** Minutes for which the dock has been kept. */
+const DOCK_WATCH_FLAG = 'story.dockWatch';
 
 export function hasRadioSet(ctx: SimContext): boolean {
   return ctx.state.base.structures.some((structure) => structure.kind === 'radio_set');
 }
 
-function isMastWorking(ctx: SimContext): boolean {
-  return devicesOfKind(ctx, 'radio_transmitter').some((radio) => ctx.state.interactables[radio.id]?.activated);
+/** Whether a voice could get through at all: the gate has to have lost some of its hold on the air first. */
+export function isAirClearing(ctx: SimContext): boolean {
+  return piecesFound(ctx) >= PIECES_BEFORE_THE_MAST;
 }
 
-/** Opens the journey to the mast, if it is still to be made. */
+/** Opens the journey to the mast, once it could lead anywhere. */
 export function startRadioQuest(ctx: SimContext): void {
-  const siteId = ctx.island.landmarks.radioTower;
-  const generator = devicesOfKind(ctx, 'generator').find((device) => device.siteId === siteId);
-  const radio = devicesOfKind(ctx, 'radio_transmitter')[0];
-  if (!radio || findQuest(ctx, 'main:radio') || flagSet(ctx.state, FLAGS.ferryRecalled)) return;
-  const slots = { ...worldSlots(ctx), keyHint: keyHint(ctx, siteId), electronicsNeeded: numberWord(electronicsForRadioSet(ctx)) };
-  const [power, repair, set] = RADIO_QUEST.objectives.map((line) => fill(line, slots)) as [string, string, string];
-  const steps: (StoryStep | null)[] = [
-    generator ? { id: 'power', siteId, objective: objective('use_device', power, { targetId: generator.id }) } : null,
-    { id: 'repair', siteId, objective: objective('use_device', repair, { targetId: radio.id }) },
-    { id: 'set', siteId: ctx.island.landmarks.familyHome, objective: objective('build_structure', set, { structure: 'radio_set' }) },
-  ];
-  startQuest(ctx, storyQuest('main:radio', {
-    title: RADIO_QUEST.title, description: fill(RADIO_QUEST.description, slots), done: RADIO_QUEST.done,
-    steps: steps.filter((step): step is StoryStep => step !== null),
-  }));
+  const [radio] = devicesOfKind(ctx, 'radio_transmitter');
+  if (!radio || !ctx.state.base.established || !isAirClearing(ctx) || findQuest(ctx, 'main:radio') || flagSet(ctx.state, FLAGS.ferryRecalled)) return;
+  beginOnGround(ctx, radioGround(ctx.island));
 }
 
-function electronicsForRadioSet(ctx: SimContext): number {
-  return adjustedCost(ctx.state, STRUCTURES.radio_set.cost).find((need) => need.item === 'electronics')?.quantity ?? 0;
-}
-
-/** Where the key to the station is, as a sentence, or nothing when it is not needed. */
-function keyHint(ctx: SimContext, siteId: number): string {
-  const locked = ctx.island.buildings.find((b) =>
-    b.siteId === siteId && b.kind === 'radio_station' && b.keyItem !== null && !ctx.state.unlockedBuildings.includes(b.id));
-  if (!locked?.keyItem || countOwned(ctx, locked.keyItem) > 0) return '';
-  const holder = siteHolding(ctx, locked.keyItem);
-  return holder === null ? '' : fill(KEY_HINT, { keySite: siteName(siteById(ctx, holder)) });
-}
-
-/** The set at the house is built: if the mast already works, it reaches the mainland at once. */
+/** The set at the house is built. What it brings in depends on how much of the seal has been found. */
 export function onRadioSetBuilt(ctx: SimContext): void {
-  if (isMastWorking(ctx)) return callMainland(ctx);
-  showCard(ctx, 'radio_set', RADIO_SET_CARD);
+  if (isAirClearing(ctx)) showCard(ctx, 'radio_set', RADIO_SET_CARD);
+  else ctx.events.emit('log', { text: DEVICE_LINES.radioOnlyMusic, tone: 'eerie' });
   startRadioQuest(ctx);
 }
 
-/** With mast and set both working, somebody answers, and the ferry is sent for. */
+/** Somebody on the mainland has answered, and the ferry is sent for. Follows on the quest of the mast. */
 export function callMainland(ctx: SimContext): void {
   const { state, island } = ctx;
   if (flagSet(state, FLAGS.ferryRecalled)) return;
   state.flags[FLAGS.ferryRecalled] = true;
   state.flags[FLAGS.ferryArrivesAt] = inDaylight(Math.floor(state.clockMinutes) + FERRY_WAIT_MINUTES);
   changeSanity(ctx, SANITY.radio);
-  writeJournal(ctx, 'event', RADIO_CONTACT.title, RADIO_CONTACT.text);
-  showCard(ctx, 'radio_contact', RADIO_CONTACT);
+  // Where there was no dial to turn, the voice has not been heard yet.
+  if (![...claimedCurios(ctx).values()].some((claim) => claim.ground === 'radio')) showCard(ctx, 'radio_contact', RADIO_CONTACT);
   const ramp = devicesOfKind(ctx, 'ferry_ramp')[0];
   if (!ramp) return;
   const slots = worldSlots(ctx);
@@ -82,7 +66,8 @@ export function callMainland(ctx: SimContext): void {
     title: FERRY_QUEST.title, description: fill(FERRY_QUEST.description, slots), done: FERRY_QUEST.done,
     steps: [
       { id: 'wait', siteId: null, objective: objective('survive_until', FERRY_QUEST.objectives[0], { targetId: ferryArrivalMinute(ctx) }) },
-      { id: 'ramp', siteId: island.landmarks.ferryDock, objective: objective('use_device', fill(FERRY_QUEST.objectives[1], slots), { targetId: ramp.id }) },
+      { id: 'hold', siteId: island.landmarks.ferryDock, objective: objective('use_device', fill(FERRY_QUEST.objectives[1], slots), { count: DOCK_WATCH_MINUTES }) },
+      { id: 'ramp', siteId: island.landmarks.ferryDock, objective: objective('use_device', fill(FERRY_QUEST.objectives[2], slots), { targetId: ramp.id }) },
     ],
   }));
 }
@@ -100,11 +85,47 @@ function inDaylight(minute: number): number {
   return minuteOfDay >= DUSK_MINUTE - MINUTES_PER_HOUR ? dayStart + MINUTES_PER_DAY + MORNING_TIDE : minute;
 }
 
-/** Brings the boat in when it is due. */
-export function checkFerry(ctx: SimContext): void {
+/** Has the boat stand off when she is due, and brings her in when the dock has been kept for long enough. */
+export function tendFerry(ctx: SimContext, minutes: number): void {
   const { state } = ctx;
   if (!flagSet(state, FLAGS.ferryRecalled) || flagSet(state, FLAGS.ferryArrived) || state.clockMinutes < ferryArrivalMinute(ctx)) return;
-  state.flags[FLAGS.ferryArrived] = true;
-  writeJournal(ctx, 'event', FERRY_ARRIVES.title, fill(FERRY_ARRIVES.text, worldSlots(ctx)));
-  showCard(ctx, 'ferry_arrives', FERRY_ARRIVES);
+  if (!flagSet(state, STANDS_OFF_FLAG)) {
+    state.flags[STANDS_OFF_FLAG] = true;
+    tell(ctx, 'ferry_stands_off', FERRY_STANDS_OFF);
+  }
+  if (isAtSite(ctx, ctx.island.landmarks.ferryDock)) keepTheDock(ctx, minutes);
+}
+
+/** Only time spent at the dock counts. They come for it twice: at the beginning, and when it is half over. */
+function keepTheDock(ctx: SimContext, minutes: number): void {
+  const { flags } = ctx.state;
+  const before = flagNumber(ctx.state, DOCK_WATCH_FLAG);
+  // Whoever arrives and at once lets hours go by has not been keeping watch.
+  const after = Math.min(DOCK_WATCH_MINUTES, before + Math.min(minutes, LONGEST_TICK_AT_THE_DOCK));
+  flags[DOCK_WATCH_FLAG] = after;
+  if (before === 0) tell(ctx, 'dock_watch', DOCK_WATCH_BEGINS);
+  const halfway = DOCK_WATCH_MINUTES / 2;
+  if (before === 0 || (before < halfway && after >= halfway)) bringOut(ctx, 'fogwalker', DOCK_ATTACKERS);
+  const quest = findQuest(ctx, 'main:ferry');
+  if (quest) setStepProgress(ctx, quest, 'hold', after);
+  if (after >= DOCK_WATCH_MINUTES) bringHerIn(ctx);
+}
+
+function bringHerIn(ctx: SimContext): void {
+  ctx.state.flags[FLAGS.ferryArrived] = true;
+  tell(ctx, 'ferry_arrives', FERRY_ARRIVES);
+}
+
+function tell(ctx: SimContext, id: string, card: StoryCard): void {
+  writeJournal(ctx, 'event', fill(card.title, worldSlots(ctx)), fill(card.text, worldSlots(ctx)));
+  showCard(ctx, id, card);
+}
+
+/** For the debug tools: the hour on the dock, over in a moment. */
+export function finishDockWatch(ctx: SimContext): void {
+  if (flagSet(ctx.state, FLAGS.ferryArrived)) return;
+  Object.assign(ctx.state.flags, { [STANDS_OFF_FLAG]: true, [DOCK_WATCH_FLAG]: DOCK_WATCH_MINUTES });
+  const quest = findQuest(ctx, 'main:ferry');
+  if (quest) setStepProgress(ctx, quest, 'hold', DOCK_WATCH_MINUTES);
+  bringHerIn(ctx);
 }

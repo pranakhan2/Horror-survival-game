@@ -81,6 +81,7 @@ function omen(kind: Omen['kind'], x: number, y: number, intensity: Omen['intensi
 /** One of each kind, as the simulation would stage it. */
 export const SAMPLE_OMENS: Readonly<Record<string, Fire>> = {
   'figure in the fog': omen('figure_in_fog', 7, -8),
+  'figure in the fog, unreal': send('omen', { kind: 'figure_in_fog', tile: { x: 7, y: -8 }, towards: null, intensity: 'faint', unreal: true }),
   'crossing (sharp)': omen('crossing', -5, -8, 'sharp', { x: 5, y: -8 }),
   'watcher at a window (sharp)': omen('watcher_at_window', -6, -3, 'sharp'),
   'shape in the water': omen('shape_in_water', -5, 2, 'faint', { x: -5, y: 8 }),

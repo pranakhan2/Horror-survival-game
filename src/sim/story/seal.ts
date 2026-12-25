@@ -100,7 +100,10 @@ export function prepareRite(ctx: SimContext): void {
   if (isForeseen) changeSanity(ctx, SANITY.riteForeseen);
   else learnNext(ctx, 'spoiling');
   const quest = findQuest(ctx, 'main:seal');
-  if (quest) setStepProgress(ctx, quest, 'rite', 1);
+  if (!quest) return;
+  // What it needed has been used up, and must not be asked for again.
+  for (const { item, quantity } of needs) setStepProgress(ctx, quest, `need_${item}`, quantity);
+  setStepProgress(ctx, quest, 'rite', 1);
 }
 
 /** Keeps the last quest's count of pages in step with what has been found. */

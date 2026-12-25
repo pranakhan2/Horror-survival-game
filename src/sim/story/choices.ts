@@ -3,32 +3,39 @@
  * offer where he stands, and what comes of it.
  */
 import { CHOICE_LABELS, CHOICE_REFUSALS, DEVICE_LINES, HIEROPHANT_STANDS, SHRINE_CLEANSED, SHRINE_ROBBED } from '../../content/text/storyText';
+import { GATE_CHOICES, NAMED, NAMED_TITLE, NAME_IT_DESCRIPTION, NAME_IT_LABEL } from '../../content/story/actThree';
 import type { ItemStack } from '../../content/defs';
 import type { DeviceSpot } from '../../world/types';
 import type { SimContext } from '../context';
-import { spawnMonster } from '../gameplay/monsters';
+import { spawnMonster, vanishQuietly } from '../gameplay/monsters';
 import { hasItems } from '../inventory';
 import { livingMonsters } from '../queries';
+import { dealOf } from './deal';
 import { activate, hierophantBars, isActivated, isHierophantAlive } from './deviceState';
 import { IntentResult, OK, changeSanity, giveItems, refuse, takeFromPack } from './effects';
+import { chooseAtEncounter, encounterChoices } from './encounters';
 import { endAsEscape, endAsSeal, endAsSea } from './endings';
 import { FLAGS, flagFor, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
 import { showCard } from './cards';
 import { fill, siteName } from './phrases';
 import { deviceById, isWithinReach, siteById } from './places';
-import { assembleSeal, assemblyRefusal } from './seal';
+import { assembleSeal, assemblyRefusal, prepareRite, riteRefusal } from './seal';
+import type { StoryChoice } from './scenes/choosing';
+import { allHold } from './scenes/conditions';
+import { carryOut } from './scenes/effects';
+import { setMark } from './scenes/marks';
+import { sceneSlots } from './scenes/sceneSlots';
+import { isBelieved } from './truth/beliefs';
 import { household } from './survivors';
-import { chapterQuest } from './chapters/index';
+import { chooseAtCurio, examineChoices } from './chapters/examine';
+import { chooseAtGuardian, guardianChoices } from './chapters/guardians';
+import { chapterQuest } from './chapters/progress';
 import { chapterLayouts } from './chapters/layout';
 import { nextShrine } from './chapters/steps';
 import { DEVICE_REACH, JOIN_THE_FOG_SANITY, SANITY } from './tuning';
 
-export interface StoryChoice {
-  id: string;
-  label: string;
-  description: string;
-}
+export type { StoryChoice };
 type ChoiceId = keyof typeof CHOICE_LABELS;
 
 /** What closes a shrine: a ward ready made, or the makings of one. */
@@ -38,14 +45,18 @@ const CLEANSING_KITS: readonly (readonly ItemStack[])[] = [
 
 /** The decisions open to the player at the device they last used and are still beside. Empty when there are none. */
 export function availableStoryChoices(ctx: SimContext): StoryChoice[] {
-  return openChoices(ctx).map((id) => ({ id, ...CHOICE_LABELS[id] }));
+  if (ctx.state.combat || ctx.state.ending) return [];
+  // What stands before the player comes first; then whoever he has met; then the thing under his hand.
+  for (const pressing of [guardianChoices(ctx), encounterChoices(ctx)]) if (pressing.length > 0) return pressing;
+  const device = activeDevice(ctx);
+  if (!device) return [];
+  if (device.kind === 'curio') return examineChoices(ctx, device);
+  return [...openChoices(ctx, device).map((id) => ({ id, ...CHOICE_LABELS[id] })), ...(device.kind === 'ritual_altar' ? gateChoices(ctx) : [])];
 }
 
-function openChoices(ctx: SimContext): ChoiceId[] {
-  const device = activeDevice(ctx);
-  if (!device || ctx.state.combat || ctx.state.ending) return [];
+function openChoices(ctx: SimContext, device: DeviceSpot): ChoiceId[] {
   const possible: Partial<Record<DeviceSpot['kind'], readonly ChoiceId[]>> = {
-    uncle_desk: ['assemble_seal'],
+    uncle_desk: ['prepare_rite', 'assemble_seal'],
     ritual_altar: ['perform_ritual', 'face_hierophant', 'accept_fog'],
     ferry_ramp: ['leave_with_residents', 'leave_alone'],
     shrine: ['cleanse_shrine', 'take_offering'],
@@ -55,7 +66,16 @@ function openChoices(ctx: SimContext): ChoiceId[] {
 
 /** Carries out one of the choices on offer. */
 export function chooseStoryChoice(ctx: SimContext, id: string): IntentResult {
+  if (id.startsWith('guardian:')) return chooseAtGuardian(ctx, id);
+  if (id.startsWith('encounter:')) return chooseAtEncounter(ctx, id);
+  if (id.startsWith('puzzle:') || id.startsWith('examine:')) {
+    const curio = activeDevice(ctx);
+    return curio?.kind === 'curio' ? chooseAtCurio(ctx, curio, id) : refuse(CHOICE_REFUSALS.notHere);
+  }
+  if (id.startsWith(GATE_PREFIX)) return shutTheGate(ctx, id.slice(GATE_PREFIX.length));
   switch (id) {
+    case NAME_IT: return nameIt(ctx);
+    case 'prepare_rite': return attempt(ctx, 'prepare_rite', 'uncle_desk', () => prepareRite(ctx));
     case 'assemble_seal': return attempt(ctx, 'assemble_seal', 'uncle_desk', () => assembleSeal(ctx));
     case 'perform_ritual': return performRitual(ctx);
     case 'face_hierophant': return faceHierophant(ctx);
@@ -74,6 +94,43 @@ export function performRitual(ctx: SimContext): IntentResult {
     if (isHierophantAlive(ctx)) takeFromPack(ctx, [{ item: 'salt_ward', quantity: 1 }]);
     activate(ctx, altar);
     endAsSeal(ctx);
+  });
+}
+
+const GATE_PREFIX = 'gate:';
+const NAME_IT = 'name_it';
+
+/** The ways of shutting the gate that this island, and what the player has made of it, have opened. */
+function gateChoices(ctx: SimContext): StoryChoice[] {
+  if (!flagSet(ctx.state, FLAGS.sealAssembled)) return [];
+  const slots = sceneSlots(ctx);
+  if (isHierophantAlive(ctx) && isBelieved(ctx, 'fate')) return [{ id: NAME_IT, label: fill(NAME_IT_LABEL, slots), description: NAME_IT_DESCRIPTION }];
+  if (hierophantBars(ctx)) return [];
+  return GATE_CHOICES.filter(({ when }) => allHold(ctx, when))
+    .map(({ id, label, description }) => ({ id: `${GATE_PREFIX}${id}`, label: fill(label, slots), description: fill(description, slots) }));
+}
+
+/** Shuts the gate in one of those ways. */
+function shutTheGate(ctx: SimContext, id: string): IntentResult {
+  const choice = GATE_CHOICES.find((candidate) => candidate.id === id);
+  if (!choice || !gateChoices(ctx).some((open) => open.id === `${GATE_PREFIX}${id}`)) return refuse(CHOICE_REFUSALS.notHere);
+  return attempt(ctx, 'perform_ritual', 'ritual_altar', (altar) => {
+    if (isHierophantAlive(ctx)) takeFromPack(ctx, [{ item: 'salt_ward', quantity: 1 }]);
+    carryOut(ctx, choice.effects);
+    activate(ctx, altar);
+    endAsSeal(ctx, choice);
+  });
+}
+
+/** Tells what is in the gate what became of the man whose robe it wears; it goes, and nobody need be hurt. */
+function nameIt(ctx: SimContext): IntentResult {
+  if (!isBelieved(ctx, 'fate')) return refuse(CHOICE_REFUSALS.notHere);
+  return attempt(ctx, 'face_hierophant', 'ritual_altar', () => {
+    showCard(ctx, 'named', { title: NAMED_TITLE, text: NAMED[dealOf(ctx).truth.fate] }, sceneSlots(ctx));
+    setMark(ctx, 'named_the_hierophant');
+    for (const monster of livingMonsters(ctx.state)) {
+      if (monster.kind === 'unraveled' && !monster.isHallucination) vanishQuietly(ctx, monster);
+    }
   });
 }
 
@@ -141,6 +198,7 @@ function refusalFor(ctx: SimContext, id: ChoiceId, device: DeviceSpot): string |
   const { state } = ctx;
   const hasSeal = flagSet(state, FLAGS.sealAssembled);
   switch (id) {
+    case 'prepare_rite': return riteRefusal(ctx);
     case 'assemble_seal': return assemblyRefusal(ctx);
     case 'perform_ritual':
       if (!hasSeal) return CHOICE_REFUSALS.seal;

@@ -84,6 +84,7 @@ export const GATE_CHOICES: readonly GateChoice[] = [
 /** Speaking to what is in the gate, once the player knows what it is. It leaves the way to the altar clear. */
 export const NAME_IT_LABEL = "Tell it what became of {hierophant}";
 export const NAME_IT_DESCRIPTION = "You have worked it out, and it may not know. It could save you a fight, or a ward.";
+export const NAMED_TITLE = "Its own name";
 export const NAMED: Record<FateId, string> = {
   gate: "'{hierophant},' you say. 'It's all right. You can stop holding it now. I've got the other end.' The light draws itself together, bit by bit, till it's the size of a man. He looks at his hands. He says a number, in the four hundred thousands, and then, 'Is that somebody?' You tell him that it is. He sits down in the wet grass like a child who has been told that he needn't walk any further. And he's gone, and the way to the altar's clear.",
   drowned: "'{hierophant}'s dead,' you say to it. 'He was buried on the Wednesday. You've got his robe on.' It stops. It looks down at the sleeves, and turns them over. You'd thought it would be angry. It takes off the robe, over whatever it has instead of a head, and folds it, badly, as something would that had only ever seen it done. It lays it down at your feet. Then there's nothing there to be angry, and the way is clear.",

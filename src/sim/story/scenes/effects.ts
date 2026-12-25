@@ -1,5 +1,6 @@
 /** Carries out what comes of a scene. */
 import type { Answer, Effect } from '../../../content/story/sceneTypes';
+import type { MonsterKind } from '../../../content/ids';
 import { distance } from '../../../core/grid';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
@@ -70,7 +71,8 @@ function befall(ctx: SimContext, effect: Extract<Effect, { who: unknown }>, targ
   }
 }
 
-function bringOut(ctx: SimContext, monster: Extract<Effect, { does: 'attack' }>['monster'], count: number): void {
+/** Something comes out of the fog near the player; at least one, whatever the difficulty. */
+export function bringOut(ctx: SimContext, monster: MonsterKind, count: number): void {
   const wanted = Math.max(1, Math.round(count * difficultyOf(ctx.state).threatPressure));
   for (let i = 0; i < wanted; i++) {
     const tile = randomTileAround(ctx, ctx.rng, ctx.state.player.tile, GUARDIAN_DISTANCE);

@@ -127,6 +127,8 @@ export interface PlayOptions {
   pan?: number;
   /** Moves a tuned sound to agree with the music. */
   transposeSemitones?: number;
+  /** Heard in the head and not in the world: no echo, and no walls or weather between. */
+  isInTheMind?: boolean;
 }
 
 const MOST_EFFECT_VOICES = 24;
@@ -154,11 +156,12 @@ export class EffectPlayer {
   /** Plays a sound, unless it has only just been played or there is no room for it. */
   play(name: SoundName, options: PlayOptions = {}): void {
     const { perform, level, reverb, bus, priority, shortestGapSeconds, duckMusic } = SOUNDS[name];
+    const isInTheMind = options.isInTheMind ?? false;
     const delaySeconds = SCHEDULING_MARGIN_SECONDS + (options.delaySeconds ?? 0);
     const startTime = this.context.currentTime + delaySeconds;
     if (Math.abs(startTime - (this.lastPlayedAt.get(name) ?? -Infinity)) < shortestGapSeconds) return;
     const started = this.pool.start({
-      perform, startTime, reverb, priority, bus: this.mixer.bus(bus), level: level * (options.loudness ?? 1), pan: options.pan ?? 0,
+      perform, startTime, priority, reverb: isInTheMind ? 0 : reverb, bus: this.mixer.bus(isInTheMind ? 'effects' : bus), level: level * (options.loudness ?? 1), pan: options.pan ?? 0,
       transposeCents: (options.transposeSemitones ?? 0) * CENTS_PER_SEMITONE,
     });
     if (!started) return;

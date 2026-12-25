@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { GridPoint } from '../../core/grid';
 import type { Omen } from '../../sim/events';
+import { SEA_LEVEL } from '../../world/types';
 import type { AnimatedModel, ModelLibrary } from '../api';
 import { PALETTE } from '../palette';
 import type { Atmosphere } from './atmosphere';
@@ -30,6 +31,13 @@ const FIGURE_LOOK: Record<Intensity, { opacity: number; fogPiercing: number }> =
   sharp: { opacity: 0.92, fogPiercing: 0.42 },
 };
 
+/**
+ * The figure that is only in the player's mind: the uncle, who is dead. Everything about it is
+ * slightly too plain. It is pale, the fog does not take it, and it lets the player come almost within
+ * reach before it is, from one moment to the next, not there. It gives up waiting after `stand` seconds.
+ */
+const UNCLE = { seed: 7, stature: 1.06, appear: 0.6, stand: 16, fade: 1.6, shyness: 2.3, opacity: 0.94, fogPiercing: 0.5 };
+
 /** Something running: tiles per second, and how long it may take, in seconds. */
 const RUNNER = { speed: 11.5, briefest: 0.5, longest: 0.95, size: 1.2, stretch: 1.3, stoop: 0.86, strideRate: 2.3 };
 const RUNNER_LOOK: Record<Intensity, { opacity: number; fogPiercing: number }> = {
@@ -43,8 +51,13 @@ const STIRRED_FOG_COUNT = 12;
 const STIRRED_FOG_SECONDS = 1.7;
 
 const WATCHER = { appear: 0.5, stay: 2.1, vanish: 0.12 };
-/** The nearest window within this many tiles is used. */
-const WINDOW_REACH = 9;
+/** The nearest window in view within this many tiles is used, or failing that the nearest doorway. */
+const WATCHER_REACH = 12;
+/** Whoever stands in a doorway for want of a window: paler than a man, dimmer than the unreal figure. */
+const DOORWAY_LOOK: Record<Intensity, { opacity: number; fogPiercing: number }> = {
+  faint: { opacity: 0.6, fogPiercing: 0.2 },
+  sharp: { opacity: 0.92, fogPiercing: 0.4 },
+};
 
 const SWIMMER = { seconds: 6.5, fadeShare: 0.2, wanderWithoutGoal: 7 };
 
@@ -68,6 +81,7 @@ interface OmenFrame {
   viewAway: THREE.Vector2;
   lampStrength: number;
   sprites: BillboardBatch;
+  isOnScreen: (place: THREE.Vector3) => boolean;
 }
 
 export class Omens {
@@ -77,7 +91,7 @@ export class Omens {
   private readonly swimmer: WaterShadow;
   private readonly figures = new Map<string, Silhouette>();
   /** How the last frame was seen and lit; a watcher needs a window that faces the camera. */
-  private readonly lastFrame = { viewAway: new THREE.Vector2(0, -1), lampStrength: 0 };
+  private readonly lastFrame = { viewAway: new THREE.Vector2(0, -1), lampStrength: 0, isOnScreen: (_place: THREE.Vector3): boolean => true };
 
   constructor(
     private readonly models: ModelLibrary, private readonly ground: HeightField, private readonly atmosphere: Atmosphere,
@@ -89,9 +103,10 @@ export class Omens {
   }
 
   /** Begins an omen, cutting short any other of its kind. Kinds that are only heard do nothing here. */
-  show({ kind, tile, towards, intensity }: Omen): void {
+  show(omen: Omen): void {
+    const { kind, tile } = omen;
     if (!tile) return;
-    const scene = this.stage(kind, tile, towards, intensity);
+    const scene = this.stage(omen, tile);
     if (!scene) return;
     this.scenes.get(kind)?.end();
     this.scenes.set(kind, scene);
@@ -100,6 +115,7 @@ export class Omens {
   update(deltaSeconds: number, frame: OmenFrame): void {
     this.lastFrame.viewAway.copy(frame.viewAway);
     this.lastFrame.lampStrength = frame.lampStrength;
+    this.lastFrame.isOnScreen = frame.isOnScreen;
     for (const [kind, scene] of this.scenes) {
       scene.age += deltaSeconds;
       if (scene.update(scene.age, frame)) continue;
@@ -114,9 +130,9 @@ export class Omens {
     for (const figure of this.figures.values()) figure.dispose();
   }
 
-  private stage(kind: Omen['kind'], tile: GridPoint, towards: GridPoint | null, intensity: Intensity): Scene | null {
+  private stage({ kind, towards, intensity, unreal }: Omen, tile: GridPoint): Scene | null {
     switch (kind) {
-      case 'figure_in_fog': return this.figureInFog(tile, intensity);
+      case 'figure_in_fog': return unreal ? this.uncle(tile) : this.figureInFog(tile, intensity);
       case 'crossing': return this.crossing(tile, towards, intensity);
       case 'watcher_at_window': return this.watcherAtWindow(tile, intensity);
       case 'shape_in_water': return this.shapeInWater(tile, towards, intensity);
@@ -157,6 +173,30 @@ export class Omens {
         presence = isDiscovered ? Math.min(wanted, presence - elapsed / FLEE_SECONDS) : wanted;
         figure.show(look.opacity * Math.max(0, presence), look.fogPiercing);
         return isDiscovered ? presence > 0 : age < standsUntil + FIGURE.fade;
+      },
+      end: () => figure.show(0, 0),
+    };
+  }
+
+  private uncle(tile: GridPoint): Scene {
+    const figure = this.silhouette('uncle', () => this.models.createSurvivor(UNCLE.seed), UNCLE_COLOUR);
+    // In a doorway he stands on the step, or the shut door would hide him; on the water, he stands on the water.
+    const place = this.buildings.doorwayAt(tile)?.position ?? this.standingPlace(tile);
+    place.y = Math.max(place.y, SEA_LEVEL);
+    figure.root.position.copy(place);
+    figure.root.scale.setScalar(UNCLE.stature);
+    figure.pose('idle', 0);
+    let hasGone = false;
+    return {
+      age: 0,
+      update: (age, { focus }) => {
+        const [x, z] = [focus.x - place.x, focus.z - place.z];
+        hasGone ||= Math.hypot(x, z) < UNCLE.shyness;
+        // He does not stir, yet he is always facing the player.
+        figure.root.rotation.y = Math.atan2(x, z);
+        const presence = smoothstep(0, UNCLE.appear, age) * (1 - smoothstep(UNCLE.stand, UNCLE.stand + UNCLE.fade, age));
+        figure.show(hasGone ? 0 : UNCLE.opacity * presence, UNCLE.fogPiercing);
+        return !hasGone && age < UNCLE.stand + UNCLE.fade;
       },
       end: () => figure.show(0, 0),
     };
@@ -229,19 +269,39 @@ export class Omens {
   }
 
   private watcherAtWindow(tile: GridPoint, intensity: Intensity): Scene | null {
-    const pane = this.buildings.windowNear(tile.x + 0.5, tile.y + 0.5, WINDOW_REACH, this.lastFrame.viewAway);
-    if (!pane) return null;
+    const { viewAway, isOnScreen } = this.lastFrame;
+    const pane = this.buildings.windowNear(tile.x + 0.5, tile.y + 0.5, WATCHER_REACH, viewAway, isOnScreen);
+    if (!pane) return this.watcherInDoorway(tile, intensity);
     this.watcher.standAt(pane.position, pane.outward, pane.isLit ? this.lastFrame.lampStrength : 0);
-    const goesAt = WATCHER.appear + WATCHER.stay;
     const strongest = intensity === 'sharp' ? 1 : 0.7;
     return {
       age: 0,
       update: (age) => {
         // It comes up slowly out of the dark, and then between one blink and the next it is not there.
-        this.watcher.setOpacity(strongest * smoothstep(0, WATCHER.appear, age) * (1 - smoothstep(goesAt, goesAt + WATCHER.vanish, age)));
-        return age < goesAt + WATCHER.vanish;
+        this.watcher.setOpacity(strongest * watcherPresence(age));
+        return age < WATCHER_SECONDS;
       },
       end: () => this.watcher.setOpacity(0),
+    };
+  }
+
+  /** With no window to look out of, it stands at the nearest door. */
+  private watcherInDoorway(tile: GridPoint, intensity: Intensity): Scene | null {
+    const { viewAway, isOnScreen } = this.lastFrame;
+    const doorway = this.buildings.doorwayNear(tile.x + 0.5, tile.y + 0.5, WATCHER_REACH, viewAway, isOnScreen);
+    if (!doorway) return null;
+    const figure = this.silhouette('doorway', () => this.models.createSurvivor(FIGURE.seed), DOORWAY_COLOUR);
+    const look = DOORWAY_LOOK[intensity];
+    figure.root.position.copy(doorway.position);
+    figure.root.rotation.y = Math.atan2(doorway.outward.x, doorway.outward.z);
+    figure.pose('idle', 0);
+    return {
+      age: 0,
+      update: (age) => {
+        figure.show(look.opacity * watcherPresence(age), look.fogPiercing);
+        return age < WATCHER_SECONDS;
+      },
+      end: () => figure.show(0, 0),
     };
   }
 
@@ -300,10 +360,10 @@ export class Omens {
   }
 
   /** Built on first use, then kept for the next time. */
-  private silhouette(role: 'figure' | 'runner', create: () => AnimatedModel): Silhouette {
+  private silhouette(role: 'figure' | 'runner' | 'uncle' | 'doorway', create: () => AnimatedModel, paleColour?: THREE.Color): Silhouette {
     let silhouette = this.figures.get(role);
     if (!silhouette) {
-      silhouette = new Silhouette(create(), this.atmosphere);
+      silhouette = new Silhouette(create(), this.atmosphere, paleColour);
       this.figures.set(role, silhouette);
       this.group.add(silhouette.root);
     }
@@ -315,9 +375,18 @@ export class Omens {
   }
 }
 
+const UNCLE_COLOUR = new THREE.Color(PALETTE.monsterPale).multiplyScalar(0.8);
+const DOORWAY_COLOUR = new THREE.Color(PALETTE.monsterPale).multiplyScalar(0.55);
 const SMEAR_COLOUR = new THREE.Color(PALETTE.monsterDark).multiplyScalar(0.3);
 const STIRRED_FOG_COLOUR = new THREE.Color(PALETTE.foam);
 const BIRD_COLOUR = new THREE.Color(PALETTE.monsterDark);
+
+const WATCHER_SECONDS = WATCHER.appear + WATCHER.stay + WATCHER.vanish;
+
+/** 0..1 over the time a watcher is there. */
+function watcherPresence(age: number): number {
+  return smoothstep(0, WATCHER.appear, age) * (1 - smoothstep(WATCHER_SECONDS - WATCHER.vanish, WATCHER_SECONDS, age));
+}
 
 function brightnessAt(age: number): number {
   const next = LAMP_DIP.findIndex(([time]) => time > age);

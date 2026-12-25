@@ -4,6 +4,7 @@
  * nearest the camera drop to waist height (see the cutaway in atmosphere.ts).
  */
 import * as THREE from 'three';
+import type { GridPoint } from '../../core/grid';
 import type { Building, BuildingKind, IslandData } from '../../world/types';
 import { PALETTE } from '../palette';
 import type { ModelLibrary } from '../api';
@@ -49,6 +50,15 @@ interface Pane {
   outward: THREE.Vector3;
   isLit: boolean;
 }
+
+/** Where someone would stand who had just come out of a front door. */
+interface Doorway {
+  position: THREE.Vector3;
+  outward: THREE.Vector3;
+}
+
+/** How far from the middle of the doorway's tile that is, in tiles: just clear of the closed door. */
+const DOORSTEP_DISTANCE = 0.75;
 
 export class Buildings {
   readonly group = new THREE.Group();
@@ -129,20 +139,47 @@ export class Buildings {
   }
 
   /**
-   * The window nearest to a point that faces the camera and has not been boarded, or null
-   * when there is none within `reach` tiles.
+   * The window nearest to a point that faces the camera, is on screen and has not been boarded,
+   * whichever building it belongs to, or null when there is none within `reach` tiles.
    */
-  windowNear(x: number, y: number, reach: number, viewAway: THREE.Vector2): Pane | null {
+  windowNear(x: number, y: number, reach: number, viewAway: THREE.Vector2, isOnScreen: (place: THREE.Vector3) => boolean): Pane | null {
     let nearest: Pane | null = null;
     let nearestDistance = reach;
     for (const pane of this.panes) {
-      const facesCamera = -(pane.outward.x * viewAway.x + pane.outward.z * viewAway.y) > 0.3;
       const distance = Math.hypot(pane.position.x - x, pane.position.z - y);
-      if (!facesCamera || distance >= nearestDistance || this.fortifications.get(pane.buildingId)?.hasBoardedWindows) continue;
+      if (distance >= nearestDistance || !facesCamera(pane.outward, viewAway) || !isOnScreen(pane.position)) continue;
+      if (this.fortifications.get(pane.buildingId)?.hasBoardedWindows) continue;
       nearest = pane;
       nearestDistance = distance;
     }
     return nearest;
+  }
+
+  /**
+   * The nearest front door within `reach` tiles, seen from outside: one that faces the camera and is
+   * on screen if there is one, or else simply the nearest.
+   */
+  doorwayNear(x: number, y: number, reach: number, viewAway: THREE.Vector2, isOnScreen: (place: THREE.Vector3) => boolean): Doorway | null {
+    const doorways = this.island.buildings.map((building) => this.doorwayOf(building))
+      .map((doorway) => ({ doorway, distance: Math.hypot(doorway.position.x - x, doorway.position.z - y) }))
+      .filter(({ distance }) => distance < reach)
+      .sort((a, b) => a.distance - b.distance);
+    const inView = doorways.find(({ doorway }) => facesCamera(doorway.outward, viewAway) && isOnScreen(doorway.position));
+    return (inView ?? doorways[0])?.doorway ?? null;
+  }
+
+  /** The front door that fills a tile, or null when it is not a doorway. */
+  doorwayAt(tile: GridPoint): Doorway | null {
+    const building = this.island.buildings.find(({ door }) => door.x === tile.x && door.y === tile.y);
+    return building ? this.doorwayOf(building) : null;
+  }
+
+  private doorwayOf(building: Building): Doorway {
+    const { door, footprint } = building;
+    const outward = outwardFrom(building, new THREE.Vector3(door.x + 0.5 - footprint.x, 0, door.y + 0.5 - footprint.y));
+    const x = door.x + 0.5 + outward.x * DOORSTEP_DISTANCE;
+    const y = door.y + 0.5 + outward.z * DOORSTEP_DISTANCE;
+    return { position: new THREE.Vector3(x, this.ground.surfaceAt(x, y), y), outward };
   }
 
   /** Bangs the nearest front door within a few tiles of a point. */
@@ -235,6 +272,11 @@ function windowLamp(building: Building, localPoint: THREE.Vector3, floor: number
     size: 'window',
     windowOfBuilding: building.id,
   };
+}
+
+/** True for a wall turned towards the viewer rather than away. */
+function facesCamera(outward: THREE.Vector3, viewAway: THREE.Vector2): boolean {
+  return -(outward.x * viewAway.x + outward.z * viewAway.y) > 0.3;
 }
 
 /** The way out through whichever wall a point in the building's own space is closest to. */

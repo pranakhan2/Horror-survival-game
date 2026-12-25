@@ -14,6 +14,9 @@ export { getDialogue, chooseDialogueOption } from './dialogue/index';
 
 // Decisions at altars, ramps and shrines: show these as buttons whenever the list is not empty.
 export { availableStoryChoices, chooseStoryChoice, performRitual, acceptTheFog, confirmLeaveIsland } from './choices';
+
+// Whether the story has the player's attention just now, for anything that would otherwise speak up of its own accord.
+export { isStoryBusy } from './pending';
 export type { StoryChoice } from './choices';
 
 // The house
@@ -32,6 +35,8 @@ export {
   debugListQuestTemplates, debugOfferQuest, debugRecruit, debugSetTrust, debugSetTension, debugBuildAll, debugFillStash,
 } from './debugTools';
 export type { DebugCheckpoint, DebugStoryStatus } from './debugTools';
+export { debugStoryTruth, debugListChapterVariants, debugSetChapterVariant, debugListEncounters, debugTriggerEncounter } from './debugTruth';
+export type { DebugStoryTruth } from './debugTruth';
 
 // Reading
 export { currentObjective } from './quests/engine';

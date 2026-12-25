@@ -170,6 +170,12 @@ export function createWorldView(
     postProcessing.resize(frameStatistics.pixelWidth, frameStatistics.pixelHeight, resolution.scale);
   };
 
+  const screenPlace = new THREE.Vector3();
+  const isOnScreen = (place: THREE.Vector3): boolean => {
+    screenPlace.copy(place).project(rig.camera);
+    return Math.abs(screenPlace.x) < 1 && Math.abs(screenPlace.y) < 1;
+  };
+
   const view: MeasurableWorldView = {
     frameStatistics,
 
@@ -195,7 +201,7 @@ export function createWorldView(
       fogBanks?.update(time, rig.focus);
 
       sprites.begin();
-      omens.update(step, { focus: rig.focus, viewAway: rig.viewAway, lampStrength, sprites });
+      omens.update(step, { focus: rig.focus, viewAway: rig.viewAway, lampStrength, sprites, isOnScreen });
       lamps.update(time, lampStrength, rig.focus, insideBuildingId, sprites, lights);
       interactables.update(time, step, rig.focus, insideBuildingId, sprites);
       entities.update(entityViews, conditions, time, step, rig.focus, reach, sprites, lights);

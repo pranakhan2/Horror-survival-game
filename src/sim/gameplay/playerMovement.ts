@@ -5,7 +5,7 @@
 import { GridPoint, NEIGHBOUR_STEPS, chebyshevDistance, distance, facingAngle, inBounds, sameTile, tileIndex } from '../../core/grid';
 import type { SimContext } from '../context';
 import { closedInnerDoorAt } from '../queries';
-import { PLAYER_WALK_SPEED } from '../types';
+import { PLAYER_RUN_SPEED, PLAYER_WALK_SPEED } from '../types';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { useContainer } from './containers';
 import { onPlayerSteppedFrom } from './discovery';
@@ -75,11 +75,21 @@ export function updatePlayerMovement(context: SimContext, seconds: number): void
   const { player } = context.state;
   if (player.path.length === 0) return;
   openDoorAhead(context);
-  advanceAlongPath(context, player, seconds, PLAYER_WALK_SPEED, (previous) => {
+  advanceAlongPath(context, player, seconds, playerPace(context), (previous) => {
     onPlayerSteppedFrom(context, previous);
     openDoorAhead(context);
   });
   if (player.path.length === 0) finishWalk(context);
+}
+
+/** Whether something real has noticed the player and is coming: the one time he runs. */
+export function isPlayerRunning(context: SimContext): boolean {
+  return context.state.monsters.some((monster) => monster.mood === 'stalking' && !monster.isHallucination);
+}
+
+/** He walks unless he has something to run from. */
+function playerPace(context: SimContext): number {
+  return isPlayerRunning(context) ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
 }
 
 /** Drops any pending interaction or door, without touching the path. */

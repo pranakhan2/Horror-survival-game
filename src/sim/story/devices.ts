@@ -16,14 +16,15 @@ import { examineCurio } from './curios';
 import { shrineOutOfOrder } from './choices';
 import { activate, isActivated, isHierophantAlive } from './deviceState';
 import { changeSanity, takeFromPack } from './effects';
-import { callMainland, hasRadioSet, startRadioQuest } from './ferry';
-import { FLAGS, flagSet } from './flags';
+import { hasRadioSet, isAirClearing, startRadioQuest } from './ferry';
+import { FLAGS, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
 import { readUnclesDesk } from './mainStory';
 import { fill, worldSlots } from './phrases';
 import { devicesOfKind } from './places';
 import { findQuest, settleQuest } from './quests/engine';
 import { startStonesQuest } from './runes';
+import { lookThroughDesk } from './scenes/roleScenes';
 import { assemblyRefusal } from './seal';
 import { SANITY } from './tuning';
 
@@ -91,10 +92,10 @@ function lightLamp(ctx: SimContext, lamp: DeviceSpot): void {
 function mendTransmitter(ctx: SimContext, radio: DeviceSpot): void {
   if (isActivated(ctx, radio)) return say(ctx, hasRadioSet(ctx) ? DEVICE_LINES.radioAgain : DEVICE_LINES.radioNeedsSet, 'eerie');
   startRadioQuest(ctx);
+  if (!isAirClearing(ctx)) return say(ctx, DEVICE_LINES.radioOnlyMusic, 'eerie');
   if (!hasPower(ctx, radio.siteId)) return say(ctx, DEVICE_LINES.noPower);
   if (!takeFromPack(ctx, [{ item: 'radio_part', quantity: 1 }])) return say(ctx, DEVICE_LINES.radioNeedsPart);
   activate(ctx, radio);
-  if (hasRadioSet(ctx)) return callMainland(ctx);
   writeJournal(ctx, 'event', TRANSMITTER_WORKS.title, TRANSMITTER_WORKS.text);
   showCard(ctx, 'transmitter_works', TRANSMITTER_WORKS);
 }
@@ -139,6 +140,7 @@ function settleTheRing(ctx: SimContext): void {
 
 function searchDesk(ctx: SimContext, desk: DeviceSpot): void {
   if (isActivated(ctx, desk)) {
+    if (lookThroughDesk(ctx)) return;
     const isJoiningTime = ctx.state.storyteller.mainStoryStage === 'the_choice';
     return say(ctx, (isJoiningTime ? assemblyRefusal(ctx) : null) ?? DEVICE_LINES.deskAgain);
   }
@@ -166,5 +168,6 @@ function standAtRamp(ctx: SimContext, ramp: DeviceSpot): void {
     activate(ctx, ramp);
     return showCard(ctx, 'ferry_ramp', FERRY_ARRIVES);
   }
-  say(ctx, flagSet(ctx.state, FLAGS.ferryRecalled) ? DEVICE_LINES.ferryComing : DEVICE_LINES.ferryGone);
+  if (!flagSet(ctx.state, FLAGS.ferryRecalled)) return say(ctx, DEVICE_LINES.ferryGone);
+  say(ctx, flagNumber(ctx.state, FLAGS.ferryArrivesAt) > ctx.state.clockMinutes ? DEVICE_LINES.ferryComing : DEVICE_LINES.ferryStandsOff);
 }

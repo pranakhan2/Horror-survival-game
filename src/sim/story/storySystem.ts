@@ -5,6 +5,7 @@
 import { BESTIARY } from '../../content/text/bestiaryText';
 import { registerContainerBarrier } from '../containerBarriers';
 import type { SimContext, SimSystem } from '../context';
+import { registerInnerDoorBarrier } from '../innerDoorBarriers';
 import { findMonster } from '../queries';
 import { beginDay } from './base/dawn';
 import { useDevice } from './devices';
@@ -14,11 +15,14 @@ import { FLAGS, flagFor, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
 import { pieceBarredReason } from './chapters/barriers';
 import { onPieceUncovered, tendChapters } from './chapters/index';
-import { checkFerry, onRadioSetBuilt, startRadioQuest } from './ferry';
+import { onInnerDoorOpened } from './cellar';
+import { sealedDoorReason } from './chapters/doors';
+import { lookForEncounter } from './encounters';
+import { tendFerry, onRadioSetBuilt, startRadioQuest } from './ferry';
 import { endFirstFight, expectVisitorAfterDusk, isFirstFightOn, runFirstFight } from './firstFight';
 import { chooseLeadingQuest } from './leadingQuest';
 import { beginStory, enterFamilyHome, onFragmentAcquired, setOutFromHouse, showOpening } from './mainStory';
-import { endBreach, planTheNight, runDueAttack } from './nightAttack';
+import { endBreach, explainTheNight, planTheNight, runDueAttack } from './nightAttack';
 import { readNote } from './notes';
 import { fill, worldSlots } from './phrases';
 import { isPlayerAtBase } from './places';
@@ -31,16 +35,19 @@ import { moveSurvivors } from './survivorMovement';
 import { onSurvivorDied, populateSurvivors, revealMissingNearPlayer } from './survivors';
 import { raiseTension } from './tension';
 import { putPagesAway, takeUpPages } from './trueLine';
+import { dealStory } from './truth/deal';
 import { TENSION } from './tuning';
 
 /** People, conversations, quests, the main story, the base and the storyteller. */
 export const storySystem: SimSystem = {
   populate(ctx) {
     populateSurvivors(ctx);
+    dealStory(ctx);
     beginStory(ctx);
   },
   attach(ctx) {
     registerContainerBarrier(pieceBarredReason);
+    registerInnerDoorBarrier(sealedDoorReason);
     listenToTravels(ctx);
     listenToHandling(ctx);
     listenToViolence(ctx);
@@ -63,12 +70,14 @@ function letTimePass(ctx: SimContext): void {
   ctx.state.flags[FLAGS.lastTickMinute] = now;
   lookAround(ctx);
   checkDeadlines(ctx);
-  checkFerry(ctx);
+  tendFerry(ctx, minutes);
   runDueAttack(ctx);
   endBreach(ctx, false);
   runFirstFight(ctx);
   // The lesson is not to be interrupted.
-  if (!isFirstFightOn(ctx)) directStory(ctx, minutes);
+  if (isFirstFightOn(ctx)) return;
+  lookForEncounter(ctx);
+  directStory(ctx, minutes);
 }
 
 /** Takes stock of where the player is and what he has: steps are finished, and whatever was waiting for him comes out. */
@@ -86,7 +95,7 @@ function listenToTravels(ctx: SimContext): void {
   });
   events.on('siteDiscovered', ({ siteId }) => {
     if (siteId === island.landmarks.standingStones && state.base.established) startStonesQuest(ctx);
-    if (siteId === island.landmarks.radioTower && state.base.established) startRadioQuest(ctx);
+    if (siteId === island.landmarks.radioTower) startRadioQuest(ctx);
   });
   events.on('buildingEntered', ({ buildingId }) => {
     if (buildingId !== island.familyHomeBuildingId) return;
@@ -122,6 +131,7 @@ function listenToHandling(ctx: SimContext): void {
     if (used?.type === 'device') useDevice(ctx, used);
     lookAround(ctx);
   });
+  events.on('innerDoorOpened', ({ innerDoorId }) => onInnerDoorOpened(ctx, innerDoorId));
   events.on('deviceActivated', () => lookAround(ctx));
   events.on('barricadeBuilt', () => refreshAllQuests(ctx));
 }
@@ -177,6 +187,7 @@ function listenToTime(ctx: SimContext): void {
     endBreach(ctx, true);
     endFirstFight(ctx);
     beginDay(ctx, day);
+    explainTheNight(ctx);
     setOutFromHouse(ctx);
     checkFragments(ctx);
     refreshAllQuests(ctx);

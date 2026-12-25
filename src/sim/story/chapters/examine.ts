@@ -134,6 +134,14 @@ function groundOf(ctx: SimContext, claim: CurioClaim): Ground {
   return chapterLayouts(ctx.island).find((layout) => layout.id === claim.ground) ?? radioGround(ctx.island);
 }
 
+/** For the debug tools: the thing is taken as looked at, worked out and decided. */
+export function settleClaim(ctx: SimContext, claim: CurioClaim): void {
+  if (claim.step.puzzle) setMark(ctx, `solved:${claim.step.id}`);
+  const [answer] = claim.step.answers?.filter(({ effects }) => !effects?.some(({ does }) => does === 'attack')) ?? [];
+  if (answer) carryOut(ctx, answer.effects);
+  finish(ctx, claim);
+}
+
 /** For the tests and the debug tools: the choices that solve the puzzle at a step, in order. */
 export function solutionOf(ctx: SimContext, claim: { ground: CurioClaim['ground']; step: ExamineStep }): number[] {
   return claim.step.puzzle ? answerTo(ctx.island.seed, tellingOf(ctx, claim.ground).id, claim.step.id, claim.step.puzzle) : [];

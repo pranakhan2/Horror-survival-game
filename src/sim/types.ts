@@ -30,8 +30,10 @@ export const PLAYER_MAX_HEALTH = 100;
 export const PLAYER_MAX_SANITY = 100;
 export const PLAYER_ACTION_POINTS = 6;
 export const PLAYER_INVENTORY_SLOTS = 20;
-/** Tiles per second on a road while exploring; terrain cost divides this. */
-export const PLAYER_WALK_SPEED = 3.2;
+/** Tiles per second on a road while exploring, at an unhurried walk; terrain cost divides this. */
+export const PLAYER_WALK_SPEED = 2;
+/** Tiles per second on a road when running from something that has noticed the player. */
+export const PLAYER_RUN_SPEED = 3.2;
 /** Tiles around the player that become "explored" on the map. */
 export const EXPLORE_RADIUS = 9;
 

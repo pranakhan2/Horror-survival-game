@@ -52,6 +52,9 @@ export function loudnessAt(distanceTiles: number, farthestLoudness: number): num
   return farthestLoudness + (1 - farthestLoudness) / (1 + beyond);
 }
 
+/** What is only in the mind has hardly any direction, and distance does nothing to it. */
+const PAN_LEFT_IN_THE_MIND = 0.25;
+
 /** Returns a function that performs omens. No stinger is heard twice running. */
 export function createOmenVoice(stage: OmenStage, bearingOf: (tile: GridPoint) => Bearing | null): (omen: Omen) => void {
   let lastStinger = -1;
@@ -63,9 +66,10 @@ export function createOmenVoice(stage: OmenStage, bearingOf: (tile: GridPoint) =
     stage.holdBreath();
   };
 
-  return ({ kind, tile, towards, intensity }) => {
+  return ({ kind, tile, towards, intensity, unreal }) => {
     const { sound, farthestLoudness } = VOICE[kind];
-    const place = placeOf(tile, bearingOf, farthestLoudness);
+    const place: PlayOptions & { pan: number } = placeOf(tile, bearingOf, farthestLoudness);
+    if (unreal) Object.assign(place, { pan: place.pan * PAN_LEFT_IN_THE_MIND, loudness: 1, isInTheMind: true });
     if (intensity === 'sharp') sting({ pan: place.pan * 0.5, loudness: kind === 'door_slams' ? STINGER_UNDER_A_DOOR : 1 });
     if (kind === 'whisper_close') place.pan = Math.random() < 0.5 ? -AT_THE_EAR : AT_THE_EAR;
     stage.play(sound, place);

@@ -3,6 +3,7 @@
  * defence against strength; if the player is there, the attackers come over the wall.
  */
 import type { MonsterKind } from '../../content/ids';
+import { REASONED_ATTACKS } from '../../content/story/reasonedAttacks';
 import { STRUCTURES } from '../../content/structures';
 import type { Rng } from '../../core/rng';
 import { rectCentre } from '../../core/grid';
@@ -23,6 +24,9 @@ import { FLAGS, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
 import { fill, listInProse, worldSlots } from './phrases';
 import { familyHome, isPlayerAtBase, randomTileAround } from './places';
+import { allHold } from './scenes/conditions';
+import { carryOut } from './scenes/effects';
+import { sceneSlots } from './scenes/sceneSlots';
 import { raiseTension } from './tension';
 import { household } from './survivors';
 import {
@@ -179,8 +183,27 @@ function sendAttackers(ctx: SimContext, strength: number): void {
   const slots = worldSlots(ctx);
   const card = rng.pick(NIGHT_ATTACK_TEXT.playerHome);
   state.storyteller.history.push('night_attack:player_home');
+  state.flags[UNEXPLAINED_FLAG] = true;
   writeJournal(ctx, 'event', card.title, fill(card.text, slots));
   announce(ctx, 'night_attack', card.title, fill(card.text, slots));
+}
+
+/** An attack met at home, of which nothing has been said since. */
+const UNEXPLAINED_FLAG = 'story.nightUnexplained';
+const reasonFlag = (id: string): string => `nightReason:${id}`;
+
+/** In the morning, once in a while, there is something to show what they had come for. */
+export function explainTheNight(ctx: SimContext): void {
+  if (!flagSet(ctx.state, UNEXPLAINED_FLAG)) return;
+  delete ctx.state.flags[UNEXPLAINED_FLAG];
+  const open = REASONED_ATTACKS.filter(({ id, when }) => !flagSet(ctx.state, reasonFlag(id)) && allHold(ctx, when));
+  if (open.length === 0) return;
+  const { id, title, text, effects } = ctx.rng.pick(open);
+  ctx.state.flags[reasonFlag(id)] = true;
+  const told = fill(text, sceneSlots(ctx));
+  writeJournal(ctx, 'event', title, told);
+  announce(ctx, 'night_reason', title, told);
+  carryOut(ctx, effects);
 }
 
 /** The door holds again once dawn comes or nobody who came against it is left. */

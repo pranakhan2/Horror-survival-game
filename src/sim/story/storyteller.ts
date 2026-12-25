@@ -2,6 +2,7 @@
  * The game's director. It watches how tense things have been, waits a decent
  * interval, and then lets one thing happen, or pointedly lets nothing happen.
  */
+import { isStoryBusy } from './pending';
 import { FOG_LIFTS_LINE } from '../../content/text/incidentText';
 import { COLLAPSE_ENTRIES } from '../../content/text/storyText';
 import type { SimContext } from '../context';
@@ -36,7 +37,7 @@ export function directStory(ctx: SimContext, minutes: number): void {
     state.flags[FLAGS.nextIncidentAt] = Math.floor(state.clockMinutes) + FIRST_INCIDENT_MINUTES;
     return;
   }
-  if (state.clockMinutes < due) return;
+  if (state.clockMinutes < due || isStoryBusy(state)) return;
   letSomethingHappen(ctx);
   state.storyteller.lastIncidentMinute = Math.floor(state.clockMinutes);
   state.flags[FLAGS.nextIncidentAt] = Math.floor(state.clockMinutes) + nextGap(ctx);

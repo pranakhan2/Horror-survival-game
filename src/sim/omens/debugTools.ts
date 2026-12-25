@@ -20,8 +20,9 @@ export function debugTriggerOmen(context: SimContext, kind: OmenKind): ActionRes
   const { state } = context;
   if (state.combat) return refuse('Omens wait until a fight is over.');
   if (kind === 'footsteps_behind') {
-    pretendToHaveJustStopped(context);
-    if (state.player.path.length > 0) return refuse('Footsteps are heard on stopping. He is stopping now: press it again.');
+    stopPlayer(context);
+    if (state.player.path.length > 0) return triggerAtEndOfStep(context);
+    pretendToHaveWalked(context);
   }
   const omen = perform(context, kind, SHARP_KINDS.includes(kind) ? 'sharp' : 'faint');
   if (!omen) return refuse('Nothing here suits that omen. Try it somewhere else, or facing another way.');
@@ -29,9 +30,22 @@ export function debugTriggerOmen(context: SimContext, kind: OmenKind): ActionRes
   return SUCCESS;
 }
 
-/** Footsteps are only heard by someone who has been walking and halts. */
-function pretendToHaveJustStopped(context: SimContext): void {
-  stopPlayer(context);
+/** Footsteps are heard on halting, so they wait for a player in mid-step to put his foot down. */
+function triggerAtEndOfStep(context: SimContext): ActionResult {
+  const { events, state } = context;
+  const stopWaiting = events.on('playerArrived', () => {
+    if (state.player.path.length > 0) return;
+    stopWaiting();
+    if (state.combat) return;
+    pretendToHaveWalked(context);
+    perform(context, 'footsteps_behind', 'faint');
+  });
+  markDebugUsed(state);
+  return SUCCESS;
+}
+
+/** There must have been a walk for the footsteps to have been in time with. */
+function pretendToHaveWalked(context: SimContext): void {
   note(context.state, 'tilesThisWalk', FEWEST_TILES_IN_STEP);
 }
 

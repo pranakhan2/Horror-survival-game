@@ -1,7 +1,8 @@
 /**
  * Dark shapes in the fog: a creature from the library drawn as a flat silhouette that
  * can fade in and out as a whole. The fog only half covers it, so it still reads as
- * something standing (or running) in front of the grey.
+ * something standing (or running) in front of the grey. One with a colour of its own is
+ * pale instead of dark: a shape that is too clear, rather than one hardly there.
  */
 import * as THREE from 'three';
 import type { AnimatedModel, AnimationName } from '../api';
@@ -15,6 +16,9 @@ const SILHOUETTE_COLOUR = 0x020405;
 const DEPTH_ORDER = 11;
 const COLOUR_ORDER = 12;
 
+/** A pale shape keeps this share of its own colour in the dark, so that it is pale by night as well. */
+const PALE_GLOW = 0.16;
+
 export class Silhouette {
   readonly root: THREE.Object3D;
   private readonly opacity = { value: 0 };
@@ -24,7 +28,7 @@ export class Silhouette {
   private readonly shade: THREE.MeshLambertMaterial;
   private readonly merger = new FigureMerger();
 
-  constructor(private readonly model: AnimatedModel, atmosphere: Atmosphere) {
+  constructor(private readonly model: AnimatedModel, atmosphere: Atmosphere, private readonly paleColour: THREE.Color | null = null) {
     this.root = model.root;
     this.shade = this.createShade(atmosphere);
     this.root.traverse((object) => {
@@ -57,7 +61,8 @@ export class Silhouette {
 
   private createShade(atmosphere: Atmosphere): THREE.MeshLambertMaterial {
     const shade = new THREE.MeshLambertMaterial({
-      color: SILHOUETTE_COLOUR, flatShading: true, transparent: true, depthWrite: false, depthFunc: THREE.EqualDepth,
+      color: this.paleColour ?? SILHOUETTE_COLOUR, emissive: this.paleColour ?? SILHOUETTE_COLOUR, emissiveIntensity: this.paleColour ? PALE_GLOW : 0,
+      flatShading: true, transparent: true, depthWrite: false, depthFunc: THREE.EqualDepth,
     });
     return atmosphere.patch(shade, { hasRim: true }, (shader) => {
       shader.uniforms.silhouetteOpacity = this.opacity;

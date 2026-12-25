@@ -86,6 +86,9 @@ export function tendChapters(ctx: SimContext): void {
     noteCompany(ctx, layout);
     meetGuardian(ctx, layout, quest);
   }
+  const mast = radioGround(ctx.island);
+  const quest = chapterQuest(ctx, mast.id);
+  if (quest?.status === 'active') openEarnedDoors(ctx, mast, quest);
 }
 
 /** The person the chapter belongs to has something to say if the player brings them to the place. */

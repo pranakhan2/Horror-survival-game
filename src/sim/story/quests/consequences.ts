@@ -6,7 +6,8 @@ import { spawnMonster } from '../../gameplay/monsters';
 import type { QuestState } from '../../types';
 import { announce, changeSanity } from '../effects';
 import { onChapterCompleted } from '../chapters/index';
-import { startRadioQuest } from '../ferry';
+import { callMainland, startRadioQuest } from '../ferry';
+import { startCellarQuest } from '../cellar';
 import { cureIllness, patientOf, settleUntreatedIllness } from '../illness';
 import { writeJournal } from '../journal';
 import { startStudyQuest } from '../mainStory';
@@ -15,6 +16,7 @@ import { pointToNextPage } from '../trueLine';
 import { advancePersonalStory } from './personal';
 import { boardWindows, houseOf } from './templates';
 import { randomTileAround, siteById } from '../places';
+import { onErrandCompleted } from '../scenes/roleScenes';
 import { NOWHERE, joinHousehold, leaveHousehold } from '../survivors';
 import { raiseTension } from '../tension';
 import { SANITY, TENSION } from '../tuning';
@@ -64,9 +66,12 @@ export function onQuestCompleted(ctx: SimContext, questId: number): void {
   if (quest.templateId === 'main:settle') startStudyQuest(ctx);
   if (quest.templateId.startsWith('chapter:')) {
     onChapterCompleted(ctx, quest);
+    startCellarQuest(ctx);
     startRadioQuest(ctx);
     pointToNextPage(ctx);
   }
+  if (quest.templateId === 'main:radio') callMainland(ctx);
+  onErrandCompleted(ctx, quest);
   advancePersonalStory(ctx, quest);
 }
 

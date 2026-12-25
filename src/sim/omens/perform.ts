@@ -6,7 +6,7 @@ import { lastLineOf, note, noteSpoken, recall, rememberLine, rememberOmen, wasLa
 import { Placement, findPlace } from './staging';
 import { stageUncle } from './staging/figures';
 import { lookAround } from './staging/surroundings';
-import { LINE_CHANCE, LINE_CHANCE_AFTER_A_LINE } from './tuning';
+import { LINE_CHANCE, LINE_CHANCE_AFTER_A_LINE, LOW_SANITY } from './tuning';
 
 /** An omen and how likely it is to be the one chosen. */
 export type Repertoire = readonly (readonly [kind: OmenKind, weight: number])[];
@@ -26,13 +26,21 @@ export function performOneOf(context: SimContext, repertoire: Repertoire, intens
 /** Performs one particular kind, if there is a place for it. */
 export function perform(context: SimContext, kind: OmenKind, intensity: Omen['intensity']): Omen | null {
   const place = findPlace(context, kind);
-  return place && announce(context, { kind, intensity, ...place }, () => speakOf(context, kind));
+  if (!place) return null;
+  const omen: Omen = { kind, intensity, ...place };
+  if (kind === 'whisper_close' && isMindFailing(context)) omen.unreal = true;
+  return announce(context, omen, () => speakOf(context, kind));
 }
 
 /** The uncle, who is dead. Always remarked upon, since the words are what give him away. */
 export function performUncle(context: SimContext): Omen | null {
   const place: Placement | null = stageUncle(lookAround(context));
-  return place && announce(context, { kind: 'figure_in_fog', intensity: 'faint', ...place }, () => say(context, 'uncle', UNCLE_LINES));
+  return place && announce(context, { kind: 'figure_in_fog', intensity: 'faint', unreal: true, ...place }, () => say(context, 'uncle', UNCLE_LINES));
+}
+
+/** A voice at the ear near the ring might be anyone's. To a mind that is going, it is its own. */
+function isMindFailing({ state: { player } }: SimContext): boolean {
+  return player.sanity < player.maxSanity * LOW_SANITY;
 }
 
 function announce(context: SimContext, omen: Omen, remark: () => void): Omen {
