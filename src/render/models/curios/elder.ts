@@ -237,7 +237,7 @@ const cairn: PropSculpt = (sculptor) => {
   sculptor.box([0.15, 0.2, 0.09], PALETTE.salt, { at: [0, 0.755, 0], taper: [0.65, 0.7], wobble: 0.01, mottle: 0.05 });
   sculptor.within({ at: [0, 0.785, 0.045], turn: [-0.07, 0, 0] }, () => sculptSign(sculptor, ELDER_SIGN, { height: 0.13, strokeWidth: 0.014, relief: 0.008, colour: PALETTE.crossRed }));
   // A bottle wedged low in front, with a paper in it; a rag on a stick to be seen from the path
-  sculptor.within({ at: [0.1, 0.13, 0.36], turn: [1.15, -0.5, 0] }, () => {
+  sculptor.within({ at: [0.1, 0.16, 0.27], turn: [1.0, -0.5, 0] }, () => {
     sculptor.lathe([[0.042, 0], [0.045, 0.13], [0.017, 0.18], [0.017, 0.23]], 8, mixColours(PALETTE.pine, PALETTE.foam, 0.35), GLOSS);
     sculptor.tube(0.015, 0.018, 0.03, 6, PALETTE.woodPale, { at: [0, 0.23, 0] });
   });

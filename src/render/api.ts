@@ -71,8 +71,8 @@ export interface ModelLibrary {
   createDevice(kind: DeviceSpot['kind'], glyph?: number): THREE.Object3D;
   /** A curio: a thing the story may give meaning to. Fits within one tile unless its look is plainly larger. */
   createCurio(look: CurioLook): THREE.Object3D;
-  /** An inner door in its frame, closed, spanning one tile across the local X axis; a child named 'leaf' swings open. */
-  createInnerDoor(): THREE.Object3D;
+  /** An inner door in its frame, closed, spanning one tile across the local X axis; a child named 'leaf' swings open. A sturdy one is iron-bound, for doors only the story opens. */
+  createInnerDoor(isSturdy?: boolean): THREE.Object3D;
   /** A base structure filling a 2x2 tile plot, centred on the local origin. */
   createStructure(kind: StructureKind): THREE.Object3D;
   /** The player character. */
