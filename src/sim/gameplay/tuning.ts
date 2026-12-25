@@ -42,6 +42,13 @@ export const FORCE_LOCK_MINUTES = 8;
 export const PICK_LOCK_MINUTES = 5;
 /** Tiles over which a crowbar at work is heard. */
 export const FORCE_LOCK_NOISE = 14;
+/** An ordinary door between rooms: a moment, and a creak. */
+export const OPEN_DOOR_MINUTES = 0.5;
+export const OPEN_DOOR_NOISE = 3;
+/** How many tiles further the player would walk to save himself opening an inner door by each means. */
+export const OPEN_DOOR_COST = { key: 2, picks: 20, crowbar: 60 } as const;
+/** So that a door he cannot open is only ever the last way to somewhere. */
+export const SHUT_DOOR_COST = 1000;
 
 // -- Stash and crafting -----------------------------------------------------
 

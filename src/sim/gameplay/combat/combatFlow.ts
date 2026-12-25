@@ -13,7 +13,7 @@ import { resolveCollapse } from '../collapse';
 import { isDebugOptionOn } from '../debugOptions';
 import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
-import { hasOpenLine, hasWindowLine } from '../sightLines';
+import { barricadeBetween, hasOpenLine, hasWindowLine } from '../sightLines';
 import { isOpeningGrace, isSettlingIn } from '../pacing';
 import { setHemmedInNoted, setGoalBeyondDoor, setSecondWindSpent } from '../scratchState';
 import { FEAR_OF_FIRE_LINE, MONSTER_REFERENCE, capitalised } from '../narration';
@@ -156,10 +156,17 @@ function bystanders(context: SimContext, triggering: readonly MonsterState[]): M
   const range = (monster: MonsterState): number => distance(monster.tile, state.player.tile);
   return livingMonsters(state)
     .filter((monster) => !triggering.includes(monster) && range(monster) <= joinRange(context))
-    .filter((monster) => monster.mood === 'stalking'
+    .filter((monster) => (monster.mood === 'stalking' && canReachFight(context, monster))
       || (monster.mood === 'roaming' && hasOpenLine(context, monster.tile, state.player.tile)))
     .sort((a, b) => range(a) - range(b))
     .slice(0, isSettlingIn(state) ? SETTLING_IN_MAX_BYSTANDERS : undefined);
+}
+
+/** Something hunting the player behind a shut door has no part in a fight neither of them could finish. */
+function canReachFight(context: SimContext, monster: MonsterState): boolean {
+  const { tile } = context.state.player;
+  return hasOpenLine(context, monster.tile, tile) || barricadeBetween(context, monster.tile, tile) !== null
+    || (monster.kind === 'whisperer' && hasWindowLine(context, monster.tile, tile)) || findMonsterPath(context, monster.tile, tile, 1) !== null;
 }
 
 /** How near a hostile thing must be to take part. Less watchful islands leave more of them out of it. */
@@ -286,7 +293,7 @@ function bringReinforcements(context: SimContext): void {
     if (distance(monster.tile, state.player.tile) > REINFORCEMENT_RANGE_TILES) continue;
     approachFight(context, monster);
     if (distance(monster.tile, state.player.tile) > joinRange(context)) continue;
-    if (enemiesInFight(state).length >= MAX_COMBAT_ENEMIES) continue;
+    if (enemiesInFight(state).length >= MAX_COMBAT_ENEMIES || !canReachFight(context, monster)) continue;
     joinFight(context, [monster]);
     events.emit('log', { text: 'Something else has heard, and comes in out of the fog.', tone: 'bad' });
   }

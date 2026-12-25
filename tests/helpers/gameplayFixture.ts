@@ -12,7 +12,7 @@ import type { GameEventMap } from '../../src/sim/events';
 import type { SimContext } from '../../src/sim/context';
 import { MINUTES_PER_DAY, MonsterState, SurvivorState } from '../../src/sim/types';
 import { createEmptyGameState, gameplaySystem } from '../../src/sim/gameplay';
-import { Building, ContainerSpot, IslandData, LockSpec, Terrain } from '../../src/world/types';
+import { Building, ContainerSpot, DeviceSpot, InnerDoor, IslandData, LockSpec, Terrain } from '../../src/world/types';
 
 export const FIXTURE_SIZE = 64;
 export const PLAYER_START: GridPoint = { x: 20, y: 20 };
@@ -69,6 +69,30 @@ export function createFixtureIsland(): IslandData {
   return island;
 }
 
+/** The door between the shed's two rooms. */
+export const INNER_DOOR: GridPoint = { x: 13, y: 33 };
+export const CURIO_ID = 6;
+
+/**
+ * The fixture island with the shed unlocked and divided: a front room behind the outer
+ * door, one tile deep, and a back room holding the chest and a curio.
+ */
+export function createTwoRoomIsland(door: Partial<InnerDoor> = {}): IslandData {
+  const island = createFixtureIsland();
+  const shed = island.buildings[SHED_BUILDING_ID]!;
+  shed.keyItem = null;
+  const curio: DeviceSpot = {
+    id: CURIO_ID, type: 'device', kind: 'curio', look: 'mirror', tile: { x: 14, y: 31 }, siteId: 1, buildingId: SHED_BUILDING_ID, rotation: 0,
+  };
+  island.interactables.push(curio);
+  island.blocked[tileIndex(FIXTURE_SIZE, curio.tile.x, curio.tile.y)] = 1;
+  fillRect({ x: 11, y: INNER_DOOR.y, w: 4, h: 1 }, (index, x) => {
+    if (x !== INNER_DOOR.x) island.blocked[index] = island.opaque[index] = 1;
+  });
+  island.innerDoors.push({ id: 0, buildingId: SHED_BUILDING_ID, tile: { ...INNER_DOOR }, keyItem: null, storyLocked: false, ...door });
+  return island;
+}
+
 function building(
   id: number, siteId: number, kind: Building['kind'], footprint: Rect, door: GridPoint, keyItem: Building['keyItem'],
 ): Building {
@@ -109,7 +133,7 @@ export interface TestGame {
 }
 
 const RECORDED_EVENTS: readonly (keyof GameEventMap)[] = [
-  'log', 'playerArrived', 'siteDiscovered', 'buildingEntered', 'buildingLeft', 'doorUnlocked', 'dayBegan', 'nightFell',
+  'log', 'playerArrived', 'siteDiscovered', 'buildingEntered', 'buildingLeft', 'doorUnlocked', 'innerDoorOpened', 'dayBegan', 'nightFell',
   'itemAcquired', 'itemLost', 'itemUsed', 'itemCrafted', 'containerOpened', 'interactableUsed', 'codeLockPrompt',
   'combatStarted', 'combatEnded', 'turnStarted', 'attackResolved', 'monsterNoticedPlayer', 'monsterKilled',
   'monsterSpawned', 'hallucinationDispelled', 'survivorDied', 'playerCollapsed', 'gameEnded',

@@ -1,12 +1,14 @@
 /**
- * Locked building doors: a key opens them, lockpicks open them quietly, and a
+ * Locked doors: a key opens them, lockpicks open them quietly, and a
  * crowbar opens them so that everyone knows.
  */
 import type { GridPoint } from '../../core/grid';
+import type { ItemId } from '../../content/ids';
 import type { Building } from '../../world/types';
 import type { SimContext } from '../context';
 import { buildingAtTile } from '../queries';
 import { passGameTime } from './clock';
+import { DOOR_LOCKED_LINE } from './narration';
 import { makeNoise } from './noise';
 import { playerHas } from './playerItems';
 import { hasPerk } from './talents';
@@ -24,25 +26,31 @@ export function lockedBuildingAt(context: SimContext, tile: GridPoint): Building
 
 /** Tries whatever the player is carrying on a locked door. Returns whether it is now open. */
 export function tryLockedDoor(context: SimContext, building: Building): boolean {
-  const method = chooseUnlockMethod(context, building);
+  const method = building.keyItem && chooseUnlockMethod(context, building.keyItem);
   if (!method) {
-    context.events.emit('log', { text: 'The door is locked.', tone: 'neutral' });
+    context.events.emit('log', { text: DOOR_LOCKED_LINE, tone: 'neutral' });
     return false;
   }
   context.state.unlockedBuildings.push(building.id);
-  method.apply();
+  applyUnlockMethod(context, method);
   context.events.emit('doorUnlocked', { buildingId: building.id });
   return true;
 }
 
-function chooseUnlockMethod(context: SimContext, building: Building): { apply: () => void } | null {
-  const { events } = context;
-  if (building.keyItem && playerHas(context, building.keyItem)) {
-    return { apply: () => events.emit('log', { text: 'The key turns. The door has been waiting for it.', tone: 'good' }) };
-  }
-  if (hasPerk(context.state, 'locksmith') || playerHas(context, 'lockpick_set')) return { apply: () => pickLock(context) };
-  if (playerHas(context, 'crowbar')) return { apply: () => forceLock(context) };
-  return null;
+export type UnlockMethod = 'key' | 'picks' | 'crowbar';
+
+/** The least trouble the player could go to over a lock that wants this key, or null when he can do nothing with it. */
+export function chooseUnlockMethod(context: SimContext, keyItem: ItemId): UnlockMethod | null {
+  if (playerHas(context, keyItem)) return 'key';
+  if (hasPerk(context.state, 'locksmith') || playerHas(context, 'lockpick_set')) return 'picks';
+  return playerHas(context, 'crowbar') ? 'crowbar' : null;
+}
+
+/** Spends the time, makes the noise and says what happened. */
+export function applyUnlockMethod(context: SimContext, method: UnlockMethod): void {
+  if (method === 'picks') pickLock(context);
+  else if (method === 'crowbar') forceLock(context);
+  else context.events.emit('log', { text: 'The key turns. The door has been waiting for it.', tone: 'good' });
 }
 
 /** Slow and quiet. Shared with pickable containers. */

@@ -13,6 +13,7 @@ export { serialiseGameState, deserialiseGameState } from './save';
 
 // Exploring
 export { setPlayerDestination, interactWith, stopPlayer } from './playerMovement';
+export { openInnerDoor, innerDoorRefusal, findPlayerPath, playerWalkCost } from './innerDoors';
 export { submitLockCode, takeFromContainer, takeAllFromContainer, putIntoContainer } from './containers';
 
 // The pack, the stash and crafting
@@ -66,7 +67,7 @@ export { hasPerk, inventoryCapacity, restBonus, woodCostMultiplier } from './tal
 
 // Testing a long game
 export {
-  debugGiveItem, debugGiveStarterKit, debugUnlockAll, debugSetHealth, debugSetSanity, debugGrantExperience, debugSetLevel,
+  debugGiveItem, debugGiveStarterKit, debugUnlockAll, debugOpenInnerDoor, debugSetHealth, debugSetSanity, debugGrantExperience, debugSetLevel,
   debugGrantPerkPoint, debugTeleport, debugRevealMap, debugSetClock, debugAdvanceTime, debugSpawnMonster, debugKillNearbyMonsters,
   debugEndCombat, debugSetOption, debugOptions,
 } from './debugTools';

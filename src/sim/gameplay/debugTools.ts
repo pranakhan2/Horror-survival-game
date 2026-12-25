@@ -20,6 +20,7 @@ import { advanceTurn, currentCombatant, finishCombat, settleIfDecided } from './
 import { enemiesInFight, isInFight } from './combat/combatants';
 import { breakAway } from './combat/playerCombat';
 import { DEBUG_OPTIONS, DebugOption, isDebugOptionOn, markDebugUsed, setDebugOption } from './debugOptions';
+import { openInnerDoor } from './innerDoors';
 import { spawnMonster, vanishQuietly } from './monsters';
 import { givePlayerItem } from './playerItems';
 import { experienceToReach, gainExperience } from './progression';
@@ -69,15 +70,23 @@ export function debugGiveStarterKit(context: SimContext, tier: DebugKitTier): Ac
   return results.find((result) => !result.ok) ?? SUCCESS;
 }
 
-/** Opens every lock on the island, on buildings and containers alike. */
+/** Opens every lock on the island, on buildings and containers alike, and every inner door, sealed or not. */
 export function debugUnlockAll(context: SimContext): ActionResult {
   const { state, island } = context;
   markDebugUsed(state);
   state.unlockedBuildings = island.buildings.map((building) => building.id);
+  for (const door of island.innerDoors) openInnerDoor(context, door.id);
   for (const interactable of island.interactables) {
     if (interactable.type === 'container' && interactable.lock) (state.interactables[interactable.id] ??= {}).unlocked = true;
   }
   return SUCCESS;
+}
+
+/** Opens one inner door, sealed or not. */
+export function debugOpenInnerDoor(context: SimContext, innerDoorId: number): ActionResult {
+  if (!context.island.innerDoors[innerDoorId]) return refuse('There is no such door.');
+  markDebugUsed(context.state);
+  return openInnerDoor(context, innerDoorId) ? SUCCESS : refuse('It is open already.');
 }
 
 // -- The player -------------------------------------------------------------

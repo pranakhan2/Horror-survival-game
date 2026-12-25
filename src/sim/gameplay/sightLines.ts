@@ -5,14 +5,15 @@
 import { GridPoint, chebyshevDistance, inBounds, sameTile, tileIndex, tilesOnLine } from '../../core/grid';
 import { Building, Terrain } from '../../world/types';
 import type { SimContext } from '../context';
-import { buildingAtTile, hasLineOfSight, isDoorBarred, isWalkable } from '../queries';
+import { buildingAtTile, closedInnerDoorAt, hasLineOfSight, isDoorBarred, isWalkable } from '../queries';
 
 /** Ground that cannot be stood on but offers nothing to hide behind. */
 const OPEN_BUT_IMPASSABLE: readonly Terrain[] = [Terrain.DeepWater, Terrain.ShallowWater, Terrain.Cliff];
 
-/** A clear line between two tiles: nothing opaque, and no barricaded door, strictly between them. */
+/** A clear line between two tiles: nothing opaque, and no barricaded or closed inner door, strictly between them. */
 export function hasOpenLine(context: SimContext, from: GridPoint, to: GridPoint): boolean {
-  return hasLineOfSight(context.island, from, to) && !tilesOnLine(from, to).slice(1, -1).some((tile) => isBarredDoorTile(context, tile));
+  return hasLineOfSight(context.island, from, to)
+    && !tilesOnLine(from, to).slice(1, -1).some((tile) => isBarredDoorTile(context, tile) || closedInnerDoorAt(context, tile) !== null);
 }
 
 /**
@@ -27,7 +28,8 @@ export function hasWindowLine(context: SimContext, from: GridPoint, to: GridPoin
   const buildings = [fromBuilding, toBuilding].filter((id) => id >= 0).map((id) => island.buildings[id]!);
   if (buildings.some((building) => building.ruined || state.fortifications[building.id]?.windowsBoarded)) return false;
   return tilesOnLine(from, to).slice(1, -1).every(
-    (tile) => !island.opaque[tileIndex(island.size, tile.x, tile.y)] || buildings.some((building) => isOuterWall(building, tile)));
+    (tile) => !closedInnerDoorAt(context, tile)
+      && (!island.opaque[tileIndex(island.size, tile.x, tile.y)] || buildings.some((building) => isOuterWall(building, tile))));
 }
 
 /** Whether something low stands beside the target on the line of a shot: a cart, a pew, a window frame. */

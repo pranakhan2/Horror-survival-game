@@ -62,6 +62,7 @@ export function triggerFirstFight(ctx: SimContext): boolean {
   const visitor = spawnMonster(ctx, 'fogwalker', tile, { mood: 'stalking', siteId: ctx.island.landmarks.familyHome });
   visitor.health = Math.ceil(MONSTERS.fogwalker.maxHealth * FIRST_FIGHT_HEALTH_SHARE);
   state.flags[FLAGS.firstFightMonster] = visitor.id;
+  keepVisitorComing(ctx, visitor);
   const neighbour = `Mr. ${ctx.rng.pick(unusedSurnames(ctx))}`;
   state.flags[NEIGHBOUR] = neighbour;
   showCard(ctx, 'first_fight', FIRST_FIGHT.arrives, { neighbour });
@@ -103,5 +104,17 @@ function visitorStillHere(ctx: SimContext): MonsterState | undefined {
 }
 
 function checkVisitorIsGone(ctx: SimContext): void {
-  if (!ctx.state.combat && !visitorStillHere(ctx)) endFirstFight(ctx);
+  if (ctx.state.combat) return;
+  const visitor = visitorStillHere(ctx);
+  if (!visitor) return endFirstFight(ctx);
+  keepVisitorComing(ctx, visitor);
+}
+
+/**
+ * He has come for whoever is in the house, and the house does not keep him out: without this
+ * he cannot sense a player indoors and only wanders the yard.
+ */
+function keepVisitorComing(ctx: SimContext, visitor: MonsterState): void {
+  ctx.state.flags[FLAGS.homeBreached] = true;
+  if (visitor.mood !== 'stalking') visitor.mood = 'stalking';
 }

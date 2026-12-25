@@ -167,6 +167,10 @@ export const BATTERING_LINES: readonly string[] = [
   'A board splits along the grain. Whatever is outside stops to listen.',
   'The nails are walking out of the frame. Cold air comes through, and the smell of low tide.',
 ];
+export const DOOR_LOCKED_LINE = 'The door is locked.';
+/** For a sealed inner door when the story has no words of its own for it. */
+export const SEALED_DOOR_LINE = 'The door will not open. No key or crowbar is going to change that.';
+
 export const BARRICADE_BROKEN_LINE = 'The barricade goes all at once. The fog comes in first.';
 export const BAR_DOOR_LINE = 'You nail planks across the door, and put your back to it for a moment.';
 export const MEND_DOOR_LINE = 'You drive the nails home again and wedge what has split.';

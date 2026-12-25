@@ -20,6 +20,7 @@
 import type * as THREE from 'three';
 import type { GridPoint } from '../core/grid';
 import type { MonsterKind, StructureKind } from '../content/ids';
+import type { Omen } from '../sim/events';
 import type { Building, ContainerKind, CurioLook, DeviceSpot, PropKind } from '../world/types';
 
 // ---------------------------------------------------------------------------
@@ -171,6 +172,8 @@ export interface WorldView {
   setBuildingFortification(buildingId: number, state: { doorBarred: boolean; windowsBoarded: boolean }): void;
   /** Swings open the door of a building the player has unlocked (used when restoring a saved game). */
   setBuildingUnlocked(buildingId: number): void;
+  /** Stages a moment of foreshadowing in the world: a silhouette, a darting shape, a flicker. Kinds with nothing to see are ignored. */
+  showOmen(omen: Omen): void;
   /** Shows an inner door standing open (when it is opened, and when restoring a saved game). */
   setInnerDoorOpen(innerDoorId: number): void;
   /** Tiles that are on fire right now; each burns with a small lasting flame until left out of the next call. */

@@ -1,17 +1,18 @@
 /**
  * Tap-to-move: where the player is walking, what they mean to use when they get
- * there, and what happens when a locked door is in the way.
+ * there, and what happens when a door is in the way.
  */
 import { GridPoint, NEIGHBOUR_STEPS, chebyshevDistance, distance, facingAngle, inBounds, sameTile, tileIndex } from '../../core/grid';
 import type { SimContext } from '../context';
-import { findWalkingPath, isWalkable } from '../queries';
+import { closedInnerDoorAt } from '../queries';
 import { PLAYER_WALK_SPEED } from '../types';
 import { ActionResult, SUCCESS, refuse } from './actionResult';
 import { useContainer } from './containers';
 import { onPlayerSteppedFrom } from './discovery';
 import { lockedBuildingAt, tryLockedDoor } from './doors';
 import { isBarredInFrom } from './fortifications';
-import { advanceAlongPath } from './movers';
+import { findPlayerPath, innerDoorInTheWay, playerWalkCost, tryInnerDoor } from './innerDoors';
+import { advanceAlongPath, haltMover } from './movers';
 import { goalBeyondDoor, setGoalBeyondDoor } from './scratchState';
 
 const NO_WAY_THERE = 'You can see no way there.';
@@ -19,7 +20,8 @@ const BARRED_IN = 'The door is barred. Unbar it first.';
 
 /**
  * Walks to a tile, or to the nearest reachable tile when it cannot be stood on.
- * Tapping a locked building walks to its door and tries it.
+ * Tapping a locked building, or a room behind a door that will not open, walks to the
+ * door and tries it. Inner doors the player can open are opened on the way.
  */
 export function setPlayerDestination(context: SimContext, tile: GridPoint): ActionResult {
   const refusal = refuseIfBusy(context);
@@ -31,7 +33,8 @@ export function setPlayerDestination(context: SimContext, tile: GridPoint): Acti
   forgetIntentions(context);
   if (lockedBuildingAt(context, tile)) return walkToLockedDoor(context, tile);
 
-  if (isWalkable(context, tile.x, tile.y) && walkTo(context, tile, 0)) return SUCCESS;
+  if (canWalkOnto(context, tile.x, tile.y) && walkTo(context, tile, 0)) return SUCCESS;
+  if (walkToShutInnerDoor(context, tile, 0)) return SUCCESS;
   const nearest = nearestReachableTile(context, tile);
   return nearest && walkTo(context, nearest, 0) ? SUCCESS : refuse(NO_WAY_THERE);
 }
@@ -50,8 +53,12 @@ export function interactWith(context: SimContext, interactableId: number): Actio
     player.pendingInteractableId = interactableId;
     return walkToLockedDoor(context, interactable.tile);
   }
-  if (!walkTo(context, interactable.tile, 1)) return refuse(NO_WAY_THERE);
   player.pendingInteractableId = interactableId;
+  if (!walkTo(context, interactable.tile, 1)) {
+    if (walkToShutInnerDoor(context, interactable.tile, 1)) return SUCCESS;
+    player.pendingInteractableId = null;
+    return refuse(NO_WAY_THERE);
+  }
   if (player.path.length === 0) finishWalk(context);
   return SUCCESS;
 }
@@ -67,7 +74,11 @@ export function stopPlayer(context: SimContext): void {
 export function updatePlayerMovement(context: SimContext, seconds: number): void {
   const { player } = context.state;
   if (player.path.length === 0) return;
-  advanceAlongPath(context, player, seconds, PLAYER_WALK_SPEED, (previous) => onPlayerSteppedFrom(context, previous));
+  openDoorAhead(context);
+  advanceAlongPath(context, player, seconds, PLAYER_WALK_SPEED, (previous) => {
+    onPlayerSteppedFrom(context, previous);
+    openDoorAhead(context);
+  });
   if (player.path.length === 0) finishWalk(context);
 }
 
@@ -75,6 +86,23 @@ export function updatePlayerMovement(context: SimContext, seconds: number): void
 export function forgetIntentions(context: SimContext): void {
   context.state.player.pendingInteractableId = null;
   setGoalBeyondDoor(context.state, context.island.size, null);
+}
+
+/** Opens the inner door the player is about to walk through, or stops him in front of it. */
+function openDoorAhead(context: SimContext): void {
+  const { player } = context.state;
+  const next = player.path[0];
+  const door = next && closedInnerDoorAt(context, next);
+  if (!door) return;
+  player.facing = facingAngle(player.tile, door.tile);
+  if (tryInnerDoor(context, door)) return;
+  forgetIntentions(context);
+  haltMover(player);
+}
+
+/** Whether the player could stand on a tile, opening a door to do it if need be. */
+function canWalkOnto(context: SimContext, x: number, y: number): boolean {
+  return Number.isFinite(playerWalkCost(context, x, y));
 }
 
 function refuseIfBusy(context: SimContext): ActionResult | null {
@@ -86,11 +114,25 @@ function refuseIfBusy(context: SimContext): ActionResult | null {
 /** Sets a path that ends within `stopWithin` steps of the goal. Mid-step, the current step is finished first. */
 function walkTo(context: SimContext, goal: GridPoint, stopWithin: number): boolean {
   const { player } = context.state;
-  const { size } = context.island;
-  const currentStep = player.progress > 0 ? player.path[0] : undefined;
-  const path = findWalkingPath(context, currentStep ?? player.tile, goal, { stopWithin, maxExpansions: size * size });
+  const currentStep = stepInHand(context);
+  const path = findPlayerPath(context, currentStep ?? player.tile, goal, stopWithin);
   if (!path) return false;
   player.path = currentStep ? [currentStep, ...path] : path;
+  return true;
+}
+
+/** The tile the player is halfway onto, if any. */
+function stepInHand({ state: { player } }: SimContext): GridPoint | undefined {
+  return player.progress > 0 ? player.path[0] : undefined;
+}
+
+/** When a door he cannot open is all that keeps the player from a goal, sends him to try it. Returns whether that was so. */
+function walkToShutInnerDoor(context: SimContext, goal: GridPoint, stopWithin: number): boolean {
+  const { player } = context.state;
+  const door = innerDoorInTheWay(context, stepInHand(context) ?? player.tile, goal, stopWithin);
+  if (!door || !walkTo(context, door.tile, 1)) return false;
+  setGoalBeyondDoor(context.state, context.island.size, goal);
+  if (player.path.length === 0) finishWalk(context);
   return true;
 }
 
@@ -108,11 +150,12 @@ function walkToLockedDoor(context: SimContext, goal: GridPoint): ActionResult {
 /** The player has reached the end of their path: try the door, or use what they came for. */
 function finishWalk(context: SimContext): void {
   const goal = goalBeyondDoor(context.state, context.island.size);
-  if (goal) arriveAtLockedDoor(context, goal);
+  if (goal) arriveAtShutDoor(context, goal);
   else usePendingInteractable(context);
 }
 
-function arriveAtLockedDoor(context: SimContext, goal: GridPoint): void {
+/** Tries the door that was in the way, and carries on through it if it opens. */
+function arriveAtShutDoor(context: SimContext, goal: GridPoint): void {
   const { player } = context.state;
   const pendingInteractableId = player.pendingInteractableId;
   const building = lockedBuildingAt(context, goal);
@@ -120,9 +163,19 @@ function arriveAtLockedDoor(context: SimContext, goal: GridPoint): void {
   if (building) {
     player.facing = facingAngle(player.tile, building.door);
     if (!tryLockedDoor(context, building)) return;
-  }
+  } else if (!passInnerDoor(context, goal, pendingInteractableId === null ? 0 : 1)) return;
   if (pendingInteractableId !== null) interactWith(context, pendingInteractableId);
   else setPlayerDestination(context, goal);
+}
+
+/** Tries the inner door that keeps the player from his goal. False when it stays shut. */
+function passInnerDoor(context: SimContext, goal: GridPoint, stopWithin: number): boolean {
+  const { player } = context.state;
+  const door = innerDoorInTheWay(context, player.tile, goal, stopWithin);
+  if (!door) return true;
+  if (chebyshevDistance(player.tile, door.tile) > 1) return false;
+  player.facing = facingAngle(player.tile, door.tile);
+  return tryInnerDoor(context, door);
 }
 
 function usePendingInteractable(context: SimContext): void {
@@ -153,7 +206,7 @@ function nearestReachableTile(context: SimContext, target: GridPoint): GridPoint
     for (const step of orthogonalSteps) {
       const x = current.x + step.x;
       const y = current.y + step.y;
-      if (!isWalkable(context, x, y) || visited[tileIndex(size, x, y)]) continue;
+      if (!inBounds(size, x, y) || visited[tileIndex(size, x, y)] || !canWalkOnto(context, x, y)) continue;
       visited[tileIndex(size, x, y)] = 1;
       queue.push({ x, y });
     }

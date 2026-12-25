@@ -7,6 +7,7 @@ import { MONSTERS } from '../../content/monsters';
 import type { SimContext } from '../context';
 import { buildingAtTile, findWalkingPath, isWalkable, occupantOf, walkCost } from '../queries';
 import type { MonsterState } from '../types';
+import { isShutApart } from './innerDoors';
 import { advanceAlongPath, haltMover } from './movers';
 import { GLIMPSE_LINES } from './narration';
 import { lastGlimpseMinute, rememberGlimpse } from './scratchState';
@@ -49,11 +50,12 @@ function staysPut(monster: MonsterState): boolean {
   return MONSTERS[monster.kind].ambusher || monster.kind === 'unraveled';
 }
 
-/** Close, and either in view or with no wall between: things shut in another building may stay there. */
+/** Close, and either in view or with no wall between: things shut in another building, or another room, may stay there. */
 function isPlayerTooNear(context: SimContext, monster: MonsterState): boolean {
   const { tile } = context.state.player;
   if (distance(monster.tile, tile) >= SHY_KEEP_AWAY_TILES) return false;
-  return buildingAtTile(context.island, monster.tile) === buildingAtTile(context.island, tile) || hasOpenLine(context, monster.tile, tile);
+  const isSameBuilding = buildingAtTile(context.island, monster.tile) === buildingAtTile(context.island, tile);
+  return hasOpenLine(context, monster.tile, tile) || (isSameBuilding && !isShutApart(context, monster.tile, tile));
 }
 
 function drawBack(context: SimContext, monster: MonsterState, seconds: number): void {

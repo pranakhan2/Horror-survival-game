@@ -3,7 +3,7 @@
  */
 import { GridPoint, distance, inBounds, sameTile, tileIndex, tilesOnLine } from '../core/grid';
 import { PathOptions, findPath } from '../core/pathfinding';
-import { IslandData, TERRAIN_MOVE_COST } from '../world/types';
+import { InnerDoor, IslandData, TERRAIN_MOVE_COST } from '../world/types';
 import type { SimContext } from './context';
 import {
   DAWN_MINUTE, DUSK_MINUTE, GameState, MINUTES_PER_DAY, MonsterState, SurvivorState,
@@ -70,6 +70,29 @@ function isBarredDoor(context: SimContext, x: number, y: number): boolean {
   return door.x === x && door.y === y;
 }
 
+/** The inner doors of each island by tile, so that asking about a tile does not search them all. */
+const doorsByTile = new WeakMap<readonly InnerDoor[], Map<number, InnerDoor>>();
+
+function innerDoorAt({ innerDoors, size }: IslandData, { x, y }: GridPoint): InnerDoor | undefined {
+  let doors = doorsByTile.get(innerDoors);
+  if (doors?.size !== innerDoors.length) {
+    doors = new Map(innerDoors.map((door) => [tileIndex(size, door.tile.x, door.tile.y), door]));
+    doorsByTile.set(innerDoors, doors);
+  }
+  return doors!.get(tileIndex(size, x, y));
+}
+
+export function isInnerDoorOpen(state: GameState, innerDoorId: number): boolean {
+  return state.openInnerDoors.includes(innerDoorId);
+}
+
+/** The inner door standing closed on a tile, or null. A closed one stops movement and sight like a wall. */
+export function closedInnerDoorAt(context: SimContext, tile: GridPoint): InnerDoor | null {
+  if (!inBounds(context.island.size, tile.x, tile.y)) return null;
+  const door = innerDoorAt(context.island, tile);
+  return door && !isInnerDoorOpen(context.state, door.id) ? door : null;
+}
+
 /** Build plots are 2x2 tiles; a structure standing on one fills all four. */
 const BUILD_PLOT_SIZE = 2;
 
@@ -85,13 +108,14 @@ function isBuiltOn(context: SimContext, x: number, y: number): boolean {
   });
 }
 
-/** True when a creature may stand here: in bounds, not blocked, not built on, and not a locked or barricaded doorway. */
+/** True when a creature may stand here: in bounds, not blocked, not built on, and not a locked, barricaded or closed doorway. */
 export function isWalkable(context: SimContext, x: number, y: number): boolean {
   const { island } = context;
   if (!inBounds(island.size, x, y)) return false;
   if (island.blocked[tileIndex(island.size, x, y)]) return false;
   if (isBuiltOn(context, x, y)) return false;
   if (isBarredDoor(context, x, y)) return false;
+  if (closedInnerDoorAt(context, { x, y })) return false;
   return !isLockedDoor(context, x, y);
 }
 
@@ -134,7 +158,7 @@ export function findWalkingPath(
   });
 }
 
-/** Whether nothing opaque stands strictly between two tiles. */
+/** Whether nothing opaque stands strictly between two tiles. Knows nothing of doors; gameplay's `hasOpenLine` does. */
 export function hasLineOfSight(island: IslandData, from: GridPoint, to: GridPoint): boolean {
   const line = tilesOnLine(from, to);
   for (let i = 1; i < line.length - 1; i++) {

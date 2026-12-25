@@ -6,10 +6,12 @@ import { GridPoint, distance, rectCentre } from '../../core/grid';
 import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import { buildingAtTile, findSurvivor, isWalkable, livingMonsters, nearestFreeTile, occupantOf } from '../queries';
+import { GAME_MINUTES_PER_SECOND } from '../types';
 import { passGameTime } from './clock';
 import { onPlayerSteppedFrom } from './discovery';
 import { abandonBarricade } from './fortifications';
 import { HOME_BREACHED_FLAG } from './homeBase';
+import { findPlayerPath } from './innerDoors';
 import { vanishQuietly } from './monsters';
 import { haltMover } from './movers';
 import { COLLAPSE_LINES, FINAL_LINES } from './narration';
@@ -19,7 +21,6 @@ import { setHeadStart } from './scratchState';
 import {
   COLLAPSE_HOURS, COLLAPSE_MIN_SANITY, COLLAPSE_WAKING_HEALTH_SHARE, WAKING_GRACE_SECONDS,
 } from './tuning';
-import { GAME_MINUTES_PER_SECOND } from '../types';
 
 const MINUTES_PER_HOUR = 60;
 
@@ -92,19 +93,21 @@ function callOffTheHunt(context: SimContext): void {
 /** A clear patch of floor in the family home, as near the middle as the furniture allows. */
 function freeTileInHome(context: SimContext): GridPoint {
   const { island, state } = context;
-  const { id, footprint } = island.buildings[island.familyHomeBuildingId]!;
+  const { id, footprint, door } = island.buildings[island.familyHomeBuildingId]!;
   // Whoever brought the player in got the door open; it must not trap them now.
   if (!state.unlockedBuildings.includes(id)) state.unlockedBuildings.push(id);
   const centre = rectCentre(footprint);
-  let best: GridPoint | null = null;
+  const free: GridPoint[] = [];
   for (let y = footprint.y; y < footprint.y + footprint.h; y++) {
     for (let x = footprint.x; x < footprint.x + footprint.w; x++) {
       const tile = { x, y };
       if (!isWalkable(context, x, y) || occupantOf(state, tile)) continue;
-      if (!best || distance(tile, centre) < distance(best, centre)) best = tile;
+      free.push(tile);
     }
   }
-  return best ?? { ...island.playerStart };
+  free.sort((a, b) => distance(a, centre) - distance(b, centre));
+  // Not in a room behind a door he has no way of opening.
+  return free.find((tile) => findPlayerPath(context, tile, door, 1) !== null) ?? { ...island.playerStart };
 }
 
 function bringFollower(context: SimContext): void {

@@ -29,7 +29,7 @@ export function deserialiseGameState(json: string, mapSize = MAP_SIZE): GameStat
   const parsed = parseSave(json);
   const explored = decodeExplored(parsed.explored);
   if (explored.length !== mapSize * mapSize) throw new Error('This save belongs to an older, smaller island and cannot be continued.');
-  return { ...parsed, playSeconds: parsed.playSeconds ?? 0, explored };
+  return { ...parsed, playSeconds: parsed.playSeconds ?? 0, openInnerDoors: parsed.openInnerDoors ?? [], explored };
 }
 
 function parseSave(json: string): SavedGame {
