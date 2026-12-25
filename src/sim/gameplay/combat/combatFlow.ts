@@ -11,6 +11,7 @@ import { CombatantRef, MonsterState, PLAYER_ACTION_POINTS, SurvivorState } from 
 import { ActionResult, SUCCESS, refuse } from '../actionResult';
 import { resolveCollapse } from '../collapse';
 import { isDebugOptionOn } from '../debugOptions';
+import { isShutOutFromPlayer } from '../homeBase';
 import { findMonsterPath } from '../monsterSenses';
 import { haltMover } from '../movers';
 import { barricadeBetween, hasOpenLine, hasWindowLine } from '../sightLines';
@@ -158,6 +159,7 @@ function bystanders(context: SimContext, triggering: readonly MonsterState[]): M
   const range = (monster: MonsterState): number => distance(monster.tile, state.player.tile);
   return livingMonsters(state)
     .filter((monster) => !triggering.includes(monster) && range(monster) <= joinRange(context))
+    .filter((monster) => !isShutOutFromPlayer(context, monster))
     .filter((monster) => (monster.mood === 'stalking' && canReachFight(context, monster))
       || (monster.mood === 'roaming' && hasOpenLine(context, monster.tile, state.player.tile)))
     .sort((a, b) => range(a) - range(b))
@@ -290,7 +292,7 @@ function bringReinforcements(context: SimContext): void {
   const { state, events } = context;
   if (isOpeningGrace(state) || isSettlingIn(state) || isDebugOptionOn(state, 'unseen')) return;
   for (const monster of livingMonsters(state)) {
-    if (monster.mood !== 'stalking' || monster.isHallucination) continue;
+    if (monster.mood !== 'stalking' || monster.isHallucination || isShutOutFromPlayer(context, monster)) continue;
     if (isInFight(state, { type: 'monster', id: monster.id })) continue;
     if (distance(monster.tile, state.player.tile) > REINFORCEMENT_RANGE_TILES) continue;
     approachFight(context, monster);

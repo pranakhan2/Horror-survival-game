@@ -2,7 +2,8 @@
 import { GridPoint, distance } from '../../core/grid';
 import type { StructureKind } from '../../content/ids';
 import type { SimContext } from '../context';
-import { buildingAtTile } from '../queries';
+import { buildingAtTile, livingMonsters } from '../queries';
+import type { MonsterState } from '../types';
 import { STATION_RANGE_TILES } from './tuning';
 
 /**
@@ -21,9 +22,25 @@ export function isPlayerHome(context: SimContext): boolean {
   return isHomeTile(context, context.state.player.tile);
 }
 
-/** Whether monsters are currently kept out of the established family home. */
+/** Whether monsters outside the established family home are currently kept out of it. There may still be one inside. */
+export function isHomeShut({ state }: SimContext): boolean {
+  return state.base.established && state.flags[HOME_BREACHED_FLAG] !== true;
+}
+
+/** Whether the established family home is safe: nothing can get in, and nothing is in there already. */
 export function isHomeSecure(context: SimContext): boolean {
-  return context.state.base.established && context.state.flags[HOME_BREACHED_FLAG] !== true;
+  return isHomeShut(context) && intrudersAtHome(context).length === 0;
+}
+
+/** Everything real and living that is inside the established family home. */
+export function intrudersAtHome(context: SimContext): MonsterState[] {
+  if (!context.state.base.established) return [];
+  return livingMonsters(context.state).filter((monster) => !monster.isHallucination && isHomeTile(context, monster.tile));
+}
+
+/** Whether the walls of the family home stand between this monster and the player inside. */
+export function isShutOutFromPlayer(context: SimContext, monster: MonsterState): boolean {
+  return isHomeShut(context) && isPlayerHome(context) && !isHomeTile(context, monster.tile);
 }
 
 export function hasStructure(context: SimContext, kind: StructureKind): boolean {

@@ -7,6 +7,7 @@ import type { SimContext, SimSystem } from '../context';
 import { advanceClock, announceDawnsAndDusks } from './clock';
 import { resolveCollapse } from './collapse';
 import { discoverNearbySites } from './discovery';
+import { clearHouse, watchForIntruders } from './intruders';
 import { burnLight } from './light';
 import { updateMonsters } from './monsterBehaviour';
 import { populateGameplay } from './newGame';
@@ -36,7 +37,8 @@ export const gameplaySystem: SimSystem = {
 function exploreFor(context: SimContext, seconds: number): void {
   const minutes = advanceClock(context, seconds);
   announceDawnsAndDusks(context);
-  watchForEstablishment(context.state);
+  if (watchForEstablishment(context.state)) clearHouse(context);
+  watchForIntruders(context);
   burnLight(context, minutes);
   discoverNearbySites(context);
   updateRunning(context, seconds);

@@ -34,7 +34,8 @@ export { hurtPlayer, healPlayer, changeSanity, endGame } from './playerCondition
 export { spawnMonster } from './monsters';
 export type { SpawnOptions } from './monsters';
 export { makeNoise } from './noise';
-export { HOME_BREACHED_FLAG, isPlayerHome } from './homeBase';
+export { HOME_BREACHED_FLAG, intrudersAtHome, isHomeSecure, isPlayerHome } from './homeBase';
+export { homeIntruderRefusal } from './intruders';
 
 // Combat
 export { startCombat, engageMonster, currentCombatant, isPlayerTurn } from './combat/combatFlow';

@@ -10,6 +10,7 @@ import type { StructureKind } from '../../../content/ids';
 import type { Building } from '../../../world/types';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
+import { homeIntruderRefusal } from '../../gameplay/intruders';
 import { healPlayer } from '../../gameplay/playerCondition';
 import { spawnMonster } from '../../gameplay/monsters';
 import { hasPerk } from '../../gameplay/talents';
@@ -57,6 +58,8 @@ function isAtHome(ctx: SimContext): boolean {
 function restRefusal(ctx: SimContext): string | null {
   const { state } = ctx;
   if (state.combat || state.ending) return 'Not now.';
+  const intruder = homeIntruderRefusal(ctx);
+  if (intruder) return intruder;
   const barred = barredShelter(ctx) !== null;
   if (!isAtHome(ctx) && !barred) return 'You will only sleep behind a barred door, or in your own house.';
   // Behind a bar, what merely wanders past can be slept through.

@@ -12,6 +12,7 @@ import { onPlayerSteppedFrom } from './discovery';
 import { abandonBarricade } from './fortifications';
 import { HOME_BREACHED_FLAG } from './homeBase';
 import { findPlayerPath } from './innerDoors';
+import { clearHouse } from './intruders';
 import { vanishQuietly } from './monsters';
 import { haltMover } from './movers';
 import { COLLAPSE_LINES, FINAL_LINES } from './narration';
@@ -89,6 +90,7 @@ function callOffTheHunt(context: SimContext): void {
       monster.thinkTimer = 0;
     }
   }
+  clearHouse(context);
   delete context.state.flags[HOME_BREACHED_FLAG];
 }
 

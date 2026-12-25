@@ -145,6 +145,8 @@ export const FAR_MEMORY_DRAIN = 4;
 export const NOISE_MEMORY_SECONDS = 26;
 /** Seconds knocked off a stalker's memory each time it finds no way to the player. */
 export const BLOCKED_MEMORY_PENALTY_SECONDS = 3;
+/** How far from the front door something driven out of the house goes to ground. Well beyond where it would keep a sleeper awake. */
+export const DEN_DISTANCE_TILES = 20;
 /** After giving up, a monster walks home and ignores the player for this long. */
 export const WITHDRAW_SECONDS = 24;
 /** Tiles a monster's path search may examine. Keeps many monsters cheap. */

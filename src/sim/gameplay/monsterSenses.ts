@@ -6,7 +6,8 @@ import { difficultyOf } from '../difficulty';
 import { findWalkingPath, isNight, walkCost } from '../queries';
 import type { MonsterState } from '../types';
 import { isDebugOptionOn } from './debugOptions';
-import { isHomeSecure, isHomeTile, isPlayerHome } from './homeBase';
+import { isHomeShut, isHomeTile, isPlayerHome, isShutOutFromPlayer } from './homeBase';
+import { isShutApart } from './innerDoors';
 import { playerLightRadius } from './light';
 import { isSettlingIn } from './pacing';
 import { hasOpenLine, hasWindowLine } from './sightLines';
@@ -37,13 +38,21 @@ function visibilityOfPlayer(context: SimContext): number {
 
 /**
  * Whether this monster can see the player at all: along a clear line, or through
- * the windows of a building nobody has boarded. The secured family home hides him entirely.
+ * the windows of a building nobody has boarded. The family home, when shut, hides him from
+ * everything outside it, and from nothing that is in there with him.
  */
 export function hasClearViewOfPlayer(context: SimContext, monster: MonsterState): boolean {
   if (isDebugOptionOn(context.state, 'unseen')) return false;
-  if (isHomeSecure(context) && isPlayerHome(context)) return false;
+  if (isLooseInHouseWithPlayer(context, monster)) return true;
+  if (isShutOutFromPlayer(context, monster)) return false;
   const { tile } = context.state.player;
   return hasOpenLine(context, monster.tile, tile) || seesThroughWindow(context, monster);
+}
+
+/** Both are inside the family home, with no closed door between them: it hears every board he treads on. */
+function isLooseInHouseWithPlayer(context: SimContext, monster: MonsterState): boolean {
+  const { tile } = context.state.player;
+  return !monster.isHallucination && isPlayerHome(context) && isHomeTile(context, monster.tile) && !isShutApart(context, monster.tile, tile);
 }
 
 /** Glass and dark rooms make the player harder to pick out, but not impossible. */
@@ -61,16 +70,16 @@ export function isWaitingToBeFaced(monster: MonsterState): boolean {
 
 export function noticesPlayer(context: SimContext, monster: MonsterState): boolean {
   if (isWaitingToBeFaced(monster)) return false;
-  return distance(monster.tile, context.state.player.tile) <= noticeRange(context, monster)
-    && hasClearViewOfPlayer(context, monster);
+  const isNear = distance(monster.tile, context.state.player.tile) <= noticeRange(context, monster);
+  return (isNear || isLooseInHouseWithPlayer(context, monster)) && hasClearViewOfPlayer(context, monster);
 }
 
-/** A path for a monster outside a fight: a short search that will not cross the secured home's threshold. */
+/** A path for a monster outside a fight: a short search that will not enter the family home while it is shut, though it may lead out of it. */
 export function findMonsterPath(context: SimContext, from: GridPoint, to: GridPoint, stopWithin: number): GridPoint[] | null {
-  const homeIsSecure = isHomeSecure(context);
+  const isKeptOut = isHomeShut(context) && !isHomeTile(context, from);
   return findWalkingPath(context, from, to, {
     stopWithin,
     maxExpansions: MONSTER_PATH_EXPANSIONS,
-    costOf: (x, y) => (homeIsSecure && isHomeTile(context, { x, y }) ? Infinity : walkCost(context, x, y)),
+    costOf: (x, y) => (isKeptOut && isHomeTile(context, { x, y }) ? Infinity : walkCost(context, x, y)),
   });
 }

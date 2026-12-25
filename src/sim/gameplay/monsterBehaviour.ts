@@ -12,7 +12,8 @@ import type { Building } from '../../world/types';
 import { startCombat } from './combat/combatFlow';
 import { isDebugOptionOn } from './debugOptions';
 import { batterDoor, isAtDoor } from './fortifications';
-import { isHomeSecure, isPlayerHome } from './homeBase';
+import { isHomeTile, isShutOutFromPlayer } from './homeBase';
+import { leaveHouse } from './intruders';
 import { findMonsterPath, hasClearViewOfPlayer, noticesPlayer } from './monsterSenses';
 import { dispelHallucination, vanishQuietly } from './monsters';
 import { advanceAlongPath } from './movers';
@@ -47,6 +48,7 @@ function updateMonster(context: SimContext, monster: MonsterState, seconds: numb
     if (!keepDistance(context, monster, seconds)) roam(context, monster, seconds);
     return;
   }
+  if (isHomeTile(context, monster.tile) && monster.mood !== 'stalking') return prowlHouse(context, monster, seconds);
   switch (monster.mood) {
     case 'dormant':
       if (noticesPlayer(context, monster)) notice(context, monster);
@@ -59,6 +61,13 @@ function updateMonster(context: SimContext, monster: MonsterState, seconds: numb
     case 'fleeing': return withdraw(context, monster, seconds);
     case 'dead': return;
   }
+}
+
+/** Inside the family home it is either after the player or on its way out; it never settles there. */
+function prowlHouse(context: SimContext, monster: MonsterState, seconds: number): void {
+  if (monster.mood === 'dormant') monster.mood = 'roaming';
+  if (monster.mood === 'roaming' && noticesPlayer(context, monster)) return notice(context, monster);
+  leaveHouse(context, monster, seconds);
 }
 
 function notice(context: SimContext, monster: MonsterState): void {
@@ -86,7 +95,7 @@ function stalk(context: SimContext, monster: MonsterState, seconds: number): voi
   if (isDebugOptionOn(context.state, 'unseen')) return giveUp(context, monster);
   const canSeePlayer = hasClearViewOfPlayer(context, monster);
   const range = distance(monster.tile, context.state.player.tile);
-  const barredBuilding = canHopeToBreakIn(context) ? barricadeBetween(context, monster.tile, context.state.player.tile) : null;
+  const barredBuilding = canHopeToBreakIn(context, monster) ? barricadeBetween(context, monster.tile, context.state.player.tile) : null;
   const isBattering = barredBuilding !== null && isAtDoor(barredBuilding, monster.tile);
   updateMemory(monster, canSeePlayer, range, seconds * (isBattering ? BATTERING_MEMORY_DRAIN : 1));
   if (monster.thinkTimer <= 0) return giveUp(context, monster);
@@ -105,13 +114,13 @@ function stalkingSpeed(monster: MonsterState): number {
 }
 
 /** Nothing tries the door of the family home until it has been breached. */
-function canHopeToBreakIn(context: SimContext): boolean {
-  return !(isHomeSecure(context) && isPlayerHome(context));
+function canHopeToBreakIn(context: SimContext, monster: MonsterState): boolean {
+  return !isShutOutFromPlayer(context, monster);
 }
 
 /** A stalker needs a clear way to its prey; only the Colour is content with a window. */
 function canStartFight(context: SimContext, monster: MonsterState, range: number): boolean {
-  if (!canHopeToBreakIn(context)) return false;
+  if (!canHopeToBreakIn(context, monster)) return false;
   const { tile } = context.state.player;
   if (range <= ENGAGE_RANGE_TILES && hasOpenLine(context, monster.tile, tile)) return true;
   return monster.kind === 'whisperer' && range <= longestReach(monster) && hasWindowLine(context, monster.tile, tile);

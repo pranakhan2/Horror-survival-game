@@ -20,6 +20,7 @@ const SECOND_WIND_SPENT = 'gameplay.secondWindSpent';
 const LEARNED = 'gameplay.learned.';
 const ESTABLISHED_AT = 'gameplay.establishedAtMinute';
 const LAST_GLIMPSE = 'gameplay.lastGlimpseMinute';
+const INTRUDER_NOTED = 'gameplay.intruderNoted';
 const HEMMED_IN_NOTED = 'gameplay.hemmedInNoted';
 
 function readNumber(state: GameState, key: string): number | null {
@@ -139,6 +140,16 @@ export function lastGlimpseMinute(state: GameState): number | null {
 
 export function rememberGlimpse(state: GameState): void {
   state.flags[LAST_GLIMPSE] = state.clockMinutes;
+}
+
+/** Whether the player has been told that something is in the house with him. */
+export function isIntruderNoted(state: GameState): boolean {
+  return state.flags[INTRUDER_NOTED] === true;
+}
+
+export function setIntruderNoted(state: GameState, noted: boolean): void {
+  if (noted) state.flags[INTRUDER_NOTED] = true;
+  else delete state.flags[INTRUDER_NOTED];
 }
 
 /** Whether the player already knows that he cannot get at anyone in this fight. */

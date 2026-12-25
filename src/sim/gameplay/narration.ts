@@ -156,6 +156,10 @@ export const GLIMPSE_LINES: readonly string[] = [
   'You see wet footprints on dry stone, going away. They are still filling.',
   'Something withdraws, without hurry, as one makes room for a guest.',
 ];
+export const INTRUDER_LINE = 'The house is shut again, and something is still inside it. Fight it, or leave it a way to the door.';
+export const HOUSE_QUIET_LINE = 'The house is empty again, but for you.';
+export const INTRUDER_REST_REFUSAL = 'Something is still inside the house. You cannot sleep until it is dead or gone.';
+
 export const HEMMED_IN_LINE = 'You cannot get at anything from here. You can stand guard, brace yourself, see to your things, or run.';
 
 export const OUT_OF_BREATH_LINE = 'You are out of breath. You will have to walk until it comes back.';

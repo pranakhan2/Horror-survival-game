@@ -17,7 +17,9 @@ export function isSettlingIn(state: GameState): boolean {
   return state.clockMinutes - (establishedMinute(state) ?? state.clockMinutes) < MINUTES_PER_DAY;
 }
 
-/** Notes when the home was reached, the first time it is seen to have been. Call every update. */
-export function watchForEstablishment(state: GameState): void {
-  if (state.base.established && establishedMinute(state) === null) setEstablishedMinute(state, state.clockMinutes);
+/** Notes when the home was reached, the first time it is seen to have been, and returns true that once. Call every update. */
+export function watchForEstablishment(state: GameState): boolean {
+  if (!state.base.established || establishedMinute(state) !== null) return false;
+  setEstablishedMinute(state, state.clockMinutes);
+  return true;
 }
