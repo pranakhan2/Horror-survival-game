@@ -221,7 +221,8 @@ const shrine: PropSculpt = (sculptor) => {
   return { groundShade: 0.6, groundShadeHeight: 0.4 };
 };
 
-export const DEVICE_SCULPTS: Record<Exclude<DeviceSpot['kind'], 'rune_stone'>, PropSculpt> & { rune_stone: (glyph: number) => PropSculpt } = {
+/** Everything but curios, which are drawn by their look: see curios/index.ts. */
+export const DEVICE_SCULPTS: Record<Exclude<DeviceSpot['kind'], 'rune_stone' | 'curio'>, PropSculpt> & { rune_stone: (glyph: number) => PropSculpt } = {
   generator, grave, shrine,
   radio_transmitter: radioTransmitter,
   lighthouse_lamp: lighthouseLamp,

@@ -13,6 +13,9 @@
  *    lamplight, 'ember' fire, 'eldritch' runes). Meshes named 'windows' are dark glass.
  *  - Buildings are not cached, since no two are alike. See buildings/index.ts for the
  *    names of their parts (wall_north..., door with its open and closed angles, tower).
+ *  - Curios are like devices; four have a child named 'lid' and the ship's bell one named 'bell',
+ *    described in curios/index.ts. Inner doors have a child named 'leaf', whose `rotation.y` goes
+ *    from `userData.closedAngle` to `userData.openAngle`.
  *  - Creatures are jointed hierarchies sharing cached geometry. Move, turn and scale `root` freely.
  *  - The player and survivors read what they hold from `root.userData` on every pose:
  *    carriesLight (default false), lightKind 'flashlight' | 'lantern', carriesWeapon (default
@@ -22,10 +25,13 @@
  */
 import type * as THREE from 'three';
 import { hashString, mixSeeds, Rng } from '../../core/rng';
+import type { CurioLook } from '../../world/types';
 import { MONSTER_KINDS, type MonsterKind } from '../../content/ids';
 import { PROP_VARIANT_COUNT, type ModelLibrary } from '../api';
 import { PALETTE } from '../palette';
 import { createBuildingModel } from './buildings';
+import { buildInnerDoor } from './buildings/innerDoor';
+import { buildCurio } from './curios';
 import { CONTAINER_SCULPTS } from './containers';
 import { DEVICE_SCULPTS } from './devices';
 import { Sculptor } from './geometry';
@@ -44,7 +50,12 @@ const sculptPlayerCar: PropSculpt = (sculptor) => {
   return { groundShade: 0.6, groundShadeHeight: 0.3 };
 };
 
-export function createModelLibrary(): ModelLibrary {
+/** The library can also build the iron-bound inner door, once the contract asks for it. */
+interface FullModelLibrary extends ModelLibrary {
+  createInnerDoor(isSturdy?: boolean): THREE.Object3D;
+}
+
+export function createModelLibrary(): FullModelLibrary {
   const staticModels = new Map<string, THREE.Group>();
   /** How many of each monster exist so far, so successive ones dress differently. */
   const monsterCounts = Object.fromEntries(MONSTER_KINDS.map((kind) => [kind, 0])) as Record<MonsterKind, number>;
@@ -62,6 +73,14 @@ export function createModelLibrary(): ModelLibrary {
     return template.clone(true);
   };
 
+  /** The same for models with moving parts, which build themselves. */
+  const createJointed = (key: string, build: () => THREE.Group): THREE.Object3D => {
+    const template = staticModels.get(key) ?? build();
+    staticModels.set(key, template);
+    return template.clone(true);
+  };
+  const createCurio = (look: CurioLook): THREE.Object3D => createJointed(`curio:${look}`, () => buildCurio(look));
+
   return {
     createProp(kind, variant) {
       const wrapped = ((Math.trunc(variant) % PROP_VARIANT_COUNT) + PROP_VARIANT_COUNT) % PROP_VARIANT_COUNT;
@@ -69,10 +88,14 @@ export function createModelLibrary(): ModelLibrary {
     },
     createBuilding: createBuildingModel,
     createContainer: (kind) => createStatic(`container:${kind}`, CONTAINER_SCULPTS[kind]),
+    createCurio,
     createDevice(kind, glyph = 0) {
+      // A curio asked for without its look can only be a mystery box.
+      if (kind === 'curio') return createCurio('strongbox');
       if (kind === 'rune_stone') return createStatic(`device:${kind}:${glyph}`, DEVICE_SCULPTS.rune_stone(glyph));
       return createStatic(`device:${kind}`, DEVICE_SCULPTS[kind]);
     },
+    createInnerDoor: (isSturdy = false) => createJointed(`inner_door:${isSturdy}`, () => buildInnerDoor(isSturdy)),
     createStructure: (kind) => createStatic(`structure:${kind}`, STRUCTURE_SCULPTS[kind]),
     createPlayer: createPlayerModel,
     createSurvivor: createSurvivorModel,

@@ -3,7 +3,7 @@
  * plane under the game's intended light, so models can be judged together.
  *
  * URL parameters:
- *   show=props|vegetation|buildings|creatures|monsters|interactables|structures|vehicles
+ *   show=props|vegetation|buildings|curios|creatures|monsters|interactables|structures|vehicles
  *   only=pine,oak          keep only items whose label contains one of these
  *   anim=idle|walk|...     pose creatures (default idle); anim=sheet shows several frames side by side
  *   time=1.2               freeze time in seconds (default: run in real time)
@@ -13,6 +13,7 @@
  *   zoom=1.5  turn=0.8     closer camera; camera heading in radians
  *   spread=1.4             more room between exhibits
  *   labels=off
+ *   opened=1               lids lifted, levers thrown, inner doors open
  *   aim=1.1  height the camera looks at (for faces, with a high zoom)
  *   carry=flashlight|lantern|weapon|revolver   what people hold
  * `window.galleryReady` turns true after the first frame; `window.galleryReport` lists triangle counts.
@@ -25,6 +26,7 @@ import { PROP_VARIANT_COUNT, type AnimatedModel, type AnimationName } from '../.
 import { PALETTE, TERRAIN_COLOURS } from '../../palette';
 import { Terrain } from '../../../world/types';
 import { CONTAINER_SCULPTS } from '../containers';
+import { CURIO_LOOKS } from '../curios';
 import { DEVICE_SCULPTS } from '../devices';
 import { createModelLibrary } from '../index';
 import { PROP_SCULPTS } from '../props';
@@ -125,9 +127,25 @@ function collectBuildings(): Exhibit[] {
 
 function collectContainersAndDevices(): Exhibit[] {
   const containers = keysOf<ContainerKind>(CONTAINER_SCULPTS).map((kind) => ({ label: kind, object: library.createContainer(kind), size: 1.8 }));
-  const devices = keysOf<DeviceSpot['kind']>(DEVICE_SCULPTS).filter((kind) => kind !== 'rune_stone').map((kind) => ({ label: kind, object: library.createDevice(kind), size: 2.2 }));
+  const devices = keysOf<Exclude<DeviceSpot['kind'], 'curio'>>(DEVICE_SCULPTS).filter((kind) => kind !== 'rune_stone').map((kind) => ({ label: kind, object: library.createDevice(kind), size: 2.2 }));
   const runes = [0, 1, 2, 3, 4].map((glyph) => ({ label: `rune_stone ${glyph}`, object: library.createDevice('rune_stone', glyph), size: 1.8 }));
   return [...containers, ...devices, ...runes];
+}
+
+function collectCurios(): Exhibit[] {
+  const curios = CURIO_LOOKS.map((look) => ({ label: look, object: library.createCurio(look), size: 1.6 }));
+  const doors = [false, true].map((isSturdy) => ({ label: isSturdy ? 'inner door (sturdy)' : 'inner door', object: library.createInnerDoor(isSturdy), size: 1.6 }));
+  if (parameters.has('opened')) {
+    for (const { object } of [...curios, ...doors]) {
+      object.traverse((part) => {
+        const openAngle: unknown = part.userData['openAngle'];
+        if (typeof openAngle !== 'number') return;
+        if (part.name === 'leaf') part.rotation.y = openAngle;
+        else part.rotation.x = openAngle;
+      });
+    }
+  }
+  return [...curios, ...doors];
 }
 
 /** Hands over what the query asks people to carry: carry=flashlight|lantern|weapon|revolver. */
@@ -165,6 +183,7 @@ function collectExhibits(): Exhibit[] {
     case 'vegetation': return collectProps(keysOf(VEGETATION_SCULPTS));
     case 'buildings': return collectBuildings();
     case 'interactables': return collectContainersAndDevices();
+    case 'curios': return collectCurios();
     case 'structures': return STRUCTURE_KINDS.map((kind) => ({ label: kind, object: library.createStructure(kind), size: 3 }));
     case 'vehicles': return [
       { label: 'ferry', object: library.createFerry(), size: 15 },

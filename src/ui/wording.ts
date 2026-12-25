@@ -1,5 +1,5 @@
 /** Words for things the game knows as ids and numbers. */
-import type { BuildingKind, ContainerKind, DeviceSpot, Interactable } from '../world/types';
+import type { BuildingKind, ContainerKind, CurioLook, DeviceSpot, Interactable } from '../world/types';
 import type { SurvivorProfession, SurvivorState, SurvivorStatus } from '../sim/types';
 import { MINUTES_PER_DAY } from '../sim/types';
 import type { ItemStack } from '../content/defs';
@@ -14,6 +14,15 @@ export const CONTAINER_NAMES: Record<ContainerKind, string> = {
 const DEVICE_NAMES: Record<DeviceSpot['kind'], string> = {
   generator: 'Generator', radio_transmitter: 'Radio transmitter', lighthouse_lamp: 'The great lamp', rune_stone: 'Marked stone',
   ritual_altar: 'The altar', uncle_desk: 'Your uncle\'s desk', ferry_ramp: 'Ferry ramp', grave: 'Your uncle\'s grave', shrine: 'Marsh shrine',
+  curio: 'Something worth a look',
+};
+
+/** What each curio is called before the story has said anything more about it. */
+export const CURIO_NAMES: Record<CurioLook, string> = {
+  portrait: 'Portrait', mirror: 'Mirror', bookshelf: 'Bookshelf', writing_desk: 'Writing desk', map_table: 'Chart table', piano: 'Piano',
+  grandfather_clock: 'Long-case clock', strongbox: 'Strongbox', loose_boards: 'Loose floorboards', trapdoor: 'Trapdoor', lever: 'Lever',
+  machine: 'Apparatus', ship_wheel: 'Ship\'s wheel', ship_bell: 'Ship\'s bell', idol: 'Carved figure', altar_niche: 'Niche in the wall',
+  tide_pool: 'Tide pool', gravestone: 'Gravestone', well_head: 'Well', cairn: 'Cairn',
 };
 
 export const BUILDING_NAMES: Record<BuildingKind, string> = {
@@ -35,7 +44,7 @@ export const STATUS_NAMES: Record<SurvivorStatus, string> = {
 export function interactableName(interactable: Interactable): string {
   switch (interactable.type) {
     case 'container': return CONTAINER_NAMES[interactable.kind];
-    case 'device': return DEVICE_NAMES[interactable.kind];
+    case 'device': return interactable.kind === 'curio' && interactable.look ? CURIO_NAMES[interactable.look] : DEVICE_NAMES[interactable.kind];
     case 'note': return 'Something written';
   }
 }

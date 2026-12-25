@@ -7,7 +7,7 @@ const TAU = Math.PI * 2;
 const STONE_TONES = [PALETTE.stone, PALETTE.stoneDark, PALETTE.stoneMossy, shadeColour(PALETTE.stone, 1.08)] as const;
 
 /** An irregular block: the building brick of walls, cairns and rubble. */
-export function sculptStoneBlock(sculptor: Sculptor, size: Vec3, options: PartOptions = {}): void {
+export function sculptStoneBlock(sculptor: Sculptor, size: Vec3, options: PartOptions & { taper?: Vec2 } = {}): void {
   const { rng } = sculptor;
   sculptor.box(size, rng.pick(STONE_TONES), {
     wobble: Math.min(size[0], size[1], size[2]) * 0.14,
