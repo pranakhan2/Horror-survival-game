@@ -60,10 +60,10 @@ const library = createModelLibrary();
 /** Camera elevation above the ground. */
 const VIEW_ANGLE = THREE.MathUtils.degToRad(48);
 
-const ANIMATIONS: readonly AnimationName[] = ['idle', 'walk', 'attack', 'hurt', 'die', 'dormant'];
+const ANIMATIONS: readonly AnimationName[] = ['idle', 'walk', 'run', 'attack', 'hurt', 'die', 'dormant'];
 /** Moments shown by anim=sheet. */
 const SHEET: readonly (readonly [AnimationName, number])[] = [
-  ['idle', 1.1], ['walk', 0.1], ['walk', 0.3], ['attack', 0.18], ['attack', 0.33], ['hurt', 0.1], ['die', 0.5], ['die', 3], ['dormant', 1],
+  ['idle', 1.1], ['walk', 0.1], ['walk', 0.3], ['run', 0.08], ['run', 0.17], ['attack', 0.18], ['attack', 0.33], ['hurt', 0.1], ['die', 0.5], ['die', 3], ['dormant', 1],
 ];
 
 function keysOf<Key extends string>(record: Record<Key, unknown>): Key[] {
@@ -84,6 +84,7 @@ function collectProps(kinds: readonly PropKind[]): Exhibit[] {
 const BUILDING_SIZES: Record<BuildingKind, readonly [number, number]> = {
   house: [6, 5], family_home: [10, 8], shop: [7, 6], tavern: [8, 6], church: [6, 10], lighthouse: [6, 6], barn: [7, 9],
   shed: [4, 4], cabin: [6, 5], boathouse: [5, 7], radio_station: [7, 6], ferry_office: [5, 4], crypt: [4, 5], ruin: [6, 5],
+  ship_hull: [7, 23],
 };
 
 function describeBuilding(kind: BuildingKind, styleSeed: number, ruined = false, doorFacing: Direction = 'south'): Building {
@@ -120,8 +121,23 @@ function collectBuildings(): Exhibit[] {
   return [
     ...kinds.map((kind, index) => exhibitBuilding(describeBuilding(kind, index * 31 + 5), kind)),
     ...facings.map((facing, index) => exhibitBuilding(describeBuilding('house', index * 7 + 40, false, facing), `house ${index + 2} (${facing})`)),
+    ...collectWrecks(),
     exhibitBuilding(describeBuilding('house', 99, true), 'house ruined'),
     exhibitBuilding(describeBuilding('church', 12, false, 'east'), 'church east'),
+  ];
+}
+
+/** The wreck as world generation lays her: whole with her side holed, or in two halves that face each other. */
+function collectWrecks(): Exhibit[] {
+  const wreck = (label: string, w: number, h: number, doorFacing: Direction, styleSeed: number): Exhibit => {
+    const doors: Record<Direction, { x: number; y: number }> = {
+      south: { x: Math.floor(w / 2), y: h - 1 }, north: { x: Math.floor(w / 2), y: 0 }, east: { x: w - 1, y: Math.floor(h / 2) }, west: { x: 0, y: Math.floor(h / 2) },
+    };
+    return exhibitBuilding({ ...describeBuilding('ship_hull', styleSeed), footprint: { x: 0, y: 0, w, h }, door: doors[doorFacing], doorFacing }, label);
+  };
+  return [
+    wreck('wreck whole', 23, 7, 'south', 6), wreck('wreck whole east', 8, 21, 'east', 9),
+    wreck('wreck stern', 12, 7, 'east', 3), wreck('wreck bow', 9, 7, 'west', 4),
   ];
 }
 

@@ -49,7 +49,12 @@ export function attachProgression(context: SimContext): void {
   });
   events.on('questCompleted', ({ questId }) => learn(context, `quest:${questId}`, EXPERIENCE.questCompleted, 'A promise kept'));
   events.on('survivorJoined', ({ survivorId }) => learn(context, `survivor:${survivorId}`, EXPERIENCE.survivorJoined, 'Someone brought home'));
-  events.on('deviceActivated', ({ interactableId }) => learn(context, `device:${interactableId}`, EXPERIENCE.deviceActivated, 'Something set working'));
+  events.on('deviceActivated', ({ interactableId }) => {
+    // Curios are many and small; a generator started or a lamp lit is an achievement.
+    const isCurio = context.island.interactables.some((spot) => spot.id === interactableId && spot.type === 'device' && spot.kind === 'curio');
+    if (isCurio) learn(context, `device:${interactableId}`, EXPERIENCE.curioExamined, 'Something looked into');
+    else learn(context, `device:${interactableId}`, EXPERIENCE.deviceActivated, 'Something set working');
+  });
   events.on('structureBuilt', ({ kind }) => learn(context, `structure:${kind}`, EXPERIENCE.structureBuilt, 'Something built'));
   events.on('monsterKilled', ({ monsterId }) => learn(context, `kill:${monsterId}`, EXPERIENCE.monsterKilled, 'Something survived'));
 }

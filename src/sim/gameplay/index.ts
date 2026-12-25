@@ -14,6 +14,7 @@ export { serialiseGameState, deserialiseGameState } from './save';
 // Exploring
 export { setPlayerDestination, interactWith, stopPlayer } from './playerMovement';
 export { isPlayerRunning } from './running';
+export { isWinded } from './scratchState';
 export { openInnerDoor, innerDoorRefusal, findPlayerPath, playerWalkCost } from './innerDoors';
 export { submitLockCode, takeFromContainer, takeAllFromContainer, putIntoContainer } from './containers';
 

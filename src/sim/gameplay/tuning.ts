@@ -312,7 +312,7 @@ export const MAX_LEVEL = LEVEL_EXPERIENCE.length;
 /** What each discovery is worth, once. */
 export const EXPERIENCE = {
   siteDiscovered: 40, noteRead: 15, containerOpened: 3, monsterSeen: 12, questCompleted: 60,
-  survivorJoined: 40, deviceActivated: 30, structureBuilt: 25, monsterKilled: 4,
+  survivorJoined: 40, deviceActivated: 30, curioExamined: 4, structureBuilt: 25, monsterKilled: 4,
 } as const;
 export const LEVEL_SANITY = 5;
 

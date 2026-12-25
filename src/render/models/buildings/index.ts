@@ -12,6 +12,8 @@
  *     tower   lighthouse only: hide or fade it while the player is inside
  *   roof      hidden while the player is inside
  *   doorBarricade, windowBoards   separate objects, for the view to add and toggle
+ *
+ * The wreck keeps the same contract but shares none of the carpentry: see wreck.ts.
  */
 import * as THREE from 'three';
 import { mixSeeds, Rng } from '../../../core/rng';
@@ -23,6 +25,7 @@ import { mixColours, Sculptor, shadeColour, type Vec2, type Vec3 } from '../geom
 import { ELDER_SIGN, sculptSign } from '../signs';
 import { sculptDoorBarricade, sculptWindowBoards } from './barricades';
 import { gableProfile, gambrelProfile, ridgeHeight, sculptChimney, sculptGableEnd, sculptPitchedRoof, type RoofCovering, type RoofLook } from './roofs';
+import { createWreckModel } from './wreck';
 import { DOOR_HEIGHT, DOOR_WIDTH, sculptDoorway, sculptWall, sculptWindow, WALL_THICKNESS, type WallLook, type WallOpening } from './walls';
 
 /** Distance from the footprint's edge to the outer wall face, so walls stand within the outer ring of tiles. */
@@ -51,7 +54,7 @@ interface BuildingStyle extends Omit<WallLook, 'isBroken'> {
   hasChimney: boolean;
 }
 
-function chooseStyle(kind: BuildingKind, rng: Rng): BuildingStyle {
+function chooseStyle(kind: Exclude<BuildingKind, 'ship_hull'>, rng: Rng): BuildingStyle {
   const paint = rng.pick(PALETTE.paintFaded);
   const isShingled = rng.chance(0.4);
   const base: BuildingStyle = {
@@ -73,7 +76,7 @@ function chooseStyle(kind: BuildingKind, rng: Rng): BuildingStyle {
   return { ...base, ...KIND_STYLES[kind](rng) };
 }
 
-const KIND_STYLES: Record<BuildingKind, (rng: Rng) => Partial<BuildingStyle>> = {
+const KIND_STYLES: Record<Exclude<BuildingKind, 'ship_hull'>, (rng: Rng) => Partial<BuildingStyle>> = {
   house: () => ({}),
   family_home: () => ({
     cladding: 'clapboard', colour: mixColours(PALETTE.paintFaded[5], PALETTE.clapboardWhite, 0.25), trim: PALETTE.clapboardWhite,
@@ -171,6 +174,7 @@ function locateDoor(building: Building): Site['door'] {
 
 /** Raises a building from its footprint. The result's origin is the footprint's north-west corner. */
 export function createBuildingModel(building: Building): BuildingModel {
+  if (building.kind === 'ship_hull') return createWreckModel(building);
   const rng = new Rng(mixSeeds(building.styleSeed, 0xb17d));
   const style = chooseStyle(building.kind, rng.fork('style'));
   const isRuined = building.ruined || building.kind === 'ruin';
