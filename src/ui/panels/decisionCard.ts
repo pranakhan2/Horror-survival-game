@@ -6,7 +6,8 @@ import { NUDGE_TITLE } from '../../content/text/chapterText';
 import type { StoryChoice } from '../../sim/story';
 import { element, paragraphs } from '../dom';
 import { divider } from '../ornament/ornaments';
-import { type DecisionScene, isFinalChoice, isPuzzle } from '../storyDecisions';
+import { pendingScene } from '../pendingScene';
+import { type DecisionScene, belongsTo, isFinalChoice, isPuzzle } from '../storyDecisions';
 import type { UiContext } from '../uiContext';
 import { button } from '../widgets/button';
 import type { CardFactory } from '../widgets/panelHost';
@@ -17,7 +18,7 @@ export function decisionCard(ui: UiContext): CardFactory {
   return (close) => {
     const choices = ui.story.availableStoryChoices();
     if (choices.length === 0) return null;
-    const scene = ui.decisions.sceneFor(choices);
+    const scene = ui.decisions.sceneFor(choices) ?? untoldScene(ui, choices);
     const title = scene?.title ?? 'What will you do?';
     const hint = scene && isPuzzle(choices) ? hintFromJournal(ui, scene) : null;
     const shared = sharedDescription(choices);
@@ -36,6 +37,12 @@ export function decisionCard(ui: UiContext): CardFactory {
           button({ label: 'Not now', kind: 'quiet', onPress: close }))),
     };
   };
+}
+
+/** The scene these choices answer, when this session has not shown it: the game was saved in the middle of it. */
+function untoldScene(ui: UiContext, choices: readonly StoryChoice[]): DecisionScene | null {
+  const scene = pendingScene(ui.game.context);
+  return scene && belongsTo(scene.id, choices) ? scene : null;
 }
 
 function choiceButton(choice: StoryChoice, isDescribed: boolean, choose: (choice: StoryChoice) => void): HTMLButtonElement {

@@ -9,6 +9,7 @@ import { dealOf } from '../src/sim/story/deal';
 import { setMark } from '../src/sim/story/scenes/marks';
 import { evidenceById, noteEvidence } from '../src/sim/story/truth/evidence';
 import { createBeliefsTab } from '../src/ui/beliefsTab';
+import { pendingScene } from '../src/ui/pendingScene';
 import { StoryDecisions, belongsTo, isAskingScene, isFinalChoice, isPassingScene, isPuzzle } from '../src/ui/storyDecisions';
 import type { StoryChoice } from '../src/sim/story';
 import { type StoryGame, startStoryGame } from './helpers/storyIsland';
@@ -96,9 +97,13 @@ describe('scenes and their answers', () => {
   it('match for every encounter there is, with no more than six answers', () => {
     for (const { id } of ENCOUNTERS) {
       const { ctx } = startStoryGame('beliefs');
+      const cards: { id: string; title: string; text: string }[] = [];
+      ctx.events.on('incident', (card) => cards.push(card));
       expect(debugTriggerEncounter(ctx, id).ok).toBe(true);
       const choices = availableStoryChoices(ctx);
       expect(belongsTo(`encounter:${id}`, choices), id).toBe(true);
+      const announced = cards.at(-1)!;
+      expect(pendingScene(ctx), id).toEqual({ id: announced.id, title: announced.title, text: announced.text });
       expect(choices.length, id).toBeLessThanOrEqual(6);
     }
   });

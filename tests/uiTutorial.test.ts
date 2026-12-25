@@ -8,7 +8,7 @@ import { dreadAt } from '../src/ui/unease/unease';
 const CALM: Situation = {
   deeds: { tilesWalked: 0, tilesRun: 0, containersOpened: 0, itemsFound: 0, conversations: 0, blowsStruck: 0, turnsTaken: 0, fightsFinished: 0, collapses: 0 },
   playSeconds: 5, openedPanels: new Set(), playerTile: { x: 10, y: 10 }, healthShare: 1, sanityShare: 1, isOpeningGrace: true, isAtHome: false, canFortify: false,
-  hasLight: true, hasRemedy: true, isDark: false, isDuskNear: false, hasJournalEntries: false, hasPerkToChoose: false, containerTile: null, curioTile: null, shutDoorTile: null, lockedDoorTile: null, personTile: null, monsterTile: null, fight: null,
+  hasLight: true, hasRemedy: true, isDark: false, isDuskNear: false, hasJournalEntries: false, hasPerkToChoose: false, hasDecision: false, containerTile: null, curioTile: null, shutDoorTile: null, lockedDoorTile: null, personTile: null, monsterTile: null, fight: null,
 };
 const FIGHT: FightSituation = {
   isPlayersTurn: true, round: 1, canAttack: false, targetTile: null, stepTile: { x: 11, y: 10 }, provokingTile: null, swapTile: null, isEnemyBeside: false,
@@ -48,6 +48,11 @@ describe('the order of lessons', () => {
     const besideLocked = allDue(situation({ shutDoorTile: tile, lockedDoorTile: tile }));
     expect(besideLocked).toContain('door.locked');
     expect(besideLocked).not.toContain('door');
+  });
+
+  it('explains the Decide button while something waits for an answer', () => {
+    expect(allDue(CALM)).not.toContain('decide');
+    expect(allDue(situation({ hasDecision: true }))).toContain('decide');
   });
 
   it('never gives a lesson twice', () => expect(nextLesson(CALM, new Set(['move', 'look', 'objective']))).toBeNull());

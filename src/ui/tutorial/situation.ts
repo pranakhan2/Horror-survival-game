@@ -5,6 +5,7 @@ import type { Game } from '../../game/game';
 import {
   attackableTargets, combatSummary, fortificationOptions, innerDoorRefusal, isOpeningGrace, isPlayerHome, isPlayerTurn, movementOptions, throwableTiles,
 } from '../../sim/gameplay';
+import { availableStoryChoices } from '../../sim/story';
 import { buildingAtTile, livingMonsters, minuteOfDay } from '../../sim/queries';
 import { DAWN_MINUTE, DUSK_MINUTE } from '../../sim/types';
 import { shutDoorsOf } from '../innerDoorWords';
@@ -68,6 +69,8 @@ export interface Situation {
   isDuskNear: boolean;
   hasJournalEntries: boolean;
   hasPerkToChoose: boolean;
+  /** Something waits for the player's answer. */
+  hasDecision: boolean;
   containerTile: GridPoint | null;
   /** The nearest curio not yet examined. */
   curioTile: GridPoint | null;
@@ -93,6 +96,7 @@ export function readSituation(game: Game, deeds: Deeds, openedPanels: ReadonlySe
     hasLight: player.equippedLight !== null, hasRemedy: player.inventory.some(({ item }) => ITEMS[item].use !== undefined),
     isDuskNear: !isDark && minute >= DUSK_MINUTE - DUSK_WARNING_MINUTES,
     hasJournalEntries: state.journal.length > 0, hasPerkToChoose: player.unspentPerkPoints > 0,
+    hasDecision: availableStoryChoices(context).length > 0,
     containerTile: nearestTo(unsearchedContainers(game), CONTAINER_SIGHT),
     curioTile: nearestTo(unexaminedCurios(game), CURIO_SIGHT),
     shutDoorTile: nearestTo(shutDoors.map(({ tile }) => tile), DOOR_SIGHT),

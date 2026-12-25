@@ -139,7 +139,7 @@ export const LESSONS: readonly Lesson[] = [
 
   // -- Finding the house ------------------------------------------------------------
   {
-    id: 'run', group: 'survival', title: 'Running', text: 'When something has seen you, you run. The word Running shows here while you do. Running is noisier, and you cannot keep it up for long. You walk again once it loses you.',
+    id: 'run', group: 'survival', title: 'Running', text: 'When something has seen you, you run. The word Running shows here while you do. Running is noisier, and you cannot keep it up for long: when you are out of breath, you walk. You also walk again once it loses you.',
     isDue: exploring((now) => now.deeds.tilesRun > 0), target: ui('.vitals'),
   },
   {
@@ -198,7 +198,11 @@ export const LESSONS: readonly Lesson[] = [
     isDone: (now, shown) => now.deeds.conversations > shown.deeds.conversations || now.openedPanels.has('dialogue'),
   },
   {
-    id: 'journal', group: 'basics', title: 'The journal', text: 'Everything you read and learn is kept in your journal. The eye opens when there is something new in it.',
+    id: 'decide', group: 'basics', title: 'Making up your mind', text: 'Something is waiting for your answer. Tap Decide to see the choices again. The button goes when you walk away.',
+    isDue: exploring((now) => now.hasDecision), target: ui('.context-actions'), isDone: (now) => !now.hasDecision,
+  },
+  {
+    id: 'journal', group: 'basics', title: 'The journal', text: 'Everything you read and learn is kept in your journal. The eye opens when there is something new in it. The page What I believe puts together what you have found out.',
     isDue: exploring((now) => now.hasJournalEntries), target: ui('[data-panel="journal"]'), isDone: opened('journal'),
   },
   {
