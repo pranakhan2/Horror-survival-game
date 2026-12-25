@@ -110,7 +110,7 @@ the seed chooses which pieces this island gets and binds them to its people and 
 - **Puzzles are reasoned out, not read off** (`chapters/reasoning/`). Each has versions that call for different reasoning. The
   paper is wrong in a way that can be discovered: two entries changed places, a list kept backwards, one begun late, a stranger
   among the names, or rules that fall short. A second source of another kind (something seen, somebody's word) sets it right.
-  Entering what the paper says gets an answer that is itself a clue. A wrong try costs ten minutes and a little calm, and
+  Entering what the paper says gets an answer that is itself a clue. Every wrong try costs ten minutes and a little sanity (scaled by difficulty), and
   hints come in three stages: where to look, what to compare, the answer (after 1, 2 and 3 wrong tries on Wanderer; 1, 3
   and 5 on Islander; 1, 4 and 7 on Harrowed; see `WRONG_TRIES_BEFORE_HINTS`).
 - **Every choice comes back** (`chapters/afterwards.ts`): on some morning after its chapter has closed, or in the last pages.

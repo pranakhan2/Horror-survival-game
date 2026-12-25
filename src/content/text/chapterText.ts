@@ -31,6 +31,10 @@ export const RIGHT_PLACES = [
 export const WORD_LEFT = "There's nobody left to ask, but my uncle had asked before me, and he'd written it on a card. '{heard}'";
 /** Between two things that one person has to say at once. */
 export const AND_ANOTHER_THING = "And there's another thing, while you're here.";
+/** Heads the reply to a wrong try on the page of the journal that is kept about a puzzle. */
+export const I_TRIED = 'I tried this: {entered}.';
+/** What a puzzle is worked out from. */
+export const SOURCE_HEADINGS = { written: 'What is written', seen: 'What I can see here', heard: 'What I was told' } as const;
 /** Said by somebody who has a paper to give. */
 export const HANDED_OVER = [
   "Here. I have it on me.", "Here it is. You'd better have it.", "I've got it here for you.", "Take it. I would sooner that it was read by somebody.",

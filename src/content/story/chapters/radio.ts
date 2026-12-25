@@ -50,7 +50,7 @@ const THE_SHIPPING_FORECAST: ChapterVariant = {
     {
       id: 'tuning', do: 'examine', at: 'house', looks: ['machine', 'writing_desk', 'map_table', 'piano'], task: "Tune the set, as the operator did",
       scene: { title: "Between stations", text: "You put the headphones on. Dance music, very far away, with something wrong about the time. A woman reading out a list of fish. A good deal of breathing. And somewhere between them, there and gone, a man clearing his throat." },
-      puzzle: { ...DIAL, versions: RADIO_REASONING.operator, length: 4, wrong: "The music swells up, all at once, as if somebody had opened the door of a ballroom. You find that your foot's tapping. You pull off the headphones.", penalty: [{ does: 'sanity', by: -3 }], nudge: "The way to find Pratt is this, whatever the notes say: {tuning}. It takes a light hand." },
+      puzzle: { ...DIAL, versions: RADIO_REASONING.operator, length: 4, wrong: "The music swells up, all at once, as if somebody had opened the door of a ballroom. You find that your foot's tapping. You pull off the headphones.", nudge: "The way to find Pratt is this, whatever the notes say: {tuning}. It takes a light hand." },
       done: { title: "Pratt", text: "'...wouldn't you know it, the bilge pump,' says a flat, tired, ordinary voice. 'Hello? Is somebody there?' You can't speak for a second. You tell him where you are. There's such a long silence that you think you've lost him. 'I've been calling that island for eleven days,' says Pratt. 'They told me there was nobody on it. You sit tight. I'll go and get somebody out of bed.'" },
     },
   ],
@@ -99,7 +99,7 @@ const THE_RECORDING: ChapterVariant = {
     {
       id: 'tuning', do: 'examine', at: 'house', looks: ['machine', 'writing_desk', 'map_table', 'piano'], task: "Get the old signals to stand aside",
       scene: { title: "February 1928", text: "'Charges away. Charges away. God, there are lights down there.' The voices are young. They come round, and round again, like horses on a carousel. Then there's a click, and one that's tired and careful, an officer's. 'Shore station, this is Farrow. Are they people? Shore station, I say again. Are they people? Request guidance.' A hiss. 'Charges away.'" },
-      puzzle: { ...DIAL, versions: RADIO_REASONING.recording, length: 4, wrong: "'Charges away,' says the boy again. The cups jump on the shelf. It's not possible for a recording to do that.", penalty: [{ does: 'sanity', by: -4 }], nudge: "I've got it as the clerk really did it, to make the channel clear. {Tuning}. Then speak." },
+      puzzle: { ...DIAL, versions: RADIO_REASONING.recording, length: 4, wrong: "'Charges away,' says the boy again. The cups jump on the shelf. It's not possible for a recording to do that.", nudge: "I've got it as the clerk really did it, to make the channel clear. {Tuning}. Then speak." },
       done: { title: "Guidance", text: "The traffic drops away on both sides. There's just Lieutenant Farrow, breathing, on an empty line. 'Shore station?' he says. You had meant to go straight through to Kingsport. 'Yes,' you say. 'Yes, they were.' He's quiet for a time. 'Thank you,' he says. 'I rather thought so. Out.' It never comes round again. The next voice is a girl on the Kingsport switchboard, in this year, asking who on earth's on this line." },
     },
   ],
@@ -148,7 +148,7 @@ const THE_OTHER_EXCHANGE: ChapterVariant = {
     {
       id: 'tuning', do: 'examine', at: 'house', looks: ['machine', 'writing_desk', 'map_table', 'piano'], task: "Get past the first voice to the second",
       scene: { title: "'Kingsport here'", text: "It answers before you've touched the dial. 'Kingsport here! We've been so worried. How are you all bearing up?' It's a warm voice, a good voice, with just a little echo on it, as though the man were speaking in a swimming bath. 'Now then. How many of you are there, and which of you can swim?'" },
-      puzzle: { ...DIAL, versions: RADIO_REASONING.below, length: 4, wrong: "'You don't want to do that,' says the voice kindly. 'You'll lose me. There. That's better. You were going to say how many.'", penalty: [{ does: 'sanity', by: -5 }], nudge: "To get by the first one I must do this, and do it while he's still talking: {tuning}. He's always there again next time, and never offended." },
+      puzzle: { ...DIAL, versions: RADIO_REASONING.below, length: 4, wrong: "'You don't want to do that,' says the voice kindly. 'You'll lose me. There. That's better. You were going to say how many.'", nudge: "To get by the first one I must do this, and do it while he's still talking: {tuning}. He's always there again next time, and never offended." },
       done: { title: "The other one", text: "'Well, it's been a pleasure,' says the voice, not at all put out. 'We'll see you, of course, whichever way you come.' Then there's a click, and a great deal of static, and a rude, cross, wonderful man who wants to know who you are and what you think you're playing at, because this channel is for the Coast Guard. You could kiss him." },
     },
   ],

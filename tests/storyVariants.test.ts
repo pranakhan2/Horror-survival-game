@@ -5,7 +5,7 @@ import { AFTERWORDS, LONG_AFTERWARDS } from '../src/content/story/chapters/after
 import type { ChapterVariant, Puzzle, PuzzleVersion } from '../src/content/story/chapters/variantTypes';
 import { CHAPTER_IDS, ChapterId, NUDGE_TITLE } from '../src/content/text/chapterText';
 import {
-  availableStoryChoices, chooseStoryChoice, debugJumpTo, debugSetChapterVariant,
+  availableStoryChoices, chooseStoryChoice, debugJumpTo, debugSetChapterVariant, enterAnswer, getDialogue, openStepsOf, puzzleAtHand,
 } from '../src/sim/story/index';
 import { Ground, chapterLayouts, radioGround } from '../src/sim/story/chapters/layout';
 import { CurioClaim, chapterClaims } from '../src/sim/story/chapters/curioClaims';
@@ -21,7 +21,7 @@ import { WRONG_TRIES_BEFORE_HINTS } from '../src/sim/story/tuning';
 import type { QuestState } from '../src/sim/types';
 import type { DeviceSpot, IslandData } from '../src/world/types';
 import { generateIsland } from '../src/worldgen/index';
-import { allWriting, brokenLines, enterHome, give, makeStoryIsland, startStoryGameOn, StoryGame, useThing } from './helpers/storyIsland';
+import { allWriting, brokenLines, enterHome, give, makeStoryIsland, startStoryGameOn, StoryGame, useThing, walkTo } from './helpers/storyIsland';
 import { arrange, canWalkTo, playQuest, skipFirstFight, spotOf } from './helpers/storyPlay';
 
 /** Begins a telling at its own chapter, as a player would find it. */
@@ -83,6 +83,91 @@ describe('the parts of a chapter', () => {
     expect(quest.status).toBe('completed');
     if (variant.chapter !== 'radio') expect(mostAtOnce).toBeGreaterThan(2);
     expect(brokenLines(allWriting(game))).toEqual([]);
+  });
+});
+
+describe('one conversation', () => {
+  it('serves for everything it was wanted for, and is not gone through again', () => {
+    let twice = 0;
+    for (const variant of VARIANTS.filter(({ chapter }) => chapter !== 'radio')) {
+      const seed = `${variant.id}-talk`;
+      const { game, quest } = begin(variant, makeStoryIsland(seed), seed);
+      const { ctx, state } = game;
+      const asks = (id: number): number => openSteps(ctx, quest).filter(({ step }) => step.kind === 'talk_to' && step.targetId === id).length;
+      const callOn = (id: number): string[] => {
+        const pages = state.journal.length;
+        walkTo(game, state.survivors.find((survivor) => survivor.id === id)!.tile);
+        getDialogue(ctx, id);
+        return state.journal.slice(pages).map(({ title, text }) => `${title}\n${text}`);
+      };
+      playQuest(game, quest, () => {}, () => {
+        const person = state.survivors.find(({ id }) => asks(id) > 1);
+        if (!person) return false;
+        twice++;
+        const wanted = openSteps(ctx, quest).filter(({ step }) => step.targetId === person.id && step.kind === 'talk_to');
+        const heard = callOn(person.id);
+        expect(heard.length).toBeGreaterThanOrEqual(wanted.length);
+        for (const { step } of wanted) expect(step.done, `${variant.id}: ${step.description}`).toBe(true);
+        const again = callOn(person.id);
+        expect(again.filter((page) => heard.includes(page)), variant.id).toEqual([]);
+        return true;
+      }, 'last');
+    }
+    expect(twice, 'it did come up').toBeGreaterThan(0);
+  });
+
+  it('is not repeated in a game saved when only the first of the steps was ticked', () => {
+    const variant = VARIANTS[0]!;
+    const { game, quest } = begin(variant, makeStoryIsland('old-talk'), 'old-talk');
+    playQuest(game, quest, () => {}, () => openSteps(game.ctx, quest).some(({ step }) => step.kind === 'talk_to'));
+    const { step } = openSteps(game.ctx, quest).find((open) => open.step.kind === 'talk_to')!;
+    getDialogue(game.ctx, step.targetId!);
+    Object.assign(step, { progress: 0, done: false });
+    const pages = game.state.journal.length;
+    getDialogue(game.ctx, step.targetId!);
+    expect(step.done).toBe(true);
+    expect(game.state.journal.slice(pages).filter(({ kind }) => kind === 'lore')).toEqual([]);
+  });
+});
+
+describe('what the interface may ask of a puzzle', () => {
+  it('shows only what has been come by, and changes nothing by being asked', () => {
+    const variant = VARIANTS.find((candidate) => puzzlesOf(candidate).length > 0)!;
+    const [step] = puzzlesOf(variant);
+    const { game } = goToPuzzle(variant, step!.id, 'asked-of');
+    const before = JSON.stringify(game.state);
+    const puzzle = puzzleAtHand(game.ctx)!;
+    expect(JSON.stringify(game.state)).toBe(before);
+    expect(puzzle).toMatchObject({ costsSanity: true, hints: [], lastTry: null, entered: [] });
+    expect(puzzle.sources.map(({ text }) => text !== null)).toEqual([true, true]);
+    game.state.journal = [];
+    expect(puzzleAtHand(game.ctx)!.sources[0]).toMatchObject({ kind: 'written', text: null });
+  });
+
+  it('takes a whole answer, and keeps what came of a wrong one', () => {
+    const variant = VARIANTS.find((candidate) => puzzlesOf(candidate).length > 0)!;
+    const [step] = puzzlesOf(variant);
+    const { game, claim } = goToPuzzle(variant, step!.id, 'entered-whole');
+    const solution = solutionOf(game.ctx, claim);
+    const mistake = [...solution].reverse();
+    expect(enterAnswer(game.ctx, solution.slice(1)).ok).toBe(false);
+    const reply = enterAnswer(game.ctx, mistake);
+    if (!reply.ok || reply.isSolved) throw new Error('It ought to have been wrong.');
+    expect(reply).toMatchObject({ hintsReached: 1, minutesLost: 10 });
+    expect(reply.sanityLost).toBeGreaterThan(0);
+    expect(puzzleAtHand(game.ctx)).toMatchObject({ lastTry: reply.lastTry, hints: [reply.newHint] });
+    expect(game.state.journal.filter(({ text }) => text.includes(reply.lastTry.response))).toHaveLength(1);
+    expect(enterAnswer(game.ctx, solution)).toEqual({ ok: true, isSolved: true });
+    expect(puzzleAtHand(game.ctx)).toBeNull();
+  });
+
+  it('gives every open step of a chapter with its place, the nearest first', () => {
+    const variant = VARIANTS[0]!;
+    const { game, quest } = begin(variant, makeStoryIsland('open-steps'), 'open-steps');
+    const steps = openStepsOf(game.ctx, quest);
+    expect(new Set(steps.map(({ objective }) => objective))).toEqual(new Set(openSteps(game.ctx, quest).map(({ step }) => step)));
+    expect(steps.every(({ place }) => place !== null)).toBe(true);
+    expect(steps.map(({ distance }) => distance)).toEqual(steps.map(({ distance }) => distance).sort((a, b) => a - b));
   });
 });
 
@@ -162,15 +247,21 @@ describe('every puzzle', () => {
       for (const text of [reasoning.trap, ...reasoning.hints]) expect(text).not.toMatch(/\{(said|true|odd|right|used)/i);
       const page = (): string => game.state.journal.find(({ title }) => title === fill(NUDGE_TITLE, { title: fill(step.scene.title, names) }))?.text ?? '';
       const before = game.state.clockMinutes;
+      const calmBefore = game.state.player.sanity;
       const stages = [reasoning.hints[0], reasoning.hints[1], puzzle.nudge].map((hint) => fill(hint, names));
       for (let tries = 1; tries <= WRONG_TRIES_BEFORE_HINTS[2]; tries++) {
         enter(game, mistake);
         expect(game.incidents.at(-1)!.text.startsWith(fill(reasoning.trap, names))).toBe(true);
         const stage = WRONG_TRIES_BEFORE_HINTS.filter((patience) => patience <= tries).length;
         stages.forEach((hint, index) => expect(page().includes(hint), `hint ${index + 1} after ${tries}`).toBe(index < stage));
-        expect(page().startsWith(stages[stage - 1]!)).toBe(true);
+        const reply = fill(reasoning.trap, names);
+        expect(page().startsWith('I tried this: '), 'the reply heads the page').toBe(true);
+        expect(page().split(reply), 'and is there once').toHaveLength(2);
+        const newHint = WRONG_TRIES_BEFORE_HINTS.some((patience) => patience === tries) ? stages[stage - 1]! : null;
+        if (newHint) expect(page().slice(page().indexOf(reply) + reply.length).trimStart().startsWith(newHint)).toBe(true);
       }
       expect(game.state.clockMinutes).toBeGreaterThan(before);
+      expect(game.state.player.sanity, 'it costs a little calm').toBeLessThan(calmBefore);
       for (const option of solution) expect(page().toLowerCase()).toContain(asTold(puzzle, option).toLowerCase());
       expect(openStep(ctx, quest, step.id)).toBeDefined();
       enter(game, solution);

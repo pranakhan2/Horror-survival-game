@@ -266,12 +266,12 @@ export function questsAwaitingTalk(ctx: SimContext, survivorId: number): QuestSt
     quest.objectives.some((o) => o.kind === 'talk_to' && !o.hidden && !o.done && o.targetId === survivorId));
 }
 
-/** Marks a conversation as having happened. Returns the quests it finished. */
+/** Marks a conversation as having happened, for every step that was waiting for it. Returns the quests it finished. */
 export function noteTalk(ctx: SimContext, survivorId: number): QuestState[] {
   const waiting = questsAwaitingTalk(ctx, survivorId);
   for (const quest of waiting) {
-    const step = quest.objectives.find((o) => o.kind === 'talk_to' && !o.hidden && !o.done && o.targetId === survivorId)!;
-    step.progress = step.count;
+    // One conversation serves for everything that was open when it began, but not for what it opens.
+    for (const step of quest.objectives.filter((o) => o.kind === 'talk_to' && !o.hidden && !o.done && o.targetId === survivorId)) step.progress = step.count;
     refreshQuest(ctx, quest);
   }
   return waiting.filter((quest) => quest.status === 'completed');

@@ -44,6 +44,12 @@ export { isCurioLookedAt } from './curios';
 export { sceneWaiting } from './scenes/roleScenes';
 export { favourWaiting } from './quests/offers';
 
+// The puzzle under the player's hand, and what the story asks of him next
+export { puzzleAtHand, enterAnswer } from './puzzleAtHand';
+export type { PuzzleAtHand, PuzzleReply, PuzzleSource, PuzzleTry } from './puzzleAtHand';
+export { openStepsOf } from './quests/openSteps';
+export type { OpenStep } from './quests/openSteps';
+
 // Reading
 export { currentObjective } from './quests/engine';
 export { isWoman } from './phrases';

@@ -170,7 +170,7 @@ function settleAccounts(ctx: SimContext, quest: QuestState): void {
   }
 }
 
-/** What somebody has to say about a chapter, if the player has been told to ask them. Written down as it is told, and any paper they have goes with it. */
+/** What somebody has to say about a chapter, if the player has been told to ask them. Written down as it is told, and any paper they have goes with it. Nothing is told twice. */
 export function hearTestimony(ctx: SimContext, survivorId: number): string | null {
   const told: string[] = [];
   for (const ground of [...chapterLayouts(ctx.island), radioGround(ctx.island)]) {
@@ -181,7 +181,7 @@ export function hearTestimony(ctx: SimContext, survivorId: number): string | nul
     const telling = tellingOf(ctx, ground.id);
     const slots = chapterSlots(ctx, ground);
     for (const step of telling.steps) {
-      if (step.do !== 'ask' || !asked.includes(step.id)) continue;
+      if (step.do !== 'ask' || !asked.includes(step.id) || flagSet(ctx.state, heardFlag(ground, step.id))) continue;
       const spoken = [fill(step.spoken ?? telling.spoken, slots), ...heardAt(ctx.island.seed, telling, step.id).map((text) => fill(text, slots)), ...(step.hands === undefined ? [] : [wordsWithAPaper(step.id)])].join(' ');
       const name = findSurvivor(ctx.state, survivorId)!.name;
       writeJournal(ctx, 'lore', quest.title, fill(PERSON_JOURNAL, { name, spoken }));

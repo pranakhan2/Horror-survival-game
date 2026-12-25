@@ -286,7 +286,6 @@ const MR_REED: ChapterVariant = {
         options: ["Remark on the weather", "Ask after his health", "Admire something", "Say you mustn't keep him", "Ask where he comes from"], length: 4,
         told: ["the weather", "his health", "something to admire", "that one mustn't keep him", "where he comes from"],
         wrong: "He turns his head rather too far. For a second there is nothing on the front of it. Then he gives a cough, and it comes back, and he looks out at the water again. 'Begin again?' says Mr. Reed. 'I'd so much rather that we began again.'",
-        penalty: [{ does: 'sanity', by: -4 }],
         nudge: "One pays a call on Mr. Reed in a set order, like a dance, and I've got the steps: {manners}. And never the other thing. It's the only question that he can't answer, and it frightens him.",
       },
       done: { title: "'You must come again'", text: "He turns round, beaming. It's a very nice face. 'There,' says Mr. Reed. 'There, now, wasn't that pleasant! You must come again. Everybody must.' He shakes your hand, and his own is firm and dry, and has got no lines on it. 'You'll be wanting the parcel,' he says. 'They did say that somebody would. I'm afraid the garden is in rather a state.'" },

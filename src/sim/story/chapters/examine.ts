@@ -3,7 +3,7 @@
  * something to work out, or to decide, before the chapter goes on.
  */
 import type { ExamineStep, Puzzle } from '../../../content/story/chapters/variantTypes';
-import { NUDGE_TITLE, PUZZLE_SO_FAR, RIGHT_PLACES } from '../../../content/text/chapterText';
+import { I_TRIED, NUDGE_TITLE, PUZZLE_SO_FAR, RIGHT_PLACES } from '../../../content/text/chapterText';
 import type { DeviceSpot } from '../../../world/types';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
@@ -28,10 +28,15 @@ import { answerTo, asTold, asWritten, isSame, reasoningOf } from './puzzles';
 import { chapterSlots } from './steps';
 import { tellingOf } from './telling';
 
+/** A claim with something to be worked out. */
+export type PuzzleClaim = CurioClaim & { step: { puzzle: Puzzle } };
+
 const flagsOf = ({ ground, step }: CurioClaim) => ({
   /** The options set so far, by number, joined with dots. */
   entered: `puzzle:${ground}:${step.id}`,
   wrongTries: `puzzleTries:${ground}:${step.id}`,
+  /** The latest wrong try, by number, joined with dots. */
+  lastTry: `puzzleLastTry:${ground}:${step.id}`,
 });
 
 /** The claim on this curio, if its chapter has come to it and it is still to be done. */
@@ -98,7 +103,8 @@ export function chooseAtCurio(ctx: SimContext, curio: DeviceSpot, choiceId: stri
   });
 }
 
-function enteredSoFar(ctx: SimContext, claim: CurioClaim): number[] {
+/** What has been entered of an answer, by position among the options. */
+export function enteredSoFar(ctx: SimContext, claim: CurioClaim): number[] {
   const text = flagText(ctx.state, flagsOf(claim).entered);
   return text ? text.split('.').map(Number) : [];
 }
@@ -114,42 +120,69 @@ function enter(ctx: SimContext, claim: CurioClaim, puzzle: Puzzle, option: numbe
     showCard(ctx, 'puzzle_step', { title: step.scene.title, text: PUZZLE_SO_FAR }, { ...slots, soFar });
     return OK;
   }
-  delete ctx.state.flags[flags.entered];
-  const variantId = tellingOf(ctx, claim.ground).id;
-  const answer = answerTo(ctx.island.seed, variantId, step.id, puzzle);
-  if (isSame(entered, answer)) {
-    setMark(ctx, `solved:${step.id}`);
-    finish(ctx, claim);
-    return OK;
-  }
-  const reasoning = reasoningOf(ctx.island.seed, variantId, { ...step, puzzle });
-  const tries = flagNumber(ctx.state, flags.wrongTries) + 1;
-  ctx.state.flags[flags.wrongTries] = tries;
-  carryOut(ctx, puzzle.penalty);
-  ctx.state.clockMinutes += MINUTES_LOST_BY_A_WRONG_TRY;
-  const isObviousMistake = isSame(entered, asWritten(puzzle, reasoning, answer));
-  const inPlace = entered.filter((chosen, position) => chosen === answer[position]).length;
-  const response = isObviousMistake ? reasoning.trap : `${puzzle.wrong} ${RIGHT_PLACES[inPlace]!}`;
-  const hint = hintAfter(ctx, tries, [...reasoning.hints, puzzle.nudge]);
-  if (hint) writeHint(ctx, fill(NUDGE_TITLE, { title: step.scene.title }), fill(hint, slots));
-  showCard(ctx, 'puzzle_wrong', { title: step.scene.title, text: hint ? `${response}\n\n${hint}` : response }, slots);
+  tryAnswer(ctx, { ...claim, step: { ...step, puzzle } }, entered);
   return OK;
 }
 
-/** The hint that is due after this many wrong tries, if one is: they come sooner on the gentler levels. */
-function hintAfter(ctx: SimContext, tries: number, hints: readonly string[]): string | undefined {
-  const { threatPressure } = difficultyOf(ctx.state);
-  return hints[WRONG_TRIES_BEFORE_HINTS.findIndex((patience) => tries === Math.max(1, Math.round(patience * threatPressure)))];
+/** Puts a whole answer to a puzzle: it comes out, or there is a reply to learn from. Returns whether it came out. */
+export function tryAnswer(ctx: SimContext, claim: PuzzleClaim, entered: readonly number[]): boolean {
+  const { step } = claim;
+  const { puzzle } = step;
+  const flags = flagsOf(claim);
+  delete ctx.state.flags[flags.entered];
+  if (isSame(entered, solutionOf(ctx, claim))) {
+    setMark(ctx, `solved:${step.id}`);
+    finish(ctx, claim);
+    return true;
+  }
+  const stageBefore = hintsReached(ctx, claim).length;
+  ctx.state.flags[flags.wrongTries] = flagNumber(ctx.state, flags.wrongTries) + 1;
+  ctx.state.flags[flags.lastTry] = entered.join('.');
+  carryOut(ctx, puzzle.penalty);
+  ctx.state.clockMinutes += MINUTES_LOST_BY_A_WRONG_TRY;
+  const hints = hintsReached(ctx, claim);
+  const newHint = hints.length > stageBefore ? hints.at(-1)! : null;
+  const { entered: inWords, response } = lastTryAt(ctx, claim)!;
+  writeOnPage(ctx, fill(NUDGE_TITLE, { title: step.scene.title }), [`${fill(I_TRIED, { entered: inWords })}\n\n${response}`, newHint]);
+  showCard(ctx, 'puzzle_wrong', { title: step.scene.title, text: newHint ? `${response}\n\n${newHint}` : response }, slotsFor(ctx, claim));
+  return false;
 }
 
-/** All the hints about one thing are kept on one page of the journal, the newest at its head. */
-function writeHint(ctx: SimContext, title: string, hint: string): void {
+/** The latest wrong try at a puzzle and what came of it, in words, or null if there has been none. */
+export function lastTryAt(ctx: SimContext, claim: PuzzleClaim): { entered: string; response: string } | null {
+  const { step, ground } = claim;
+  const { puzzle } = step;
+  const stored = flagText(ctx.state, flagsOf(claim).lastTry);
+  if (stored === null) return null;
+  const entered = stored.split('.').map(Number);
+  const answer = solutionOf(ctx, claim);
+  const reasoning = reasoningOf(ctx.island.seed, tellingOf(ctx, ground).id, step);
+  const isObviousMistake = isSame(entered, asWritten(puzzle, reasoning, answer));
+  const inPlace = entered.filter((chosen, position) => chosen === answer[position]).length;
+  const response = isObviousMistake ? reasoning.trap : `${puzzle.wrong} ${RIGHT_PLACES[inPlace]!}`;
+  return { entered: listInProse(entered.map((option) => asTold(puzzle, option))), response: fill(response, slotsFor(ctx, claim)) };
+}
+
+/** The hints that so many wrong tries have earned, in the order they came. They come sooner on the gentler levels. */
+export function hintsReached(ctx: SimContext, claim: PuzzleClaim): string[] {
+  const { step, ground } = claim;
+  const { threatPressure } = difficultyOf(ctx.state);
+  const tries = flagNumber(ctx.state, flagsOf(claim).wrongTries);
+  const { hints } = reasoningOf(ctx.island.seed, tellingOf(ctx, ground).id, step);
+  const stage = WRONG_TRIES_BEFORE_HINTS.filter((patience) => tries >= Math.max(1, Math.round(patience * threatPressure))).length;
+  return [...hints, step.puzzle.nudge].slice(0, stage).map((hint) => fill(hint, slotsFor(ctx, claim)));
+}
+
+/** All that is learned about one thing by failing at it is kept on one page of the journal, the newest at its head, and nothing on it twice. */
+function writeOnPage(ctx: SimContext, title: string, notes: readonly (string | null)[]): void {
+  const added = notes.filter((note) => note !== null);
   const page = ctx.state.journal.find((entry) => entry.title === title);
   if (!page) {
-    writeJournal(ctx, 'lore', title, hint);
+    writeJournal(ctx, 'lore', title, added.join('\n\n'));
     return;
   }
-  page.text = `${hint}\n\n${page.text}`;
+  const older = added.reduce((text, note) => text.replace(note, ''), page.text);
+  page.text = [...added, older].join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
   page.minute = Math.floor(ctx.state.clockMinutes);
   ctx.events.emit('journalWritten', { entryId: page.id });
 }
@@ -178,7 +211,8 @@ function isDone(ctx: SimContext, { ground, step }: CurioClaim): boolean {
   return quest.status !== 'active' || quest.objectives[index]?.done === true;
 }
 
-function slotsFor(ctx: SimContext, claim: CurioClaim): Slots {
+/** The names of people and places as the claim's own chapter has them. */
+export function slotsFor(ctx: SimContext, claim: CurioClaim): Slots {
   return chapterSlots(ctx, groundOf(ctx, claim));
 }
 

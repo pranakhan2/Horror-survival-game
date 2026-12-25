@@ -77,7 +77,7 @@ export interface Puzzle {
   versions: readonly PuzzleVersion[];
   /** Shown when the answer comes out wrong in any way but the obvious one, and it has to be begun again. */
   wrong: string;
-  /** What it costs to be wrong. */
+  /** What it costs to be wrong. The same for all, and put in by index.ts. */
   penalty?: readonly Effect[];
   /** The last thing written in the journal after a good many failures. Gives the answer, so that nobody is ever stuck. */
   nudge: string;
