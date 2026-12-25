@@ -21,12 +21,6 @@ export interface Profile {
   walkForFavours: number;
   /** Favours in hand at once. */
   mostFavours: number;
-  /** Someone whose own story is not finished, or an errand in it, is worth this much of a walk (tiles). 0: their stories are let be. */
-  walkForStories: number;
-  /** Whether he asks a suspect to his face, once his journal says who it must have been. */
-  accuses: boolean;
-  /** Whether he looks for another way than fighting past what guards a piece. */
-  triesWords: boolean;
   /** Built as soon as the materials happen to be in the house. */
   comforts: readonly StructureKind[];
   /** Whether materials are gone out for, until everything in `comforts` stands. */
@@ -40,17 +34,14 @@ export interface Profile {
 export const PROFILES: Record<ProfileName, Profile> = {
   direct: {
     name: 'direct', passingReach: 4, searchesPlaces: false, talksAtLength: false, walkToMeet: 0, walkForFavours: 0, mostFavours: 0,
-    walkForStories: 0, accuses: false, triesWords: false,
     comforts: [], huntsForMaterials: false, leavesNothingUndone: false, sleepsAtNight: false,
   },
   typical: {
     name: 'typical', passingReach: 8, searchesPlaces: true, talksAtLength: true, walkToMeet: 45, walkForFavours: 60, mostFavours: 2,
-    walkForStories: 100, accuses: true, triesWords: true,
     comforts: ['workbench', 'storage', 'bunks', 'barricades'], huntsForMaterials: false, leavesNothingUndone: false, sleepsAtNight: true,
   },
   thorough: {
     name: 'thorough', passingReach: 10, searchesPlaces: true, talksAtLength: true, walkToMeet: Infinity, walkForFavours: Infinity, mostFavours: 4,
-    walkForStories: Infinity, accuses: true, triesWords: true,
     comforts: [
       'workbench', 'storage', 'bunks', 'barricades', 'rain_collector', 'garden', 'watch_lamp', 'infirmary', 'ward_circle', 'radio_set',
     ],
