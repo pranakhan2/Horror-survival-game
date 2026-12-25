@@ -34,9 +34,9 @@ export function isAskingScene(incidentId: string): boolean {
   return answersTo(incidentId).length > 0;
 }
 
-/** Whether a scene is gone once it can no longer be answered, rather than still being worth reading. */
+/** Whether a scene is gone once it can no longer be answered, rather than still being worth reading: how far a puzzle has got is no news once it is solved. */
 export function isPassingScene(incidentId: string): boolean {
-  return isAskingScene(incidentId) && PASSING_KINDS.includes(incidentId.split(':')[0]!);
+  return PUZZLE_INCIDENTS.includes(incidentId) || (isAskingScene(incidentId) && PASSING_KINDS.includes(incidentId.split(':')[0]!));
 }
 
 export function belongsTo(incidentId: string, choices: readonly StoryChoice[]): boolean {

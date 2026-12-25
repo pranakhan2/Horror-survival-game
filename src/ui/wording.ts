@@ -1,6 +1,8 @@
 /** Words for things the game knows as ids and numbers. */
 import type { BuildingKind, ContainerKind, CurioLook, DeviceSpot, Interactable } from '../world/types';
-import type { GameState, SurvivorProfession, SurvivorState, SurvivorStatus } from '../sim/types';
+import type { SimContext } from '../sim/context';
+import { isCurioLookedAt } from '../sim/story';
+import type { SurvivorProfession, SurvivorState, SurvivorStatus } from '../sim/types';
 import { MINUTES_PER_DAY } from '../sim/types';
 import type { ItemStack } from '../content/defs';
 import { ITEMS } from '../content/items';
@@ -49,9 +51,12 @@ export function interactableName(interactable: Interactable): string {
   }
 }
 
-/** Whether a curio has been examined. The story keeps note of those it has no use for under a flag of their own. */
-export function isLookedAt({ interactables, flags }: Pick<GameState, 'interactables' | 'flags'>, { id, type, ...thing }: Interactable): boolean {
-  return type === 'device' && 'kind' in thing && thing.kind === 'curio' && (interactables[id]?.activated === true || flags[`curioSeen:${id}`] === true);
+/** Said of somebody whose own story is ready to go on. */
+export const WAITING_TO_TELL = 'Has something to tell you';
+
+/** Whether this is a curio that has been examined. */
+export function isLookedAt(context: SimContext, thing: Interactable): boolean {
+  return thing.type === 'device' && thing.kind === 'curio' && isCurioLookedAt(context, thing);
 }
 
 export function speakerProfession(survivor: SurvivorState | undefined): string {

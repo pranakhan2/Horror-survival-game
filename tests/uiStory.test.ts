@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '../src/game/game';
 import { createStoryPort } from '../src/game/storyPortAdapter';
-import { availableStoryChoices, debugTriggerEncounter } from '../src/sim/story';
+import { availableStoryChoices, debugCompleteObjective, debugJumpTo, debugTriggerEncounter } from '../src/sim/story';
 import { ENCOUNTERS } from '../src/content/story/encounters/index';
 import { BELIEF_PAGE_TITLE } from '../src/content/story/truthText';
 import { dealOf } from '../src/sim/story/deal';
@@ -10,6 +10,8 @@ import { setMark } from '../src/sim/story/scenes/marks';
 import { evidenceById, noteEvidence } from '../src/sim/story/truth/evidence';
 import { createBeliefsTab } from '../src/ui/beliefsTab';
 import { pendingScene } from '../src/ui/pendingScene';
+import { isLongQuest, knownMovements } from '../src/ui/questMovements';
+import type { QuestState } from '../src/sim/types';
 import { StoryDecisions, belongsTo, isAskingScene, isFinalChoice, isPassingScene, isPuzzle } from '../src/ui/storyDecisions';
 import type { StoryChoice } from '../src/sim/story';
 import { type StoryGame, startStoryGame } from './helpers/storyIsland';
@@ -78,7 +80,7 @@ describe('scenes and their answers', () => {
     expect(belongsTo('puzzle_step', [choice('puzzle:bells:0.1:1')])).toBe(true);
     expect(isAskingScene('homecoming')).toBe(false);
     expect(isAskingScene('encounter_after:milk_float')).toBe(false);
-    expect([isPassingScene('guardian:chapel'), isPassingScene('examine:chapel:bells')]).toEqual([true, false]);
+    expect([isPassingScene('guardian:chapel'), isPassingScene('puzzle_step'), isPassingScene('examine:chapel:bells')]).toEqual([true, true, false]);
     expect([isPuzzle([choice('puzzle:bells:0.0:1')]), isPuzzle([])]).toEqual([true, false]);
     expect([isFinalChoice('gate:stay_behind'), isFinalChoice('assemble_seal')]).toEqual([true, false]);
   });
@@ -106,5 +108,41 @@ describe('scenes and their answers', () => {
       expect(pendingScene(ctx), id).toEqual({ id: announced.id, title: announced.title, text: announced.text });
       expect(choices.length, id).toBeLessThanOrEqual(6);
     }
+  });
+});
+
+describe('a long chapter in the journal', () => {
+  const chapter = (): { quest: QuestState; game: StoryGame } => {
+    const game = startStoryGame('beliefs');
+    expect(debugJumpTo(game.ctx, 'light_started').ok).toBe(true);
+    return { game, quest: game.state.quests.find(({ templateId }) => templateId === 'chapter:light')! };
+  };
+
+  it('begins with nothing but its first step', () => {
+    const { game, quest } = chapter();
+    expect(isLongQuest(quest)).toBe(true);
+    const movements = knownMovements(quest, game.ctx.island);
+    expect(movements.map(({ heading, objectives }) => [heading, objectives.length])).toEqual([['Finding out more', 1]]);
+  });
+
+  it('goes through its parts in order, and never tells of a step to come', () => {
+    const { game, quest } = chapter();
+    const headings: string[] = [];
+    while (quest.status === 'active') {
+      const movements = knownMovements(quest, game.ctx.island);
+      const shown = movements.flatMap(({ objectives }) => objectives);
+      expect(shown.every(({ hidden }) => !hidden)).toBe(true);
+      expect(shown.filter(({ done }) => !done).length).toBeLessThanOrEqual(1);
+      const { heading } = movements.at(-1)!;
+      if (heading !== headings.at(-1)) headings.push(heading!);
+      expect(debugCompleteObjective(game.ctx, quest.id).ok).toBe(true);
+    }
+    expect(headings).toEqual(['Finding out more', game.ctx.island.sites[game.ctx.island.landmarks.lighthouse]!.name, 'What came of it']);
+  });
+
+  it('leaves a short quest in one piece', () => {
+    const { game } = chapter();
+    const short = game.state.quests.find((quest) => !isLongQuest(quest) && quest.status === 'completed')!;
+    expect(knownMovements(short, game.ctx.island)).toHaveLength(1);
   });
 });

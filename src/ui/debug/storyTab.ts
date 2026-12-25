@@ -33,6 +33,8 @@ export const storyTab: DebugTab = (ui, redraw) => {
     const list = dropDown(label, tellings, current, (chosen) => { ui.attempt(story.setTelling(chosen)); redraw(); });
     list.disabled = hasBegun;
     return element('li', { class: 'debug__entry' }, element('h4', { text: label }), list,
+      // The whole of it, since a list shows only as much as fits on one line.
+      element('p', { class: 'debug__telling', text: tellings.find(({ id }) => id === current)?.label ?? current }),
       hasBegun && element('p', { class: 'hint', text: 'Already begun, so it can no longer be changed.' }));
   };
 

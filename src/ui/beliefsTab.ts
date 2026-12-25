@@ -8,6 +8,7 @@
 import { BELIEF_PAGE_TITLE, type Evidence, TOPIC_HEADINGS } from '../content/story/truthText';
 import { TRUTH_TOPICS, type TruthTopic } from '../content/story/sceneTypes';
 import type { SimContext } from '../sim/context';
+import { beliefStatement } from '../sim/story';
 import { hasMark } from '../sim/story/scenes/marks';
 import { beliefOn } from '../sim/story/truth/beliefs';
 import { evidenceFound, evidenceWords } from '../sim/story/truth/evidence';
@@ -44,19 +45,18 @@ function beliefsTab(context: SimContext, found: readonly Evidence[]): StoryJourn
     id: 'beliefs', label: BELIEF_PAGE_TITLE, emptyText: EMPTY_TEXT, replacesEntryId: page?.id,
     groups: [{ entries: TRUTH_TOPICS.flatMap((topic) => {
       const pieces = found.filter((piece) => piece.topic === topic);
-      return pieces.length > 0 ? [beliefEntry(context, topic, pieces, page?.text ?? '')] : [];
+      return pieces.length > 0 ? [beliefEntry(context, topic, pieces)] : [];
     }) }],
   };
 }
 
-function beliefEntry(context: SimContext, topic: TruthTopic, pieces: readonly Evidence[], page: string): StoryJournalEntry {
+function beliefEntry(context: SimContext, topic: TruthTopic, pieces: readonly Evidence[]): StoryJournalEntry {
   const answer = beliefOn(context, topic);
   const belief = answer === RUMOUR ? null : answer;
-  const { heading, unsure } = TOPIC_HEADINGS[topic];
   const mark = certainty(context, topic, belief);
   return {
     key: `${topic}:${pieces.length}:${mark.label}`,
-    title: statementOn(page, heading) ?? unsure, subtitle: heading, text: '', mark,
+    title: beliefStatement(context, topic), subtitle: TOPIC_HEADINGS[topic].heading, text: '', mark,
     evidence: pieces.map((piece) => {
       const { title, shows } = evidenceWords(context, piece);
       return { key: `evidence:${piece.id}`, title, text: sentence(shows), mark: standing(topic, piece, belief, pieces) };
@@ -80,13 +80,6 @@ function standing(topic: TruthTopic, piece: Evidence, belief: string | null, pie
     return (belief === 'suspect') === (piece.isFalse === true) ? undefined : { label: 'Does not fit', tone: 'open' };
   }
   return belief === null || piece.value === belief ? undefined : { label: 'Does not fit', tone: 'open' };
-}
-
-/** The story writes its conclusions on a page of its own, under a heading in capitals: this finds the line beneath one. */
-function statementOn(page: string, heading: string): string | undefined {
-  const lines = page.split('\n');
-  const at = lines.indexOf(heading.toUpperCase());
-  return at < 0 ? undefined : lines[at + 1];
 }
 
 function sentence(words: string): string {

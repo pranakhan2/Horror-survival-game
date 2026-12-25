@@ -9,7 +9,8 @@ import { type NameAndDetail, shutDoorInWords } from '../innerDoorWords';
 import { describeCombatant } from '../combat/turnOrder';
 import { element } from '../dom';
 import type { WorldLabel, WorldLabels } from '../widgets/worldLabels';
-import { healthInWords, interactableName, isLookedAt } from '../wording';
+import { sceneWaiting } from '../../sim/story';
+import { WAITING_TO_TELL, healthInWords, interactableName, isLookedAt } from '../wording';
 
 const CREATURE_LABEL_HEIGHT = 1.9;
 const OBJECT_LABEL_HEIGHT = 0.9;
@@ -60,14 +61,22 @@ export class Nameplate {
   }
 
   private describe(picked: NonNullable<PickResult>): NameAndDetail | null {
-    const { island, state, context } = this.game;
+    const { island, context } = this.game;
     if (picked.type === 'tile') return shutDoorInWords(context, picked.tile);
     if (picked.type === 'interactable') {
       const thing = island.interactables[picked.id]!;
-      return { name: interactableName(thing), detail: isLookedAt(state, thing) ? 'Looked at' : undefined };
+      return { name: interactableName(thing), detail: isLookedAt(context, thing) ? 'Looked at' : undefined };
     }
     const name = this.nameOfCreature(picked);
-    return name ? { name } : null;
+    return name ? { name, detail: this.hasSomethingToTell(picked.key) ? WAITING_TO_TELL : undefined } : null;
+  }
+
+  /** Whether this is somebody the player knows, who would go on with their own story if he spoke to them. */
+  private hasSomethingToTell(entityKey: string): boolean {
+    const { state, context } = this.game;
+    const [type, id] = entityKey.split(':');
+    if (type !== 'survivor' || state.combat || findSurvivor(state, Number(id))?.status === 'stranger') return false;
+    return sceneWaiting(context, Number(id))?.isTrusted === true;
   }
 
   private nameOfCreature(picked: Extract<PickResult, { type: 'entity' }>): string {

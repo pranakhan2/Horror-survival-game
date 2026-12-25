@@ -21,3 +21,5 @@
 }
 
 @media (max-width: 700px) { .save-slot__text { flex-basis: 170px; } }
+.debug__telling { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.debug__tab .facts dd { min-width: 0; overflow-wrap: anywhere; }

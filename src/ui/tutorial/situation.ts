@@ -138,10 +138,10 @@ function unsearchedContainers({ island, state }: Game): GridPoint[] {
 }
 
 /** Curios still to be examined, in the same building as the player, or outdoors if he is. */
-function unexaminedCurios({ island, state }: Game): GridPoint[] {
+function unexaminedCurios({ context, island, state }: Game): GridPoint[] {
   const room = buildingAtTile(island, state.player.tile);
   return island.interactables
-    .filter((thing) => thing.type === 'device' && thing.kind === 'curio' && !isLookedAt(state, thing) && buildingAtTile(island, thing.tile) === room)
+    .filter((thing) => thing.type === 'device' && thing.kind === 'curio' && !isLookedAt(context, thing) && buildingAtTile(island, thing.tile) === room)
     .map(({ tile }) => tile);
 }
 

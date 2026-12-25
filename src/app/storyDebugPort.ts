@@ -2,11 +2,11 @@
 import type { SimContext } from '../sim/context';
 import type { ActionResult } from '../sim/gameplay';
 import {
-  type DebugStoryTruth, debugBuildAll, debugCompleteObjective, debugCompleteQuest, debugFillStash, debugJumpTo, debugListChapterVariants, debugListCheckpoints, debugListEncounters, debugListIncidents,
+  type DebugStoryTruth, debugBuildAll, debugCompleteObjective, debugCompleteQuest, debugFillStash, debugJumpTo,
+  debugListChapterVariants, debugListCheckpoints, debugListEncounters, debugListIncidents,
   debugListQuestTemplates, debugOfferQuest, debugRecruit, debugSetChapterVariant, debugSetTension, debugSetTrust, debugStoryStatus, debugStoryTruth,
   debugTriggerEncounter, debugTriggerIncident,
 } from '../sim/story';
-import { chapterQuest } from '../sim/story/chapters/progress';
 
 interface Named { id: string; label: string }
 type GroundId = DebugStoryTruth['chapters'][number]['ground'];
@@ -71,10 +71,27 @@ export function createStoryDebugPort(context: SimContext): StoryDebugPort {
 const GROUND_NAMES: Record<GroundId, string> = { chapel: 'The chapel', light: 'The lighthouse', marsh: 'The marsh', wreck: 'The wreck', radio: 'The radio mast' };
 
 function chapterTellings(context: SimContext): ChapterTellings[] {
-  return debugStoryTruth(context).chapters.map(({ ground, variant }) => ({
-    label: GROUND_NAMES[ground], current: variant, hasBegun: chapterQuest(context, ground) !== undefined,
-    tellings: debugListChapterVariants().filter((candidate) => candidate.ground === ground),
-  }));
+  return debugStoryTruth(context).chapters.map(({ ground, variant }) => {
+    const tellings = debugListChapterVariants().filter((candidate) => candidate.ground === ground);
+    // An older save names a telling without the strands woven into it, which stands for the first that has any.
+    const current = tellings.find(({ id }) => id === variant || id.startsWith(`${variant}+`))?.id ?? variant;
+    return {
+      label: GROUND_NAMES[ground], current, hasBegun: hasBegun(context, ground),
+      tellings: tellings.map(({ id, label }) => ({ id, label: withoutChapter(label) })),
+    };
+  });
+}
+
+/** The mast's quest is older than the chapters, and has a name of its own. */
+function hasBegun({ state }: SimContext, ground: GroundId): boolean {
+  const templateId = ground === 'radio' ? 'main:radio' : `chapter:${ground}`;
+  return state.quests.some((quest) => quest.templateId === templateId);
+}
+
+/** "The Light: the fifth window, with The horn" stands under a heading that says it is the lighthouse. */
+function withoutChapter(label: string): string {
+  const title = label.slice(label.indexOf(': ') + 1).trim();
+  return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
 /** "nextIncident" becomes "Next incident". */

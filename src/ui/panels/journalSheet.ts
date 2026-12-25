@@ -1,13 +1,15 @@
 /** The journal: quests, things read, people met, creatures seen, and any pages the story adds. This is where the story is kept. */
-import type { JournalEntry, QuestState, SurvivorState } from '../../sim/types';
+import type { JournalEntry, QuestObjective, QuestState, SurvivorState } from '../../sim/types';
+import { sceneWaiting } from '../../sim/story';
 import { ITEMS } from '../../content/items';
 import { element, fillWith, paragraphs } from '../dom';
 import { icon } from '../icons';
+import { isLongQuest, knownMovements } from '../questMovements';
 import type { JournalMark, StoryJournalEntry, StoryJournalTab } from '../storyPort';
 import type { UiContext } from '../uiContext';
 import { tabRow } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
-import { PROFESSION_NAMES, STATUS_NAMES, dayAndTime, stackInWords, trustInWords } from '../wording';
+import { PROFESSION_NAMES, STATUS_NAMES, WAITING_TO_TELL, dayAndTime, stackInWords, trustInWords } from '../wording';
 import { type IndexEntry, type IndexGroup, indexAndPage } from './indexAndPage';
 
 type UsualTab = 'quests' | 'pages' | 'people' | 'bestiary';
@@ -162,7 +164,8 @@ function questGroups(ui: UiContext): IndexGroup[] {
   const active = newestFirst.filter((quest) => quest.status === 'active');
   return [
     { heading: 'What must be done', entries: active.filter((quest) => quest.isMainStory).map(toEntry) },
-    { heading: 'What was asked', entries: active.filter((quest) => !quest.isMainStory).map(toEntry) },
+    { heading: 'Your uncle\'s business', entries: active.filter((quest) => !quest.isMainStory && quest.giverSurvivorId === null).map(toEntry) },
+    { heading: 'What was asked', entries: active.filter((quest) => !quest.isMainStory && quest.giverSurvivorId !== null).map(toEntry) },
     { heading: 'Behind you', entries: newestFirst.filter((quest) => quest.status !== 'active').map(toEntry) },
   ];
 }
@@ -177,13 +180,34 @@ function questPage(ui: UiContext, quest: QuestState): HTMLElement {
     element('h2', { class: 'page__title', text: quest.title }),
     giver && element('p', { class: 'page__date', text: `Asked by ${giver.name}` }),
     paragraphs(quest.description),
-    element('ul', { class: 'objectives' }, ...quest.objectives.filter((objective) => !objective.hidden).map((objective) => element('li', { class: objective.done ? 'objective is-done' : 'objective' },
-      element('span', { class: 'objective__mark' }, objective.done && icon('tick')),
-      element('span', { text: objective.count > 1 ? `${objective.description} (${Math.min(objective.progress, objective.count)} of ${objective.count})` : objective.description })))),
+    ...(isLongQuest(quest) ? longQuestSteps(ui, quest) : [objectiveList(quest.objectives.filter(({ hidden }) => !hidden))]),
     quest.status === 'active' && isSiteKnown && element('p', { class: 'page__note', text: `Marked on the map at ${site.name}.` }),
     quest.status === 'active' && quest.deadlineMinute !== null && element('p', { class: 'page__note', text: `Before ${dayAndTime(quest.deadlineMinute)}.` }),
     quest.status === 'active' && reward !== '' && element('p', { class: 'page__note', text: `Promised: ${reward}.` }),
     quest.status === 'failed' && element('p', { class: 'page__note', text: 'Too late, now.' }));
+}
+
+function objectiveList(objectives: readonly QuestObjective[]): HTMLElement {
+  return element('ul', { class: 'objectives' }, ...objectives.map(({ description, done, count, progress }) => element('li', { class: done ? 'objective is-done' : 'objective' },
+    element('span', { class: 'objective__mark' }, done && icon('tick')),
+    element('span', { text: count > 1 ? `${description} (${Math.min(progress, count)} of ${count})` : description }))));
+}
+
+/** What is to be done now, under the part of the chapter it belongs to, and everything already done folded away beneath. */
+function longQuestSteps(ui: UiContext, quest: QuestState): (HTMLElement | false)[] {
+  const movements = knownMovements(quest, ui.game.island);
+  const now = movements.at(-1);
+  const toDo = now?.objectives.filter(({ done }) => !done) ?? [];
+  const finished = movements.map(({ heading, objectives }) => ({ heading, objectives: objectives.filter(({ done }) => done) }))
+    .filter(({ objectives }) => objectives.length > 0);
+  const count = finished.reduce((total, { objectives }) => total + objectives.length, 0);
+  return [
+    toDo.length > 0 && now?.heading !== undefined && element('h3', { class: 'page__heading', text: now.heading }),
+    toDo.length > 0 && objectiveList(toDo),
+    count > 0 && element('details', { class: 'finished-steps' },
+      element('summary', { text: `${quest.status === 'active' ? 'Done so far' : 'What was done'}: ${count === 1 ? '1 step' : `${count} steps`}` }),
+      ...finished.flatMap(({ heading, objectives }) => [heading !== undefined && element('h4', { text: heading }), objectiveList(objectives)])),
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -201,6 +225,7 @@ function personEntry(ui: UiContext, survivor: SurvivorState): IndexEntry {
       element('ul', { class: 'page__facts' },
         element('li', { text: STATUS_NAMES[survivor.status] }),
         survivor.status !== 'dead' && element('li', { text: trustInWords(survivor.trust) }),
+        sceneWaiting(ui.game.context, survivor.id)?.isTrusted === true && element('li', { text: WAITING_TO_TELL }),
         home && ui.game.state.discoveredSites.includes(home.id) && element('li', { text: `Found at ${home.name}` }),
         survivor.weapon && element('li', { text: `Carries a ${ITEMS[survivor.weapon].name.toLowerCase()}` }))),
   };
