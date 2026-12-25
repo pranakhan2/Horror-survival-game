@@ -3,33 +3,34 @@
  * and coming upon another's ground opens that one too. Each ends with a piece of the
  * seal in hand, and gives up one sign of the stone circle on the way.
  */
-import { CHAPTER_TEXT, CHAPTER_IDS, ChapterId, EARLY_PIECE, NOBODY_TO_ASK, PERSON_JOURNAL, PLANK_LINES } from '../../../content/text/chapterText';
+import { CHAPTER_IDS, ChapterId, EARLY_PIECE, PERSON_JOURNAL, PLANK_LINES } from '../../../content/text/chapterText';
 import type { SimContext } from '../../context';
 import { countItem } from '../../inventory';
 import type { QuestState } from '../../types';
-import { countOwned, revealSite, takeFromPack, takeFromPackAndStash } from '../effects';
-import { flagFor, flagNumber } from '../flags';
+import { showCard } from '../cards';
+import { changeTrust, countOwned, revealSite, takeFromPack, takeFromPackAndStash } from '../effects';
+import { flagFor, flagNumber, flagSet } from '../flags';
 import { writeJournal } from '../journal';
-import { capitalise, fill, firstName } from '../phrases';
+import { capitalise, fill } from '../phrases';
 import { isAtSite } from '../places';
-import { changeQuestLines, currentObjective, currentStepId, findQuest, questTrack, settleQuest, startQuest } from '../quests/engine';
+import { changeQuestLines, currentObjective, currentStepId, questTrack, settleQuest, startQuest } from '../quests/engine';
 import { storyQuest } from '../quests/storyQuest';
 import { learnRuneClue } from '../runes';
-import { PLANK_WOOD } from '../tuning';
-import { ChapterLayout, chapterLayouts, layoutOf } from './layout';
-import { rouseGuardian } from './guardians';
-import { chapterSlots, chapterSteps, personFor } from './steps';
+import { carryOut } from '../scenes/effects';
+import { COMPANY_TRUST, PLANK_WOOD } from '../tuning';
+import { openEarnedDoors } from './doors';
+import { meetGuardian } from './guardians';
+import { ChapterLayout, Ground, chapterLayouts, layoutOf, radioGround } from './layout';
+import { chapterQuest, chapterTemplate } from './progress';
+import { chapterSlots, chapterSteps } from './steps';
+import { personFor, settlePerson, tellingOf } from './telling';
+
+export { chapterQuest, chapterTemplate } from './progress';
 
 /** Which sign of the ring each chapter gives up; the desk gives the first. */
 export const RING_CLUE: Record<ChapterId, number> = { light: 1, chapel: 2, wreck: 3, marsh: 4 };
 
 export type ChapterStatus = 'untouched' | 'started' | 'completed';
-
-export const chapterTemplate = (id: ChapterId): string => `chapter:${id}`;
-
-export function chapterQuest(ctx: SimContext, id: ChapterId): QuestState | undefined {
-  return findQuest(ctx, chapterTemplate(id));
-}
 
 /** How far a chapter has got. One whose piece was taken before it was begun counts as completed. */
 export function chapterStatus(ctx: SimContext, layout: ChapterLayout): ChapterStatus {
@@ -47,18 +48,23 @@ function isPieceTaken(ctx: SimContext, layout: ChapterLayout): boolean {
 export function startChapter(ctx: SimContext, id: ChapterId): void {
   const layout = layoutOf(ctx.island, id);
   if (!layout || ctx.state.storyteller.mainStoryStage !== 'gathering' || chapterStatus(ctx, layout) !== 'untouched') return;
-  const text = CHAPTER_TEXT[id];
-  const person = personFor(ctx, layout);
-  const slots = { ...chapterSlots(ctx, layout), person: person ? firstName(person) : NOBODY_TO_ASK };
+  beginOnGround(ctx, layout);
+}
+
+/** Starts the quest that carries a telling, wherever it is told. */
+export function beginOnGround(ctx: SimContext, ground: Ground): void {
+  settlePerson(ctx, ground);
+  const telling = tellingOf(ctx, ground.id);
+  const slots = chapterSlots(ctx, ground);
   startQuest(ctx, {
-    ...storyQuest(chapterTemplate(id), {
-      title: capitalise(fill(text.title, slots)), description: fill(text.description, slots), done: fill(text.done, slots),
-      steps: chapterSteps(ctx, layout),
+    ...storyQuest(chapterTemplate(ground.id), {
+      title: capitalise(fill(telling.title, slots)), description: fill(telling.description, slots), done: fill(telling.done, slots),
+      steps: chapterSteps(ctx, ground),
     }),
-    begin: (context, quest) => { context.state.flags[flagFor.guardianAwaited(quest.id)] = true; },
+    begin: (context, quest) => { if (telling.guardian) context.state.flags[flagFor.guardianAwaited(quest.id)] = true; },
   });
-  revealSite(ctx, layout.place.id);
-  revealSite(ctx, layout.pieceSite.id);
+  revealSite(ctx, ground.place.id);
+  revealSite(ctx, ground.pieceSite.id);
 }
 
 /** Begins the next chapter in the suggested order, unless one is already under way. */
@@ -76,8 +82,23 @@ export function tendChapters(ctx: SimContext): void {
     const quest = chapterQuest(ctx, layout.id);
     if (quest?.status !== 'active') continue;
     settleAccounts(ctx, quest);
-    rouseGuardian(ctx, layout, quest);
+    openEarnedDoors(ctx, layout, quest);
+    noteCompany(ctx, layout);
+    meetGuardian(ctx, layout, quest);
   }
+}
+
+/** The person the chapter belongs to has something to say if the player brings them to the place. */
+function noteCompany(ctx: SimContext, layout: ChapterLayout): void {
+  const { company } = tellingOf(ctx, layout.id);
+  const flag = `chapterCompany:${layout.id}`;
+  const person = personFor(ctx, layout);
+  if (!company || flagSet(ctx.state, flag) || !person || ctx.state.player.followerId !== person.id || !isAtSite(ctx, layout.place.id)) return;
+  ctx.state.flags[flag] = true;
+  const slots = chapterSlots(ctx, layout);
+  changeTrust(person, COMPANY_TRUST);
+  writeJournal(ctx, 'person', fill(company.title, slots), fill(company.text, slots));
+  showCard(ctx, `company:${layout.id}`, company, slots);
 }
 
 /** Takes the wood when the plank is made, and the rope when it is used, once each. */
@@ -104,11 +125,11 @@ function settleAccounts(ctx: SimContext, quest: QuestState): void {
 /** What the person who belongs to a chapter has to say about it, if the player has come to ask. Written down as it is told. */
 export function hearTestimony(ctx: SimContext, survivorId: number): string | null {
   const told: string[] = [];
-  for (const layout of chapterLayouts(ctx.island)) {
+  for (const layout of [...chapterLayouts(ctx.island), radioGround(ctx.island)]) {
     const quest = chapterQuest(ctx, layout.id);
     const step = quest?.status === 'active' ? currentObjective(quest) : undefined;
     if (!quest || step?.kind !== 'talk_to' || step.targetId !== survivorId) continue;
-    const spoken = fill(CHAPTER_TEXT[layout.id].spoken, chapterSlots(ctx, layout));
+    const spoken = fill(tellingOf(ctx, layout.id).spoken, chapterSlots(ctx, layout));
     const name = ctx.state.survivors.find((s) => s.id === survivorId)!.name;
     writeJournal(ctx, 'lore', quest.title, fill(PERSON_JOURNAL, { name, spoken }));
     told.push(spoken);
@@ -124,17 +145,8 @@ export function onPieceUncovered(ctx: SimContext, interactableId: number): void 
   learnRuneClue(ctx, RING_CLUE[layout.id]);
   const quest = chapterQuest(ctx, layout.id);
   if (quest?.status !== 'active' || currentStepId(ctx, quest) === 'piece') return;
-  if (layout.id === 'light') return skipToTheLamp(ctx, quest);
   changeQuestLines(ctx, quest, { done: fill(EARLY_PIECE, chapterSlots(ctx, layout)) });
   settleQuest(ctx, quest);
-}
-
-/** With the lighthouse's piece in hand there is still the lamp to light, but nothing left to read or ask. */
-function skipToTheLamp(ctx: SimContext, quest: QuestState): void {
-  const unneeded = ['person', 'key', 'first_note', 'second_note', 'third_note', 'fourth_note'];
-  questTrack(ctx, quest).forEach(({ id }, index) => {
-    if (unneeded.includes(id)) Object.assign(quest.objectives[index]!, { hidden: false, done: true });
-  });
 }
 
 /** What follows when a chapter closes. */
@@ -142,5 +154,6 @@ export function onChapterCompleted(ctx: SimContext, quest: QuestState): void {
   const id = CHAPTER_IDS.find((candidate) => chapterTemplate(candidate) === quest.templateId);
   if (!id) return;
   learnRuneClue(ctx, RING_CLUE[id]);
+  carryOut(ctx, tellingOf(ctx, id).aftermath);
   suggestNextChapter(ctx);
 }

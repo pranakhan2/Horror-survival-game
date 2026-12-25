@@ -10,6 +10,7 @@ import { Terrain } from '../../world/types';
 import type { IslandData } from '../../world/types';
 import { ROAD_TINTS, TERRAIN_COLOURS } from '../palette';
 import type { Atmosphere } from './atmosphere';
+import { FRAGMENT_FOG } from './atmosphere';
 import type { HeightField } from './heightField';
 import { LATTICE_CELLS_PER_TILE } from './heightField';
 import type { RoadMap } from './roadMap';
@@ -135,7 +136,7 @@ const FOGGED_ROAD = /* glsl */ `
 // Under a bright sky the sheen would wash the road out; it is after dark that it has to carry it.
 float skyBrightness = max(atmosphereFogColour.r, max(atmosphereFogColour.g, atmosphereFogColour.b));
 gl_FragColor.rgb += atmosphereFogColour * roadSheen * mix(1.0, 0.2, smoothstep(0.08, 0.35, skyBrightness));
-gl_FragColor.rgb = mix(applyAtmosphere(gl_FragColor.rgb, vAtmospherePlace), gl_FragColor.rgb, ${FOG_PIERCING.toFixed(2)});
+gl_FragColor.rgb = mix(applyAtmosphere(gl_FragColor.rgb, vAtmospherePlace, ATMOSPHERE_FOG_HERE), gl_FragColor.rgb, ${FOG_PIERCING.toFixed(2)});
 `;
 
 export class Roads {
@@ -270,7 +271,7 @@ function createRoadMaterial(map: RoadMap, atmosphere: Atmosphere): THREE.MeshSta
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${DECLARATIONS}void main() {`)
       .replace('#include <color_fragment>', SURFACE)
-      .replace('gl_FragColor.rgb = applyAtmosphere(gl_FragColor.rgb, vAtmospherePlace);', FOGGED_ROAD);
+      .replace(FRAGMENT_FOG, FOGGED_ROAD);
   });
   return material;
 }

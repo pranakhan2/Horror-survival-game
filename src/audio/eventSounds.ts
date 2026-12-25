@@ -1,16 +1,17 @@
 /** The score: which sound answers which event of the game. */
 import type { EventBus } from '../core/events';
+import type { GridPoint } from '../core/grid';
 import type { GameEventMap } from '../sim/events';
 import type { SiteKind } from '../world/types';
 import type { TerrainUnderfoot } from './conditions';
 import type { SoundName } from './effects/sounds';
 import type { Gesture } from './music/gestures';
+import { type Bearing, createOmenVoice, type OmenStage } from './omenSounds';
 import type { Ending } from './soundscape';
 import type { PlayOptions } from './voices';
 
 /** The part of the soundscape that events can reach. */
-export interface EventStage {
-  play(name: SoundName, options?: PlayOptions): void;
+export interface EventStage extends OmenStage {
   /** Has the musicians answer an event. */
   gesture(gesture: Gesture): void;
   collapse(): void;
@@ -24,6 +25,8 @@ export interface EventSurroundings {
   deviceKind(interactableId: number): string | null;
   /** What kind of place a site is, or null when unknown. */
   siteKind(siteId: number): SiteKind | null;
+  /** Where a tile is from where the player stands, or null when unknown. */
+  bearingOf(tile: GridPoint): Bearing | null;
   isAtRitualSite(): boolean;
 }
 
@@ -118,6 +121,7 @@ export function connectEventSounds(
     events.on('questCompleted', () => stage.gesture({ kind: 'questCompleted' })),
     events.on('levelGained', () => stage.gesture({ kind: 'levelGained' })),
     simple('incident', 'incident'),
+    events.on('omen', createOmenVoice(stage, surroundings.bearingOf)),
     simple('structureBuilt', 'structureBuilt'),
     simple('structureDamaged', 'structureDamaged'),
     simple('barricadeBuilt', 'structureBuilt'),

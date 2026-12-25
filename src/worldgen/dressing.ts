@@ -6,8 +6,10 @@ import { GridPoint, distance, facingAngle } from '../core/grid';
 import type { Rng } from '../core/rng';
 import type { LootTableId } from '../content/ids';
 import { ContainerKind, PropKind, Site, SiteKind, Terrain } from '../world/types';
+import { furnishBoardwalkEnds } from './boardwalks';
 import { IslandDraft, ORTHOGONAL_STEPS, forEachTile, forEachTileInCircle, rectAround } from './draft';
-import { Enclosure } from './layouts';
+import type { Enclosure } from './groundwork';
+import { CURIOUS_GRAVES, addOutdoorCurio } from './curios';
 import { VEHICLE_LINE_LENGTH, findOutdoorSpot, nearestSite, parkVehicle, placeContainerAt } from './outdoorSpots';
 import { placePointsOfInterest } from './pointsOfInterest';
 import { furnishStreets } from './town';
@@ -47,7 +49,7 @@ const OUTDOOR_CONTAINERS: Partial<Record<SiteKind, readonly OutdoorContainerPlan
 };
 
 /** How many searchable things a typical island should hold before the final top-up stops. */
-const WANTED_CONTAINER_COUNT = 165;
+const WANTED_CONTAINER_COUNT = 238;
 const WRECKED_CAR_COUNT = 5;
 const ABANDONED_TRUCK_COUNT = 3;
 const ROAD_LAMP_SPACING = 7;
@@ -71,6 +73,7 @@ export function dressSites(draft: IslandDraft, enclosures: readonly Enclosure[],
   lightDockRoad(draft, rng);
   lightLonelySites(draft, rng);
   placeSignposts(draft, rng);
+  furnishBoardwalkEnds(draft, rng.fork('boardwalk ends'));
   for (const site of draft.sites) placeOutdoorContainers(draft, site, rng.fork(`containers ${site.id}`));
   placeWrecks(draft, rng.fork('wrecks'));
   placePointsOfInterest(draft, rng.fork('points of interest'));
@@ -86,7 +89,7 @@ function dressSite(draft: IslandDraft, site: Site, rng: Rng): void {
       scatter('rowboat', 1, 11, { solid: true, on: Terrain.Beach });
       break;
     case 'village':
-            scatter('woodpile', 5, 20, { solid: true });
+      scatter('woodpile', 5, 20, { solid: true });
       break;
     case 'family_home':
       scatter('woodpile', 1, 10, { solid: true });
@@ -218,13 +221,21 @@ function raiseBarrier(draft: IslandDraft, enclosure: Enclosure, rng: Rng): void 
 
 /** Rows of old graves, with room to walk between them. */
 function digGraves(draft: IslandDraft, site: Site, rng: Rng): void {
-  const plot = rectAround(site.centre, 11, 9);
+  const isLongEastToWest = draft.town!.frame.along.x !== 0;
+  const plot = isLongEastToWest ? rectAround(site.centre, 21, 11) : rectAround(site.centre, 11, 21);
+  const graves: GridPoint[] = [];
   for (let y = plot.y; y < plot.y + plot.h; y += 2) {
     for (let x = plot.x; x < plot.x + plot.w; x += 2) {
       const isUncleGrave = draft.interactables.some((spot) => distance(spot.tile, { x, y }) < 2);
-      if (isUncleGrave || !draft.canPlaceObject(x, y) || rng.chance(0.2)) continue;
+      if (!isUncleGrave && draft.canPlaceObject(x, y)) graves.push({ x, y });
+    }
+  }
+  const [curious, plain] = [rng.shuffled(graves).slice(0, CURIOUS_GRAVES), rng.shuffled(graves)];
+  for (const tile of curious) addOutdoorCurio(draft, rng, site, tile, 'gravestone');
+  for (const tile of plain) {
+    if (draft.canPlaceObject(tile.x, tile.y) && !rng.chance(0.2)) {
       const kind: PropKind = rng.chance(0.7) ? 'gravestone' : 'cross_grave';
-      draft.addSolidProp(kind, { x, y }, false, { rotation: rng.range(-0.12, 0.12), variant: rng.int(0, 3) });
+      draft.addSolidProp(kind, tile, false, { rotation: rng.range(-0.12, 0.12), variant: rng.int(0, 3) });
     }
   }
 }

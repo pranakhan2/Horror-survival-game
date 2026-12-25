@@ -130,8 +130,8 @@ describe.each(SEEDS)('island for seed "%s"', (seed) => {
   it('hides one ritual fragment in each of the four chapter locations', () => {
     const places = containersOf(island)
       .filter((spot) => spot.guaranteed.some((entry) => entry.item === 'ritual_fragment'))
-      .map((spot) => (spot.buildingId === null ? island.sites[spot.siteId]!.kind : island.buildings[spot.buildingId]!.kind));
-    expect(places.sort()).toEqual(['crypt', 'lighthouse', 'marsh_shrine', 'shipwreck']);
+      .map((spot) => island.sites[spot.siteId]!.kind).map((kind) => (kind === 'cemetery' ? 'church' : kind));
+    expect(places.sort()).toEqual(['church', 'lighthouse', 'marsh_shrine', 'shipwreck']);
     expect(island.sites.filter((site) => site.kind === 'marsh_shrine')).toHaveLength(3);
   });
 
@@ -186,7 +186,7 @@ describe.each(SEEDS)('island for seed "%s"', (seed) => {
     for (const prop of island.props) {
       expect(prop.x >= 0 && prop.y >= 0 && prop.x < size && prop.y < size).toBe(true);
     }
-    const doorTiles = new Set(island.buildings.map((building) => tileOf(building.door)));
+    const doorTiles = new Set([...island.buildings.map((building) => building.door), ...island.innerDoors.map((door) => door.tile)].map(tileOf));
     const spotTiles = island.interactables.map((spot) => tileOf(spot.tile));
     expect(spotTiles.some((tile) => doorTiles.has(tile))).toBe(false);
     expect(new Set(spotTiles).size).toBe(spotTiles.length);

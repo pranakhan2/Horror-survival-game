@@ -5,18 +5,22 @@
  */
 import { DIRECTION_VECTORS, Direction, GridPoint, Rect, distance, facingAngle, rectContains } from '../core/grid';
 import type { Rng } from '../core/rng';
-import { Building, MAP_SIZE, Site, Terrain } from '../world/types';
+import { Building, Site, Terrain } from '../world/types';
 import {
-  BuildingRequest, buildNear, directionTowards, doorstep, footprintAround, hasRoomFor, raiseBuilding, stepFrom,
+  BuildingRequest, buildNear, directionTowards, doorstep, footprintAround, hasRoomFor, plannedRequest, raiseBuilding, stepFrom,
 } from './buildings';
+import { layOutCemetery, layOutChurch, layOutLighthouse, layOutMarshShrine, layOutShipwreck } from './chapterSites';
+import { DockPlan, IslandDraft, expandRect, forEachTile, forEachTileInCircle, rectAround, ringOfTiles } from './draft';
 import {
-  DockPlan, IslandDraft, expandRect, forEachTile, forEachTileInCircle, rectAround, ringOfTiles,
-} from './draft';
-import { SHIP_HULL_SCALE, VEHICLE_FOOTPRINT, footprintTiles } from './footprints';
-import { smoothstep } from './noise';
+  BATTERIES, CANNERIES, FAMILY_HOMES, ICE_HOUSES, RADIO_STATIONS, RADIO_STORES, ROBING_HOUSES, SCHOOLHOUSES,
+} from './floorPlans';
+import { VEHICLE_FOOTPRINT, footprintTiles } from './footprints';
+import {
+  Enclosure, LayoutContext, buildEssential, buildOnSite, clearGround, levelGround, raiseKnoll, setAnchor,
+} from './groundwork';
 import { blockCorner } from './roads';
-import { FEWEST_VILLAGE_HOUSES, layOutTown } from './town';
 import { PIER_FIRST_COLUMN, PIER_LAST_COLUMN, PIER_LENGTH, dockTile } from './sites';
+import { FEWEST_VILLAGE_HOUSES, layOutTown } from './town';
 
 /** Height of the pier deck above the water. */
 export const PIER_ELEVATION = 0.5;
@@ -39,9 +43,6 @@ const BUILD_PLOT_GAP = 1;
 /** Half the side of the family home's square yard, fence included. */
 const HOME_YARD_REACH = 12;
 
-const CEMETERY_WIDTH = 15;
-const CEMETERY_HEIGHT = 13;
-
 export const RUNE_STONE_COUNT = 5;
 const RUNE_RING_RADIUS = 5;
 const RITUAL_RING_RADIUS = 6;
@@ -54,20 +55,6 @@ export interface LayoutResult {
   ferryBerth: { x: number; y: number; rotation: number };
   familyHomeBuildingId: number;
   /** Fenced or walled outlines to be drawn once roads exist, so that roads become gates. */
-  enclosures: Enclosure[];
-}
-
-export interface Enclosure {
-  siteId: number;
-  outline: Rect;
-  barrier: 'fence' | 'stone_wall';
-}
-
-/** Everything the layout of one site needs. */
-interface LayoutContext {
-  draft: IslandDraft;
-  site: Site;
-  rng: Rng;
   enclosures: Enclosure[];
 }
 
@@ -85,9 +72,9 @@ export function layOutSites(draft: IslandDraft, dock: DockPlan, rng: Rng): Layou
         if (countHouses(draft, site) < FEWEST_VILLAGE_HOUSES) return null;
         break;
       case 'family_home': familyHome = layOutFamilyHome(context); break;
-      case 'church': layOutChurch(context); break;
-      case 'cemetery': layOutCemetery(context); break;
-      case 'lighthouse': layOutLighthouse(context); break;
+      case 'church': if (!layOutChurch(context)) return null; break;
+      case 'cemetery': if (!layOutCemetery(context)) return null; break;
+      case 'lighthouse': if (!layOutLighthouse(context)) return null; break;
       case 'ritual_site': layOutRitualSite(context); break;
       case 'standing_stones': layOutStandingStones(context); break;
       case 'radio_tower': layOutRadioTower(context); break;
@@ -95,9 +82,9 @@ export function layOutSites(draft: IslandDraft, dock: DockPlan, rng: Rng): Layou
       case 'cabin': layOutCabin(context); break;
       case 'quarry': layOutQuarry(context); break;
       case 'fishing_camp': layOutFishingCamp(context); break;
-      case 'shipwreck': layOutShipwreck(context); break;
+      case 'shipwreck': if (!layOutShipwreck(context)) return null; break;
       case 'campsite': layOutCampsite(context); break;
-      case 'marsh_shrine': layOutMarshShrine(context); break;
+      case 'marsh_shrine': if (!layOutMarshShrine(context)) return null; break;
     }
   }
   if (!familyHome) return null;
@@ -108,87 +95,6 @@ export function layOutSites(draft: IslandDraft, dock: DockPlan, rng: Rng): Layou
     familyHomeBuildingId: familyHome.id,
     enclosures,
   };
-}
-
-// ---------------------------------------------------------------------------
-// Ground preparation
-// ---------------------------------------------------------------------------
-
-/** Eases a site's ground towards one height so buildings and paths sit well. */
-function levelGround(draft: IslandDraft, site: Site): void {
-  const fullStrength = 0.85;
-  const isShoreProof = (tile: number): boolean => draft.coastDistance[tile]! >= 3;
-  let heightSum = 0;
-  let tileCount = 0;
-  forEachTileInCircle(site.centre, site.radius, (x, y) => {
-    if (!draft.isLand(x, y) || !isShoreProof(draft.index(x, y))) return;
-    heightSum += draft.elevation[draft.index(x, y)]!;
-    tileCount++;
-  });
-  if (tileCount === 0) return;
-  const target = Math.max(0.35, heightSum / tileCount);
-  forEachTileInCircle(site.centre, site.radius * 1.5, (x, y) => {
-    if (!draft.isLand(x, y)) return;
-    const tile = draft.index(x, y);
-    if (!isShoreProof(tile)) return;
-    const nearness = 1 - smoothstep(site.radius * 0.65, site.radius * 1.5, distance(site.centre, { x, y }));
-    const awayFromSea = smoothstep(2, 6, draft.coastDistance[tile]!);
-    draft.elevation[tile]! += (target - draft.elevation[tile]!) * nearness * awayFromSea * fullStrength;
-  });
-}
-
-/** Turns wild terrain within a ragged circle into buildable meadow (or another ground type). */
-function clearGround(
-  draft: IslandDraft, rng: Rng, centre: GridPoint, radius: number,
-  ground: Terrain = Terrain.Grass, keep: readonly Terrain[] = [Terrain.Beach],
-): void {
-  const raggedness = 1.5;
-  forEachTileInCircle(centre, radius + raggedness, (x, y) => {
-    if (!draft.isLand(x, y)) return;
-    const isRaggedEdge = distance(centre, { x, y }) > radius - raggedness;
-    if (isRaggedEdge && rng.chance(0.5)) return;
-    const tile = draft.index(x, y);
-    const terrain: Terrain = draft.terrain[tile]!;
-    if (keep.includes(terrain) || terrain === Terrain.Road || terrain === Terrain.Path || terrain === Terrain.Planks) return;
-    if (draft.buildingAt[tile] !== -1) return;
-    draft.terrain[tile] = ground;
-    const isBareCliffOrPool = terrain === Terrain.Cliff || terrain === Terrain.ShallowWater;
-    if (isBareCliffOrPool) draft.unblock(x, y);
-  });
-}
-
-/** Raises a low, broad rise under a site that ought to stand on high ground. */
-function raiseKnoll(draft: IslandDraft, centre: GridPoint, flatRadius: number): void {
-  const knollHeight = 3;
-  const slope = 0.3;
-  const reach = flatRadius + knollHeight / slope;
-  forEachTileInCircle(centre, reach, (x, y) => {
-    if (!draft.isLand(x, y)) return;
-    const tile = draft.index(x, y);
-    const downhill = Math.max(0, distance(centre, { x, y }) - flatRadius) * slope;
-    const height = Math.min(knollHeight - downhill, draft.coastDistance[tile]! * slope);
-    if (height <= draft.elevation[tile]! || draft.heightLocked[tile] === 1) return;
-    draft.elevation[tile] = height;
-    const wasWet = draft.terrain[tile] === Terrain.Marsh || draft.terrain[tile] === Terrain.ShallowWater;
-    if (!wasWet || height < 0.6) return;
-    draft.terrain[tile] = Terrain.Grass;
-    draft.unblock(x, y);
-  });
-}
-
-function setAnchor(draft: IslandDraft, site: Site, tile: GridPoint): void {
-  draft.siteAnchors[site.id] = tile;
-  draft.keepClear(tile.x, tile.y);
-}
-
-/** Builds with a fallback to a smaller size, so essential buildings nearly always fit. */
-function buildEssential(
-  context: LayoutContext, request: BuildingRequest, faceTowards: GridPoint, preferredDistance: number,
-): Building | null {
-  const { draft, site, rng } = context;
-  const search = { centre: site.centre, searchRadius: site.radius, faceTowards, preferredDistance };
-  return buildNear(draft, rng, request, search)
-    ?? buildNear(draft, rng, { ...request, width: 5, depth: 5 }, { ...search, searchRadius: site.radius + 4 });
 }
 
 // ---------------------------------------------------------------------------
@@ -282,9 +188,7 @@ function layOutFamilyHome(context: LayoutContext): Building | null {
   const { draft, site, rng, enclosures } = context;
   clearGround(draft, rng, site.centre, site.radius);
   const facing = directionTowards(site.centre, draft.landmark('church').centre);
-  const request: BuildingRequest = {
-    kind: 'family_home', siteId: site.id, width: 11, depth: 9, keyItem: 'family_home_key',
-  };
+  const request = plannedRequest(rng, rng.pick(FAMILY_HOMES), { kind: 'family_home', siteId: site.id, keyItem: 'family_home_key' });
   const footprint = footprintAround(request, facing, site.centre);
   if (!hasRoomFor(draft, footprint)) return null;
   const home = raiseBuilding(draft, rng, request, footprint, facing);
@@ -354,56 +258,6 @@ function laneFromDoor(building: Building, length: number): Rect {
   };
 }
 
-function layOutChurch(context: LayoutContext): void {
-  const { draft, site, rng } = context;
-  clearGround(draft, rng, site.centre, site.radius);
-  // The doors look back down Main Street towards the green.
-  const facing = draft.town!.frame.direction(-1, 0);
-  const request: BuildingRequest = { kind: 'church', siteId: site.id, width: 9, depth: 13, keyItem: 'church_key' };
-  const church = raiseBuilding(draft, rng, request, footprintAround(request, facing, site.centre), facing);
-  setAnchor(draft, site, stepFrom(church.door, facing, 3));
-}
-
-function layOutCemetery(context: LayoutContext): void {
-  const { draft, site, rng, enclosures } = context;
-  clearGround(draft, rng, site.centre, site.radius + 1);
-  const isLongEastToWest = draft.town!.frame.along.x !== 0;
-  const outline = isLongEastToWest
-    ? rectAround(site.centre, CEMETERY_WIDTH, CEMETERY_HEIGHT)
-    : rectAround(site.centre, CEMETERY_HEIGHT, CEMETERY_WIDTH);
-  enclosures.push({ siteId: site.id, outline, barrier: 'stone_wall' });
-
-  // The crypt stands in one corner, just inside the wall.
-  const cryptSize = 5;
-  const isWest = rng.chance(0.5);
-  const isNorth = rng.chance(0.5);
-  const footprint: Rect = {
-    x: isWest ? outline.x + 1 : outline.x + outline.w - 1 - cryptSize,
-    y: isNorth ? outline.y + 1 : outline.y + outline.h - 1 - cryptSize,
-    w: cryptSize, h: cryptSize,
-  };
-  const crypt: BuildingRequest = { kind: 'crypt', siteId: site.id, width: cryptSize, depth: cryptSize, keyItem: 'cellar_key' };
-  if (hasRoomFor(draft, footprint)) raiseBuilding(draft, rng, crypt, footprint, isWest ? 'east' : 'west');
-  setAnchor(draft, site, site.centre);
-
-  // The uncle's plot is dug opposite the crypt, near the middle.
-  const graveTile = { x: site.centre.x + (isWest ? 3 : -3), y: site.centre.y + (isNorth ? 2 : -2) };
-  draft.addDevice({ kind: 'grave', tile: graveTile, siteId: site.id, buildingId: null, rotation: 0 });
-  for (const side of [-1, 1]) draft.keepClear(graveTile.x + side, graveTile.y);
-  draft.reserveRect(outline);
-}
-
-function layOutLighthouse(context: LayoutContext): void {
-  const { draft, site, rng } = context;
-  clearGround(draft, rng, site.centre, site.radius);
-  const inland = draft.landmark('village').centre;
-  const tower: BuildingRequest = { kind: 'lighthouse', siteId: site.id, width: 5, depth: 5, keyItem: 'lighthouse_key' };
-  const lighthouse = buildEssential(context, tower, inland, 0);
-  const cottage: BuildingRequest = { kind: 'house', siteId: site.id, width: 6, depth: 5 };
-  buildEssential(context, cottage, lighthouse ? doorstep(lighthouse) : inland, 6);
-  if (lighthouse) setAnchor(draft, site, stepFrom(lighthouse.door, lighthouse.doorFacing, 2));
-}
-
 /** The Order's gate circle: an altar ringed by pillars on bare stone. */
 function layOutRitualSite(context: LayoutContext): void {
   const { draft, site, rng } = context;
@@ -418,6 +272,9 @@ function layOutRitualSite(context: LayoutContext): void {
   forEachTileInCircle(site.centre, RITUAL_RING_RADIUS - 2, (x, y) => draft.keepClear(x, y));
   draft.reserveRect(rectAround(site.centre, RITUAL_RING_RADIUS * 2 + 3, RITUAL_RING_RADIUS * 2 + 3));
   setAnchor(draft, site, { x: site.centre.x, y: site.centre.y + 2 });
+  // Where the Order robed, and where it kept its books.
+  const besideRing = RITUAL_RING_RADIUS + 5;
+  buildOnSite(context, ROBING_HOUSES, { kind: 'cabin' }, site.centre, besideRing);
 }
 
 /** The ring the settlers never touched: five carved stones among plain ones. */
@@ -448,9 +305,9 @@ function layOutRadioTower(context: LayoutContext): void {
   const mastTile = { x: site.centre.x, y: site.centre.y };
   draft.addSolidProp('antenna_mast', mastTile, false);
   draft.reserveRect(rectAround(mastTile, 3, 3));
-  const station: BuildingRequest = { kind: 'radio_station', siteId: site.id, width: 7, depth: 5 };
-  const built = buildEssential(context, station, draft.landmark('village').centre, 5);
+  const built = buildOnSite(context, RADIO_STATIONS, { kind: 'radio_station' }, draft.landmark('village').centre, 6);
   if (built) setAnchor(draft, site, stepFrom(built.door, built.doorFacing, 2));
+  buildOnSite(context, RADIO_STORES, { kind: 'shed' }, built ? doorstep(built) : mastTile, 7);
 }
 
 // ---------------------------------------------------------------------------
@@ -497,8 +354,11 @@ function ploughField(context: LayoutContext, farmyard: GridPoint): Rect | null {
 function layOutCabin(context: LayoutContext): void {
   const { draft, site, rng } = context;
   clearGround(draft, rng, site.centre, site.radius - 2);
-  const request: BuildingRequest = { kind: 'cabin', siteId: site.id, width: rng.int(5, 6), depth: 5 };
-  const cabin = buildEssential(context, request, draft.landmark('village').centre, 0);
+  const towardsTown = draft.landmark('village').centre;
+  const character = draft.siteCharacters.get(site.id);
+  const cabin = character === 'schoolhouse' ? buildOnSite(context, SCHOOLHOUSES, { kind: 'house' }, towardsTown, 0)
+    : character === 'ice_house' ? buildOnSite(context, ICE_HOUSES, { kind: 'shed' }, towardsTown, 0)
+      : buildEssential(context, { kind: 'cabin', siteId: site.id, width: rng.int(6, 7), depth: 6 }, towardsTown, 0);
   if (cabin) setAnchor(draft, site, stepFrom(cabin.door, cabin.doorFacing, 2));
 }
 
@@ -507,6 +367,10 @@ function layOutQuarry(context: LayoutContext): void {
   clearGround(draft, rng, site.centre, site.radius - 1, Terrain.Rock);
   setAnchor(draft, site, site.centre);
   draft.reserveRect(rectAround(site.centre, 5, 5));
+  if (draft.siteCharacters.get(site.id) === 'battery') {
+    buildOnSite(context, BATTERIES, { kind: 'ruin', ruined: true }, site.centre, 7);
+    return;
+  }
   buildEssential(context, { kind: 'shed', siteId: site.id, width: 6, depth: 5 }, site.centre, 6);
   buildEssential(context, { kind: 'ruin', siteId: site.id, width: 6, depth: 5, ruined: true }, site.centre, 7);
 }
@@ -516,44 +380,22 @@ function layOutFishingCamp(context: LayoutContext): void {
   clearGround(draft, rng, site.centre, site.radius - 1);
   setAnchor(draft, site, site.centre);
   draft.reserveRect(rectAround(site.centre, 3, 3));
+  const character = draft.siteCharacters.get(site.id);
+  if (character === 'cannery' && buildOnSite(context, CANNERIES, { kind: 'barn' }, site.centre, 6)) return;
   buildEssential(context, { kind: 'boathouse', siteId: site.id, width: 6, depth: 7 }, site.centre, 5);
-  buildEssential(context, { kind: 'cabin', siteId: site.id, width: 5, depth: 5 }, site.centre, 6);
-}
-
-/** The hull lies along the beach or half in the shallows, always with dry sand to walk beside. */
-function layOutShipwreck(context: LayoutContext): void {
-  const { draft, site, rng } = context;
-  clearGround(draft, rng, site.centre, site.radius - 1, Terrain.Beach);
-  draft.addSolidProp('ship_hull', site.centre, true, {
-    rotation: rng.int(0, 3) * (Math.PI / 2), variant: rng.int(0, 3), scale: SHIP_HULL_SCALE,
-  });
-  const hullReach = 11;
-  draft.reserveRect(rectAround(site.centre, hullReach, hullReach));
-  setAnchor(draft, site, nearestOpenTile(draft, site.centre));
-}
-
-/** Closest walkable, unblocked land tile to a point. */
-function nearestOpenTile(draft: IslandDraft, centre: GridPoint): GridPoint {
-  for (let reach = 0; reach < MAP_SIZE; reach++) {
-    let found: GridPoint | null = null;
-    let foundInland = -1;
-    forEachTile(rectAround(centre, reach * 2 + 1, reach * 2 + 1), (x, y) => {
-      if (!draft.isOpenGround(x, y)) return;
-      const inland = draft.coastDistance[draft.index(x, y)]!;
-      if (inland > foundInland) {
-        found = { x, y };
-        foundInland = inland;
-      }
-    });
-    if (found) return found;
-  }
-  return centre;
+  const beside: BuildingRequest['kind'] = character === 'boat_yard' ? 'shed' : 'cabin';
+  buildEssential(context, { kind: beside, siteId: site.id, width: 7, depth: 5 }, site.centre, 6);
 }
 
 function layOutCampsite(context: LayoutContext): void {
   const { draft, site, rng } = context;
   clearGround(draft, rng, site.centre, site.radius - 2);
   setAnchor(draft, site, { x: site.centre.x, y: site.centre.y + 1 });
+  if (draft.siteCharacters.get(site.id) === 'hunting_blind') {
+    draft.reserveRect(rectAround(site.centre, 3, 3));
+    buildEssential(context, { kind: 'shed', siteId: site.id, width: 5, depth: 5 }, site.centre, 4);
+    return;
+  }
   draft.addPropOnTile('dead_campfire', site.centre);
   draft.reserveRect(rectAround(site.centre, 3, 3));
   for (const tile of ringOfTiles(site.centre, 4, rng.int(3, 4), rng.range(0, Math.PI * 2))) {
@@ -565,12 +407,4 @@ function layOutCampsite(context: LayoutContext): void {
     draft.addSolidPropAt('tent', tile.x + 1, tile.y + 1, false, { rotation: facingAngle(tile, site.centre), variant: rng.int(0, 3) });
     draft.reserveRect(patch);
   }
-}
-
-function layOutMarshShrine(context: LayoutContext): void {
-  const { draft, site, rng } = context;
-  clearGround(draft, rng, site.centre, 3, Terrain.Marsh);
-  draft.addDevice({ kind: 'shrine', tile: site.centre, siteId: site.id, buildingId: null, rotation: rng.range(0, Math.PI * 2) });
-  setAnchor(draft, site, { x: site.centre.x, y: site.centre.y + 1 });
-  draft.reserveRect(rectAround(site.centre, 3, 3));
 }

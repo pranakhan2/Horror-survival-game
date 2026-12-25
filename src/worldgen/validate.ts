@@ -17,6 +17,7 @@ import { JOURNAL_PAGE_COUNT, RADIO_SUPPLIES } from './secrets';
 import { MARSH_SHRINE_COUNT } from './sites';
 import { FEWEST_VILLAGE_HOUSES } from './town';
 import { CHAPTER_COUNT, checkChapters } from './validateChapters';
+import { checkCurios, checkRooms } from './validateRooms';
 import { checkSolidity, checkStreets } from './validateStreets';
 
 /** Deep water every map edge must have, in tiles. */
@@ -27,12 +28,13 @@ interface CountRange {
   maximum: number;
 }
 
-const CONTAINER_RANGE: CountRange = { minimum: 150, maximum: 210 };
-const NOTE_RANGE: CountRange = { minimum: 30, maximum: 45 };
+const CONTAINER_RANGE: CountRange = { minimum: 220, maximum: 270 };
+const NOTE_RANGE: CountRange = { minimum: 80, maximum: 125 };
 const MONSTER_RANGE: CountRange = { minimum: 85, maximum: 120 };
 const SURVIVOR_RANGE: CountRange = { minimum: 8, maximum: 11 };
 const HOUSE_RANGE: CountRange = { minimum: FEWEST_VILLAGE_HOUSES, maximum: 12 };
-const OPTIONAL_SITE_RANGE: CountRange = { minimum: 9, maximum: 13 };
+/** Everything beyond the nine landmarks. */
+const OPTIONAL_SITE_RANGE: CountRange = { minimum: 15, maximum: 21 };
 const PROP_RANGE: CountRange = { minimum: 0, maximum: MAXIMUM_PROPS };
 /** Code locks: the crypt chest, the wreck's safe, and two or three household safes. */
 const CODE_LOCK_RANGE: CountRange = { minimum: 4, maximum: 5 };
@@ -75,6 +77,8 @@ export function findIslandProblems(island: IslandData): string[] {
     ...checkRadioSupplies(island),
     ...checkStrays(island),
     ...checkChapters(island),
+    ...checkRooms(island),
+    ...checkCurios(island),
     ...checkSafes(island),
   ];
 }
@@ -128,7 +132,7 @@ function checkLandmarks(island: IslandData): string[] {
     [landmarks.ritualSite, 'ritual_site'], [landmarks.standingStones, 'standing_stones'], [landmarks.radioTower, 'radio_tower'],
   ];
   const wrong = expected.filter(([siteId, kind]) => island.sites[siteId]?.kind !== kind).map(([, kind]) => `landmark ${kind} is missing`);
-  const requiredBuildings = ['shop', 'tavern', 'church', 'crypt', 'lighthouse', 'radio_station', 'ferry_office'] as const;
+  const requiredBuildings = ['shop', 'tavern', 'church', 'lighthouse', 'radio_station', 'ferry_office'] as const;
   const missing = requiredBuildings.filter((kind) => !island.buildings.some((building) => building.kind === kind));
   if (island.buildings[island.familyHomeBuildingId]?.kind !== 'family_home') wrong.push('family home building is missing');
   return [...wrong, ...missing.map((kind) => `building ${kind} is missing`)];
@@ -258,7 +262,8 @@ function checkStrays(island: IslandData): string[] {
 
 /**
  * Plays the key hunt through: starting with only the family home key and never forcing a
- * lock, can every guaranteed item be collected? Code locks open once every clue has been read.
+ * lock, can every guaranteed item be collected? Code locks open once every clue has been read,
+ * and the story is trusted to open its own doors; validateRooms.ts checks that nothing it needs first is behind them.
  */
 function findUnobtainableItems(island: IslandData): string[] {
   const heldKeys = new Set<ItemId>(['family_home_key']);
@@ -286,6 +291,9 @@ function blockLockedDoors(island: IslandData, heldKeys: ReadonlySet<ItemId>): Ui
   const blocked = island.blocked.slice();
   for (const { door, keyItem } of island.buildings) {
     if (keyItem !== null && !heldKeys.has(keyItem)) blocked[tileIndex(island.size, door.x, door.y)] = 1;
+  }
+  for (const { tile, keyItem } of island.innerDoors) {
+    if (keyItem !== null && !heldKeys.has(keyItem)) blocked[tileIndex(island.size, tile.x, tile.y)] = 1;
   }
   return blocked;
 }

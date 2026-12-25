@@ -29,4 +29,8 @@ export interface AudioConditions {
   atHomeBase: boolean;
   /** Barred in somewhere. */
   inShelter: boolean;
+  /** 0..1: how far the unease of the walk to the house has risen. */
+  dread: number;
+  /** The last stretch before the house, where nearly everything falls silent. */
+  hushed: boolean;
 }

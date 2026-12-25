@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { AnimatedModel, BuildingModel, ModelLibrary } from '../../api';
 import { PALETTE } from '../../palette';
-import type { Building, PropKind } from '../../../world/types';
+import type { Building, CurioLook, PropKind } from '../../../world/types';
 
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
 
@@ -173,11 +173,31 @@ function createChest(): THREE.Object3D {
   return group(box(0.7, 0.36, 0.44, PALETTE.woodDark), lid);
 }
 
+const TALL_CURIOS: ReadonlySet<CurioLook> = new Set<CurioLook>(['mirror', 'bookshelf', 'grandfather_clock', 'altar_niche', 'cairn', 'gravestone']);
+const FLAT_CURIOS: ReadonlySet<CurioLook> = new Set<CurioLook>(['loose_boards', 'trapdoor', 'tide_pool']);
+
+function createCurio(look: CurioLook): THREE.Object3D {
+  const height = TALL_CURIOS.has(look) ? 1.4 : FLAT_CURIOS.has(look) ? 0.06 : 0.7;
+  return box(0.7, height, 0.5, PALETTE.woodWeathered);
+}
+
+function createInnerDoor(isSturdy = false): THREE.Object3D {
+  const leaf = new THREE.Group();
+  leaf.name = 'leaf';
+  leaf.position.x = -0.385;
+  leaf.userData.closedAngle = 0;
+  leaf.userData.openAngle = -1.45;
+  leaf.add(box(0.77, 1.4, 0.06, isSturdy ? PALETTE.metalDark : PALETTE.woodDark, 0.385));
+  return group(box(0.1, 1.7, 0.24, PALETTE.plaster, -0.45), box(0.1, 1.7, 0.24, PALETTE.plaster, 0.45), box(0.8, 0.28, 0.24, PALETTE.plaster, 0, 1.56), leaf);
+}
+
 export function createPlaceholderModels(): ModelLibrary {
   return {
     createProp,
     createBuilding,
     createCar,
+    createCurio,
+    createInnerDoor,
     createContainer: (kind) => (kind === 'chest' ? createChest() : box(0.6, kind === 'cupboard' ? 1.4 : 0.6, 0.5, PALETTE.woodPale)),
     createDevice(kind) {
       const glow = part(new THREE.BoxGeometry(0.24, 0.24, 0.06), paint(kind === 'generator' ? PALETTE.lamplight : PALETTE.eldritch, 0.8), 0, 0.9, 0.24);

@@ -7,9 +7,11 @@
  */
 import { DIRECTION_VECTORS, GridPoint, Rect, inBounds, rectContains, tileIndex } from '../core/grid';
 import { deviceFootprint, footprintTiles, needsQuarterTurn, propFootprint, solidVariants, standingPoint } from './footprints';
+import type { RoomArea } from './rooms';
+import type { SiteCharacter } from './siteCharacters';
 import type { TownPlan } from './town';
 import {
-  Building, BuildPlot, ContainerSpot, DeviceSpot, Interactable, MAP_SIZE, MonsterSpawn, NoteSpot, Prop, PropKind,
+  Building, BuildPlot, ContainerSpot, DeviceSpot, InnerDoor, Interactable, MAP_SIZE, MonsterSpawn, NoteSpot, Prop, PropKind,
   Site, SiteKind, SurvivorSpawn, Terrain,
 } from '../world/types';
 
@@ -54,6 +56,16 @@ export class IslandDraft {
   readonly monsterSpawns: MonsterSpawn[] = [];
   readonly survivorSpawns: SurvivorSpawn[] = [];
   readonly buildPlots: BuildPlot[] = [];
+  readonly innerDoors: InnerDoor[] = [];
+
+  /** Every room of every building; see rooms.ts. */
+  readonly rooms: RoomArea[] = [];
+  /** What sets an optional site apart from others of its kind, by site id; plain ones have no entry. */
+  readonly siteCharacters = new Map<number, SiteCharacter>();
+  /** Buildings where somebody has shut themselves in, in the order they are wanted. */
+  readonly shelters: Building[] = [];
+  /** Dry ends of the marsh boardwalks, where something was left. */
+  readonly boardwalkEnds: GridPoint[] = [];
 
   /** 1 for every tile inside the coastline, including marsh pools. */
   readonly insideCoast = new Uint8Array(this.tileCount);
@@ -225,12 +237,24 @@ export class IslandDraft {
     return this.registerInteractable({ ...spot, type: 'device', id: this.interactables.length });
   }
 
+  /** Hangs a door inside a building. Its tile stays walkable: play decides whether it is shut. */
+  addInnerDoor(door: Omit<InnerDoor, 'id'>): InnerDoor {
+    const innerDoor: InnerDoor = { ...door, id: this.innerDoors.length };
+    this.innerDoors.push(innerDoor);
+    this.keepClear(door.tile.x, door.tile.y);
+    return innerDoor;
+  }
+
   containers(): ContainerSpot[] {
     return this.interactables.filter((spot): spot is ContainerSpot => spot.type === 'container');
   }
 
   notes(): NoteSpot[] {
     return this.interactables.filter((spot): spot is NoteSpot => spot.type === 'note');
+  }
+
+  curios(): DeviceSpot[] {
+    return this.interactables.filter((spot): spot is DeviceSpot => spot.type === 'device' && spot.kind === 'curio');
   }
 
   private registerInteractable<Spot extends Interactable>(spot: Spot): Spot {

@@ -9,7 +9,7 @@ export class SessionAudio {
   private readonly unsubscribe: () => void;
 
   constructor(game: Game, settings: SettingsStore) {
-    this.audio = createGameAudio(game);
+    this.audio = createGameAudio(game, () => settings.current.cameraTurns);
     const { director } = this.audio;
     const applyVolumes = (): void => {
       const { masterVolume, ambienceVolume, effectsVolume, musicVolume } = settings.current;

@@ -50,10 +50,12 @@ export interface Scene {
 }
 
 export const CALM_DAY: AudioConditions = {
+  dread: 0, hushed: false,
   stalked: false, combatIntensity: 0, threatKind: null, siteKind: null, atHomeBase: false, inShelter: false,
   hourOfDay: 12, sanity: 1, inCombat: false, indoors: false, nearSea: 0.1, nearRitualSite: 0, moving: false, terrainUnderfoot: 'grass',
 };
 const WORST_NIGHT: AudioConditions = {
+  dread: 0, hushed: false,
   stalked: false, combatIntensity: 1, threatKind: 'unraveled', siteKind: 'ritual_site', atHomeBase: false, inShelter: false,
   hourOfDay: 1, sanity: 0, inCombat: true, indoors: false, nearSea: 1, nearRitualSite: 1, moving: false, terrainUnderfoot: 'marsh',
 };
@@ -72,6 +74,9 @@ export const SCENES: readonly Scene[] = [
   { name: 'night, indoors', conditions: { ...CALM_DAY, hourOfDay: 1, indoors: true, terrainUnderfoot: 'floor' } },
   { name: 'approaching the ring', conditions: { ...CALM_DAY, hourOfDay: 22, nearRitualSite: 0.5, nearSea: 0 } },
   { name: 'at the ring, night', conditions: { ...CALM_DAY, hourOfDay: 1, nearRitualSite: 1, nearSea: 0 } },
+  { name: 'walk to the house, dread 0.5', conditions: { ...CALM_DAY, dread: 0.5 } },
+  { name: 'walk to the house, dread 1', conditions: { ...CALM_DAY, dread: 1 } },
+  { name: 'the hush before the house', conditions: { ...CALM_DAY, hushed: true } },
   { name: 'combat, day', conditions: { ...CALM_DAY, inCombat: true } },
   { name: 'sanity 0.35', conditions: { ...CALM_DAY, sanity: 0.35 } },
   { name: 'sanity 0.15', conditions: { ...CALM_DAY, sanity: 0.15 } },

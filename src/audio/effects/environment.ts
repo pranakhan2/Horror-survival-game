@@ -103,7 +103,7 @@ const WHISPER_FORMANT_LEVELS = [0.8, 1, 0.6] as const;
  * Someone speaking just behind you, backwards: breath shaped into syllables that swell
  * slowly and stop dead. It has the rhythm of speech and nothing else; no word is there to find.
  */
-function whisperPhrase(patch: Patch, startTime: number): void {
+export function whisperPhrase(patch: Patch, startTime: number, syllables = Math.round(randomBetween(4, 9))): void {
   const mouth = patch.gain(0);
   mouth.connect(patch.output);
   mouth.gain.setValueAtTime(0, startTime);
@@ -114,7 +114,6 @@ function whisperPhrase(patch: Patch, startTime: number): void {
     return formant;
   });
 
-  const syllables = Math.round(randomBetween(4, 9));
   let time = startTime;
   for (let syllable = 0; syllable < syllables; syllable++) {
     const duration = randomBetween(0.13, 0.32);
@@ -144,5 +143,5 @@ export const ENVIRONMENT_SOUNDS = {
   timberCreak: defineSound(timberCreak, { ...IN_THE_ROOM, level: 0.15 }),
   clockTick: defineSound((patch, startTime) => clockTick(patch, startTime, 1850), { ...IN_THE_ROOM, level: 0.25 }),
   clockTock: defineSound((patch, startTime) => clockTick(patch, startTime, 1480), { ...IN_THE_ROOM, level: 0.25 }),
-  whisperPhrase: defineSound(whisperPhrase, { bus: 'ambience', level: 1, reverb: 0.25 }),
+  whisperPhrase: defineSound((patch, startTime) => whisperPhrase(patch, startTime), { bus: 'ambience', level: 1, reverb: 0.25 }),
 } as const;

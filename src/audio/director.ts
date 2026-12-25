@@ -4,12 +4,14 @@
  * the rest of the game can call it at any time without caring.
  */
 import type { EventBus } from '../core/events';
+import type { GridPoint } from '../core/grid';
 import type { GameEventMap } from '../sim/events';
 import type { SiteKind } from '../world/types';
 import type { AudioConditions, TerrainUnderfoot } from './conditions';
 import { createAudioContext, resumeContext, resumeOnGestures } from './context';
 import { connectEventSounds, type EventStage } from './eventSounds';
 import type { AudioVolumes } from './mixer';
+import type { Bearing } from './omenSounds';
 import { clampToUnit } from './random';
 import { Soundscape } from './soundscape';
 
@@ -38,6 +40,8 @@ export interface AudioDirectorOptions {
   deviceKind?: (interactableId: number) => string | null | undefined;
   /** Looks up what kind of place a site is, so that finding it can have its own motif. */
   siteKind?: (siteId: number) => SiteKind | null | undefined;
+  /** Says where a tile is from where the player stands, so that a sound can come from there. Centred when absent. */
+  bearingOf?: (tile: GridPoint) => Bearing;
   /** Fixes the music's choices, for testing. Random when absent, so that no two sittings are alike. */
   musicSeed?: number;
 }
@@ -69,6 +73,7 @@ class WebAudioDirector implements AudioDirector {
     const stage: EventStage = {
       play: (name, playOptions) => this.audibleSoundscape()?.play(name, playOptions),
       gesture: (gesture) => this.audibleSoundscape()?.gesture(gesture),
+      holdBreath: () => this.audibleSoundscape()?.holdBreath(),
       collapse: () => this.audibleSoundscape()?.collapse(),
       end: (ending) => this.audibleSoundscape()?.end(ending),
     };
@@ -76,6 +81,7 @@ class WebAudioDirector implements AudioDirector {
       terrainUnderfoot: () => this.terrainUnderfoot,
       deviceKind: (interactableId) => options.deviceKind?.(interactableId) ?? null,
       siteKind: (siteId) => options.siteKind?.(siteId) ?? null,
+      bearingOf: (tile) => options.bearingOf?.(tile) ?? null,
       isAtRitualSite: () => this.nearRitualSite > AT_RITUAL_SITE,
     });
   }

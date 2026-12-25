@@ -156,9 +156,12 @@ export class LampGlow {
   private readonly extraSpots = new Map<string, LampSpot>();
   private readonly darkenedBuildings = new Set<number>();
   private readonly poolStrength = { value: 0 };
+  /** Where lamps are faltering just now: centre, radius in tiles, and the brightness left to them. */
+  private readonly dip: THREE.Vector4;
 
   constructor(spots: readonly LampSpot[], ground: HeightField, atmosphere: Atmosphere) {
     this.spots = [...spots];
+    this.dip = atmosphere.uniforms.atmosphereLampDip.value;
     this.pools = this.buildPools(ground, atmosphere);
     this.paintPools();
   }
@@ -177,6 +180,11 @@ export class LampGlow {
     this.paintPools();
   }
 
+  /** Turns down every lamp within `radius` tiles of a point; brightness 1 lets them burn again. */
+  dim(x: number, y: number, radius: number, brightness: number): void {
+    this.dip.set(x, y, radius, brightness);
+  }
+
   update(
     time: number, lampStrength: number, focus: THREE.Vector3, insideBuildingId: number | null,
     halos: BillboardBatch, lights: LightPool,
@@ -188,7 +196,7 @@ export class LampGlow {
       const distance = Math.hypot(spot.position.x - focus.x, spot.position.z - focus.z);
       if (distance > HALO_REACH) return;
       const look = LAMP_LOOKS[spot.size];
-      const strength = (spot.alwaysLit ? 1 : lampStrength) * flameFlicker(time, index * 1.7);
+      const strength = (spot.alwaysLit ? 1 : lampStrength) * flameFlicker(time, index * 1.7) * this.brightnessLeftAt(spot.position);
       halos.add(spot.position, look.haloSize, spot.colour, look.haloAlpha * strength, 'glow');
       const lightPlace = spot.position.clone().setY(spot.position.y + LIGHT_RAISE);
       lights.request(lightPlace, spot.colour, look.lightIntensity * strength, look.lightReach, distance + 1);
@@ -200,6 +208,10 @@ export class LampGlow {
   dispose(): void {
     this.pools.geometry.dispose();
     (this.pools.material as THREE.Material).dispose();
+  }
+
+  private brightnessLeftAt(position: THREE.Vector3): number {
+    return Math.hypot(position.x - this.dip.x, position.z - this.dip.y) < this.dip.z ? this.dip.w : 1;
   }
 
   private isDarkened(spot: LampSpot): boolean {
@@ -271,7 +283,7 @@ export class LampGlow {
         varying vec3 vPlace;
         void main() {
           float falloff = max(0.0, 1.0 - dot(vOffset, vOffset));
-          gl_FragColor = vec4(vColour * falloff * falloff * poolStrength * atmosphereVisibility(vPlace), 1.0);
+          gl_FragColor = vec4(vColour * falloff * falloff * poolStrength * atmosphereLampBrightness(vPlace.xz) * atmosphereVisibility(vPlace), 1.0);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,

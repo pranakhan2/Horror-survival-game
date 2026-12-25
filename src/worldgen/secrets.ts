@@ -6,10 +6,13 @@ import type { Rng } from '../core/rng';
 import type { ItemId, LootTableId } from '../content/ids';
 import { liesInItsSite } from '../world/siteBounds';
 import { Building, BuildingKind, ContainerKind, ContainerSpot, NoteSpot, Site, SiteKind } from '../world/types';
-import { arrangeChapters, guarantee, lockWithCode, noteInOpenBuilding } from './chapters';
+import { arrangeChapters, guarantee, innermostShrine, isInFreeRoom, lockWithCode, noteInOpenBuilding } from './chapters';
+import { placeCurios } from './curios';
 import { IslandDraft } from './draft';
-import { Room } from './interiors';
+import { openRooms } from './interiors';
 import { placeOutdoorNote } from './outdoorSpots';
+import { ROOM_CONTENTS } from './roomContents';
+import { isFreelyEntered } from './rooms';
 
 export const JOURNAL_PAGE_COUNT = 3;
 const FUSE_COUNT = 4;
@@ -41,33 +44,44 @@ const LOCKABLE_KINDS: ReadonlySet<ContainerKind> = new Set(['chest', 'locker', '
 const BASE_LOCK_CHANCE = 0.06;
 const LOCK_CHANCE_FROM_RICHNESS = 0.45;
 
-const MINIMUM_NOTES = 32;
+/** Papers at each of the chapter locations, in each survivor's home, and on the island as a whole. */
+export const NOTES_AT_CHAPTER = 8;
+export const NOTES_IN_SHELTER = 2;
+const NOTES_AT_LEAST = 84;
+const MOST_NOTES_IN_ROOM = 2;
 
 type NoteTheme = NoteSpot['theme'];
 
-const NOTE_THEMES: Record<SiteKind, readonly NoteTheme[]> = {
-  ferry_dock: ['official', 'warning'],
-  village: ['villager', 'villager', 'uncle'],
-  family_home: ['uncle', 'uncle', 'uncle'],
-  church: ['cult'],
-  cemetery: ['warning'],
-  lighthouse: ['official', 'villager'],
-  ritual_site: ['cult'],
-  standing_stones: ['uncle'],
-  radio_tower: ['official', 'official'],
-  farm: ['villager'],
-  cabin: ['villager'],
-  shipwreck: [],
-  quarry: ['warning'],
-  fishing_camp: ['villager'],
-  campsite: ['uncle'],
-  marsh_shrine: ['cult'],
+/** How many papers each kind of site wants, and in whose hand. Themes are used in turn. */
+interface NotePlan {
+  count: number;
+  themes: readonly NoteTheme[];
+}
+
+const NOTE_PLANS: Record<SiteKind, NotePlan> = {
+  ferry_dock: { count: 3, themes: ['official', 'warning', 'official'] },
+  village: { count: 7, themes: ['villager', 'uncle', 'warning', 'villager'] },
+  family_home: { count: 5, themes: ['uncle'] },
+  church: { count: NOTES_AT_CHAPTER, themes: ['cult', 'villager', 'cult'] },
+  cemetery: { count: 3, themes: ['warning', 'cult'] },
+  lighthouse: { count: NOTES_AT_CHAPTER, themes: ['official', 'villager'] },
+  ritual_site: { count: 4, themes: ['cult'] },
+  standing_stones: { count: 2, themes: ['uncle', 'cult'] },
+  radio_tower: { count: 4, themes: ['official', 'official', 'warning'] },
+  farm: { count: 3, themes: ['villager', 'villager', 'warning'] },
+  cabin: { count: 2, themes: ['villager'] },
+  shipwreck: { count: NOTES_AT_CHAPTER, themes: ['official', 'villager'] },
+  quarry: { count: 2, themes: ['warning', 'official'] },
+  fishing_camp: { count: 3, themes: ['villager', 'official'] },
+  campsite: { count: 2, themes: ['uncle', 'warning'] },
+  marsh_shrine: { count: 2, themes: ['cult', 'uncle'] },
 };
 
-/** Arranges the chapters, then safes, notes, spare parts and padlocks. Returns false if a chapter found no room. */
+/** Arranges the chapters, then safes, curios, notes, spare parts and padlocks. Returns false if a chapter found no room. */
 export function hideSecrets(draft: IslandDraft, rng: Rng): boolean {
   if (!arrangeChapters(draft, rng.fork('chapters'))) return false;
   placeSafes(draft, rng.fork('safes'));
+  placeCurios(draft, rng.fork('curios'));
   placeNotes(draft, rng.fork('notes'));
   placeSpareParts(draft, rng.fork('spare parts'));
   lockContainers(draft, rng.fork('locks'));
@@ -97,7 +111,8 @@ function placeSafes(draft: IslandDraft, rng: Rng): void {
 }
 
 function placeSafeWithClue(draft: IslandDraft, rng: Rng, building: Building): boolean {
-  const safe = new Room(draft, building, rng).addContainer('safe', 'safe_valuables');
+  const rooms = rng.shuffled(openRooms(draft, rng, building, isFreelyEntered));
+  const safe = rooms.map((room) => room.addContainer('safe', 'safe_valuables')).find((spot) => spot !== null);
   if (!safe) return false;
   const site = draft.sites[building.siteId]!;
   const theme: NoteTheme = site.kind === 'family_home' ? 'uncle' 
@@ -115,29 +130,63 @@ function placeClue(draft: IslandDraft, rng: Rng, safeBuilding: Building, site: S
     ?? placeOutdoorNote(draft, rng, site, theme, site.centre, site.radius + outskirts);
 }
 
+/** Leaves every survivor something of their own to be read. */
+export function placeShelterNotes(draft: IslandDraft, rng: Rng): void {
+  for (const shelter of draft.shelters) {
+    const themes = NOTE_PLANS[draft.sites[shelter.siteId]!.kind].themes;
+    for (let count = notesInside(draft, shelter); count < NOTES_IN_SHELTER; count++) {
+      placeIndoorNote(draft, rng, [shelter], themes[count % themes.length]!);
+    }
+  }
+}
+
 function placeNotes(draft: IslandDraft, rng: Rng): void {
   for (const site of draft.sites) {
-    for (const theme of NOTE_THEMES[site.kind]) placeNoteInSite(draft, rng, site, theme);
+    const { themes } = NOTE_PLANS[site.kind];
+    const wanted = notesWantedAt(draft, site);
+    for (let count = notesAt(draft, site); count < wanted; count++) placeNoteInSite(draft, rng, site, themes[count % themes.length]!);
   }
-  while (draft.notes().length < MINIMUM_NOTES) {
+  const attempts = 60;
+  for (let attempt = 0; attempt < attempts && draft.notes().length < NOTES_AT_LEAST; attempt++) {
     const site = rng.pick(draft.sites);
-    placeNoteInSite(draft, rng, site, rng.pick([...NOTE_THEMES[site.kind], 'warning']));
+    placeNoteInSite(draft, rng, site, rng.pick(NOTE_PLANS[site.kind].themes));
   }
+}
+
+function notesWantedAt(draft: IslandDraft, site: Site): number {
+  const isInmostShrine = site.kind === 'marsh_shrine' && site === innermostShrine(draft);
+  return isInmostShrine ? NOTES_AT_CHAPTER : NOTE_PLANS[site.kind].count;
+}
+
+/** Papers that would be found by someone who had gone to a site to look. */
+function notesAt(draft: IslandDraft, site: Site): number {
+  return draft.notes().filter((note) => note.siteId === site.id && liesInItsSite(draft.sites, note)).length;
+}
+
+function notesInside(draft: IslandDraft, building: Building): number {
+  return draft.notes().filter((note) => note.buildingId === building.id).length;
 }
 
 function placeNoteInSite(draft: IslandDraft, rng: Rng, site: Site, theme: NoteTheme): void {
   // Warnings are left where people pass; everything else was kept indoors.
   const buildings = theme === 'warning' ? [] : draft.buildings.filter((building) => building.siteId === site.id);
-  for (const building of rng.shuffled(buildings).sort((a, b) => notePreference(draft, a) - notePreference(draft, b))) {
-    if (new Room(draft, building, rng).addNote(theme)) return;
-  }
-  placeOutdoorNote(draft, rng, site, theme, site.centre, site.radius);
+  if (!placeIndoorNote(draft, rng, buildings, theme)) placeOutdoorNote(draft, rng, site, theme, site.centre, site.radius);
 }
 
-/** Buildings anyone can enter come first, then those with fewest notes. */
-function notePreference(draft: IslandDraft, building: Building): number {
-  const lockedPenalty = building.keyItem === null ? 0 : 100;
-  return lockedPenalty + draft.notes().filter((note) => note.buildingId === building.id).length;
+/**
+ * Leaves a note in whichever room has fewest. None go behind doors that only the story
+ * opens, since the story may ask for any paper before it opens them.
+ */
+function placeIndoorNote(draft: IslandDraft, rng: Rng, buildings: readonly Building[], theme: NoteTheme): boolean {
+  const notes = draft.notes();
+  const rooms = buildings.flatMap((building) => openRooms(draft, rng, building, (area) => area.access !== 'sealed'))
+    .map((room) => ({
+      room,
+      noteCount: notes.filter((note) => room.area.tiles.some((tile) => tile.x === note.tile.x && tile.y === note.tile.y)).length,
+    }))
+    .filter(({ noteCount }) => noteCount < MOST_NOTES_IN_ROOM);
+  return rng.shuffled(rooms).sort((a, b) => a.noteCount - b.noteCount)
+    .some(({ room }) => room.addNote(ROOM_CONTENTS[room.area.role].noteTheme ?? theme) !== null);
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +235,7 @@ function spreadItem(
 
 /** Containers a searcher can get into without a key, and would come upon at the site they belong to. */
 function searchableContainers(draft: IslandDraft): ContainerSpot[] {
-  return openContainers(draft).filter((spot) => !isBehindDoorKey(draft, spot) && liesInItsSite(draft.sites, spot));
+  return openContainers(draft).filter((spot) => !isBehindDoorKey(draft, spot) && isInFreeRoom(draft, spot) && liesInItsSite(draft.sites, spot));
 }
 
 /** Containers without a lock of their own. */

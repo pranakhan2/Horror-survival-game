@@ -1,6 +1,7 @@
 /** Example payloads for every event that makes a sound, used by the audition page and its checks. */
 import type { EventBus } from '../../core/events';
-import type { GameEventMap } from '../../sim/events';
+import type { GameEventMap, Omen } from '../../sim/events';
+import type { Bearing } from '../omenSounds';
 
 export type Fire = (events: EventBus<GameEventMap>) => void;
 
@@ -65,6 +66,31 @@ export const SAMPLE_EVENTS: Readonly<Record<string, Fire>> = {
   'night fell': send('nightFell', { day: 1 }),
   'day began': send('dayBegan', { day: 2 }),
   'player collapsed': send('playerCollapsed', { cause: 'health', wokeAt: { x: 0, y: 0 } }),
+};
+
+/** Omens on the audition page happen about a listener at 0,0, with the screen's right to the east. */
+const TILES_TO_THE_SIDE = 11;
+export function sampleBearing({ x, y }: { x: number; y: number }): Bearing {
+  return { pan: Math.max(-0.85, Math.min(0.85, x / TILES_TO_THE_SIDE)), distanceTiles: Math.hypot(x, y) };
+}
+
+function omen(kind: Omen['kind'], x: number, y: number, intensity: Omen['intensity'] = 'faint', towards: Omen['towards'] = null): Fire {
+  return send('omen', { kind, tile: { x, y }, towards, intensity });
+}
+
+/** One of each kind, as the simulation would stage it. */
+export const SAMPLE_OMENS: Readonly<Record<string, Fire>> = {
+  'figure in the fog': omen('figure_in_fog', 7, -8),
+  'crossing (sharp)': omen('crossing', -5, -8, 'sharp', { x: 5, y: -8 }),
+  'watcher at a window (sharp)': omen('watcher_at_window', -6, -3, 'sharp'),
+  'shape in the water': omen('shape_in_water', -5, 2, 'faint', { x: -5, y: 8 }),
+  'birds rise': omen('birds_rise', 6, -5),
+  'lamps flicker': omen('lamps_flicker', 3, -2),
+  'door slams (sharp)': omen('door_slams', 6, 2, 'sharp'),
+  'distant cry': omen('distant_cry', 24, -14),
+  'bell tolls': omen('bell_tolls', -40, -30),
+  'footsteps behind': omen('footsteps_behind', 0, 3, 'faint', { x: 0, y: 0 }),
+  'whisper close': send('omen', { kind: 'whisper_close', tile: null, towards: null, intensity: 'faint' }),
 };
 
 /** Kept apart because each one ends the ambience for good; the page starts a fresh director afterwards. */

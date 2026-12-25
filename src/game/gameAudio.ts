@@ -2,20 +2,27 @@
  * Connects a game to the audio director: creates the director for the game's
  * events and works out, each frame, what the player's surroundings should sound like.
  */
-import { AudioConditions, AudioDirector, TerrainUnderfoot, createAudioDirector } from '../audio';
+import { AudioConditions, AudioDirector, Bearing, TerrainUnderfoot, createAudioDirector } from '../audio';
 import { MONSTER_KINDS, MonsterKind } from '../content/ids';
 import { MONSTERS } from '../content/monsters';
-import { distance, tileIndex } from '../core/grid';
+import { type GridPoint, distance, tileIndex } from '../core/grid';
 import { isShelterSecure } from '../sim/gameplay';
+import { walkMood } from '../sim/omens';
 import { buildingAtTile, minuteOfDay } from '../sim/queries';
-import type { CombatantRef, GameState, MonsterState } from '../sim/types';
+import type { CombatantRef, GameState, MonsterState, Mover } from '../sim/types';
 import { IslandData, Terrain } from '../world/types';
-import type { Game } from './game';
+import { Game } from './game';
 
 /** Beyond this many tiles from open water the sea can no longer be heard. */
 const SEA_HEARING_DISTANCE = 14;
 /** Beyond this many tiles the ritual site's presence fades from the sound. */
 const RITUAL_HEARING_DISTANCE = 22;
+
+/** The view's angle before the player turns it, in radians: from the south-east, as in src/render/view/cameraRig.ts. */
+const USUAL_CAMERA_YAW = Math.PI / 4;
+/** Sounds this far to one side of the player, in tiles, are as far over as they go; never wholly in one ear. */
+const TILES_TO_WIDEST_PAN = 11;
+const WIDEST_PAN = 0.85;
 
 /** A hunter further off than this, in tiles, is not yet felt. */
 const STALKED_DISTANCE = 20;
@@ -128,13 +135,25 @@ function isFighting(order: readonly CombatantRef[], monsterId: number): boolean 
   return false;
 }
 
+/** Where a tile is heard from: left or right as the screen shows it, whichever way the camera has been turned. */
+export function bearingFrom(listener: Mover, tile: GridPoint, cameraQuarterTurns: number): Bearing {
+  const { x, y } = Game.positionOf(listener);
+  const east = tile.x + 0.5 - x;
+  const south = tile.y + 0.5 - y;
+  // Seen from above, a clockwise turn of the camera decreases its yaw.
+  const yaw = USUAL_CAMERA_YAW - cameraQuarterTurns * (Math.PI / 2);
+  const rightward = east * Math.cos(yaw) - south * Math.sin(yaw);
+  return { pan: Math.max(-WIDEST_PAN, Math.min(WIDEST_PAN, rightward / TILES_TO_WIDEST_PAN)), distanceTiles: Math.hypot(east, south) };
+}
+
 export interface GameAudio {
   director: AudioDirector;
   /** Call once per frame, before the simulation advances, so footsteps use the ground the player is on. */
   update(deltaSeconds: number): void;
 }
 
-export function createGameAudio(game: Game): GameAudio {
+/** @param cameraQuarterTurns how far the view has been turned from its usual angle, clockwise, so that left and right are those of the screen */
+export function createGameAudio(game: Game, cameraQuarterTurns: () => number = () => 0): GameAudio {
   const { island } = game;
   const distanceToSea = measureDistanceToSea(island);
   const ritualCentre = island.sites[island.landmarks.ritualSite]!.centre;
@@ -144,6 +163,7 @@ export function createGameAudio(game: Game): GameAudio {
       const interactable = island.interactables[interactableId];
       return interactable?.type === 'device' ? interactable.kind : null;
     },
+    bearingOf: (tile) => bearingFrom(game.state.player, tile, cameraQuarterTurns()),
     siteKind: (siteId) => island.sites[siteId]?.kind,
   });
 
@@ -151,6 +171,7 @@ export function createGameAudio(game: Game): GameAudio {
   const conditions: AudioConditions = {
     hourOfDay: 12, sanity: 1, inCombat: false, indoors: false, nearSea: 0, nearRitualSite: 0, moving: false, terrainUnderfoot: 'grass',
     stalked: false, combatIntensity: 0, threatKind: null, siteKind: null, atHomeBase: false, inShelter: false,
+    dread: 0, hushed: false,
   };
 
   const readConditions = (): void => {
@@ -169,6 +190,9 @@ export function createGameAudio(game: Game): GameAudio {
     conditions.siteKind = siteId >= 0 ? island.sites[siteId]?.kind ?? null : null;
     conditions.atHomeBase = base.established && buildingId === island.familyHomeBuildingId;
     conditions.inShelter = isShelterSecure(game.context);
+    const { dread, hush } = walkMood(game.context);
+    conditions.dread = dread;
+    conditions.hushed = hush;
     assessDanger(game.state, conditions);
   };
 

@@ -10,10 +10,12 @@ import {
   debugGrantPerkPoint, debugKillNearbyMonsters, debugOptions, debugRevealMap, debugSetClock, debugSetHealth, debugSetLevel,
   debugSetOption, debugSetSanity, debugSpawnMonster, debugTeleport, debugUnlockAll,
 } from '../sim/gameplay';
+import { type OmenDebugPort, createOmenDebugPort } from './omenDebugPort';
 import { type StoryDebugPort, createStoryDebugPort } from './storyDebugPort';
 
 export interface DebugPort {
   readonly story: StoryDebugPort;
+  readonly omens: OmenDebugPort;
   options(): Record<DebugOption, boolean>;
   setOption(option: DebugOption, isOn: boolean): ActionResult;
   advanceTime(minutes: number): ActionResult;
@@ -36,6 +38,7 @@ export interface DebugPort {
 export function createDebugPort({ context }: Game): DebugPort {
   return {
     story: createStoryDebugPort(context),
+    omens: createOmenDebugPort(context),
     options: () => debugOptions(context),
     setOption: (option, isOn) => debugSetOption(context, option, isOn),
     advanceTime: (minutes) => debugAdvanceTime(context, minutes),

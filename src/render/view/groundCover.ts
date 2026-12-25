@@ -83,8 +83,8 @@ export class GroundCover {
         }));
       }
     }
-    this.addBatch({ geometry: createTuftGeometry(), material: materials.softSurface({ sways: true }), castShadow: false }, tufts);
-    this.addBatch({ geometry: createStoneGeometry(), material: materials.paintedSurface({}), castShadow: false }, stones);
+    this.addBatch({ geometry: createTuftGeometry(), material: materials.softSurface({ sways: true, hasFineMesh: true }), castShadow: false }, tufts);
+    this.addBatch({ geometry: createStoneGeometry(), material: materials.paintedSurface({ hasFineMesh: true }), castShadow: false }, stones);
   }
 
   update(cells: VisibleCells): void {

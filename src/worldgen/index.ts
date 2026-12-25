@@ -7,9 +7,11 @@
  */
 import { Rng } from '../core/rng';
 import { IslandData } from '../world/types';
+import { layBoardwalks } from './boardwalks';
 import { dressSites } from './dressing';
 import { IslandDraft } from './draft';
-import { furnishBuildings } from './interiors';
+import { placeShelterCurios } from './curios';
+import { furnishBuildings, installFixtures } from './interiors';
 import { LayoutResult, RUNE_STONE_COUNT, layOutSites } from './layouts';
 import { PlaceNamer } from './names';
 import { populateIsland } from './population';
@@ -17,7 +19,8 @@ import { repairAccess } from './repair';
 import { gradeLand } from './grading';
 import { layRoads } from './roads';
 import { growScenery, thinScenery } from './scenery';
-import { hideSecrets } from './secrets';
+import { hideSecrets, placeShelterNotes } from './secrets';
+import { chooseShelters } from './shelters';
 import { chooseDock, chooseSites, markSiteTerritory } from './sites';
 import { sculptTerrain } from './terrain';
 import { findIslandProblems } from './validate';
@@ -53,8 +56,14 @@ function attemptIsland(seed: string, rng: Rng): IslandData | null {
   const layout = layOutSites(draft, dock, rng.fork('layouts'));
   if (!layout) return null;
   if (!layRoads(draft, rng.fork('roads'))) return null;
+  layBoardwalks(draft, rng.fork('boardwalks'));
   gradeLand(draft);
   markSiteTerritory(draft);
+  installFixtures(draft, rng.fork('fixtures'));
+  // People's own things go in before the common run of furniture, which takes what room is left.
+  chooseShelters(draft, rng.fork('shelters'));
+  placeShelterCurios(draft, rng.fork('shelter curios'));
+  placeShelterNotes(draft, rng.fork('shelter notes'));
   furnishBuildings(draft, rng.fork('interiors'));
   dressSites(draft, layout.enclosures, rng.fork('dressing'));
   if (!hideSecrets(draft, rng.fork('secrets'))) return null;
@@ -67,12 +76,12 @@ function attemptIsland(seed: string, rng: Rng): IslandData | null {
 
 function finishIsland(seed: string, draft: IslandDraft, layout: LayoutResult, rng: Rng): IslandData {
   const { size, elevation, terrain, blocked, opaque, siteAt, buildingAt } = draft;
-  const { sites, buildings, props, interactables, monsterSpawns, survivorSpawns, buildPlots } = draft;
+  const { sites, buildings, props, interactables, monsterSpawns, survivorSpawns, buildPlots, innerDoors } = draft;
   return {
     seed, size,
     name: new PlaceNamer(rng).nameIsland(),
     elevation, terrain, blocked, opaque, siteAt, buildingAt,
-    sites, buildings, props, interactables, monsterSpawns, survivorSpawns, buildPlots,
+    sites, buildings, props, interactables, monsterSpawns, survivorSpawns, buildPlots, innerDoors,
     landmarks: {
       ferryDock: draft.landmark('ferry_dock').id,
       village: draft.landmark('village').id,
@@ -87,7 +96,6 @@ function finishIsland(seed: string, draft: IslandDraft, layout: LayoutResult, rn
     familyHomeBuildingId: layout.familyHomeBuildingId,
     playerStart: layout.playerStart,
     playerCar: layout.playerCar,
-    innerDoors: [],
     ferryBerth: layout.ferryBerth,
     runeOrder: rng.shuffled(Array.from({ length: RUNE_STONE_COUNT }, (_, glyph) => glyph)),
   };

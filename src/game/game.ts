@@ -18,6 +18,7 @@ import {
   createEmptyGameState, deserialiseGameState, gameplaySystem, isPlayerTurn, playerLightRadius,
   serialiseGameState, stepCombat,
 } from '../sim/gameplay';
+import { omenSystem } from '../sim/omens';
 import { buildingAtTile, minuteOfDay } from '../sim/queries';
 import { FLAGS, storySystem } from '../sim/story';
 import type { CombatantRef, GameState, Mover } from '../sim/types';
@@ -41,8 +42,8 @@ const FOG_SCALE_IN_A_SURGE = 1.5;
 /** Who the nephew was, when the player does not choose. */
 const DEFAULT_BACKGROUND: BackgroundId = 'merchant_seaman';
 
-/** Order matters for a new game: gameplay creates the player before the story reads it. */
-const SYSTEMS: readonly SimSystem[] = [gameplaySystem, storySystem];
+/** Order matters: gameplay creates the player before the story reads it, and the omens hold off from whatever those two have just done. */
+const SYSTEMS: readonly SimSystem[] = [gameplaySystem, storySystem, omenSystem];
 
 /** The renderer's key for a combatant, matching `EntityView.key`. */
 export function entityKey(combatant: CombatantRef): string {

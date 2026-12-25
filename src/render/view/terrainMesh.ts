@@ -135,15 +135,19 @@ export class GroundPainter {
   }
 }
 
+/** The ground is drawn after everything solid that stands on it, so covered ground is never shaded. */
+const GROUND_RENDER_ORDER = 1;
+
 /** Builds the ground and pier meshes. */
 export function createTerrain(
   island: IslandData, ground: HeightField, painter: GroundPainter, materials: SurfaceMaterials,
 ): THREE.Group {
   const terrain = new THREE.Group();
-  const material = materials.paintedSurface({ isGround: true });
+  const material = materials.paintedSurface({ isGround: true, hasFineMesh: true });
   for (let chunkY = 0; chunkY < island.size; chunkY += CHUNK_TILES) {
     for (let chunkX = 0; chunkX < island.size; chunkX += CHUNK_TILES) {
       const mesh = new THREE.Mesh(createChunkGeometry(chunkX, chunkY, island, ground, painter), material);
+      mesh.renderOrder = GROUND_RENDER_ORDER;
       mesh.receiveShadow = true; // but casts none: its own shading already shows every slope, and the extra pass is costly
       terrain.add(mesh);
     }

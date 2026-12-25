@@ -75,7 +75,7 @@ export class Conductor<Strip> {
 
   constructor(private readonly ensemble: Ensemble<Strip>, now: number, seed: number) {
     this.rng = new Rng(seed);
-    this.moment = { rng: this.rng, combatIntensity: 0, unease: 0, nearRitualSite: 0, threatKind: null, secondsInCue: 0 };
+    this.moment = { rng: this.rng, combatIntensity: 0, unease: 0, nearRitualSite: 0, dread: 0, threatKind: null, secondsInCue: 0 };
     this.gestureStrip = ensemble.openStrip(now, 0, GESTURE_LEVEL);
   }
 
@@ -175,6 +175,7 @@ export class Conductor<Strip> {
     this.moment.combatIntensity = mood.combatIntensity;
     this.moment.unease = mood.unease;
     this.moment.nearRitualSite = mood.nearRitualSite;
+    this.moment.dread = mood.dread;
     this.moment.threatKind = mood.threatKind;
     this.moment.secondsInCue = now - this.cueBeganAt;
   }

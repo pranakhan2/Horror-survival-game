@@ -1,53 +1,114 @@
-/** What waits at the end of each chapter, and comes only when the player is there to meet it. */
-import { CHAPTER_TEXT, ChapterId } from '../../../content/text/chapterText';
-import type { MonsterKind } from '../../../content/ids';
+/**
+ * What waits near the end of each chapter, and comes only when the player is there to meet it.
+ * He is told what is there, and chooses: to fight, or one of the other ways past it.
+ */
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
 import { spawnMonster } from '../../gameplay/monsters';
 import type { QuestState } from '../../types';
-import { flagFor, flagSet } from '../flags';
+import { showCard } from '../cards';
+import { IntentResult, OK, refuse } from '../effects';
+import { flagFor, flagSet, flagText } from '../flags';
 import { writeJournal } from '../journal';
 import { fill } from '../phrases';
 import { isAtSite, randomTileAround } from '../places';
-import { currentObjective, currentStepId, refreshQuest } from '../quests/engine';
-import { showCard } from '../cards';
+import { currentObjective, currentStepId, refreshQuest, setStepProgress } from '../quests/engine';
+import { StoryChoice, answerChoices, giveAnswer } from '../scenes/choosing';
+import { setMark } from '../scenes/marks';
 import { raiseTension } from '../tension';
 import { GUARDIAN_DISTANCE, TENSION } from '../tuning';
-import type { ChapterLayout } from './layout';
-import { chapterSlots } from './steps';
+import { Ground, chapterLayouts } from './layout';
+import { chapterQuest } from './progress';
+import { chapterSlots, guardianSite } from './steps';
+import { tellingOf } from './telling';
 
-/** Numbers on the middle difficulty. One of each kind always comes. */
-const GUARDIANS: Record<ChapterId, readonly { kind: MonsterKind; count: number }[]> = {
-  light: [{ kind: 'tide_horror', count: 1 }],
-  chapel: [{ kind: 'gaunt_hound', count: 4 }],
-  wreck: [{ kind: 'fogwalker', count: 5 }],
-  marsh: [{ kind: 'mire_lurker', count: 3 }, { kind: 'whisperer', count: 1 }],
-};
+/** Holds the id of the chapter whose guardian the player has come face to face with. */
+const FACING_FLAG = 'story.facingGuardian';
+const FIGHT = 'fight';
 
-/** Brings out the guardian if the chapter has come to that point and the player is at the place. */
-export function rouseGuardian(ctx: SimContext, layout: ChapterLayout, quest: QuestState): void {
-  const awaited = flagFor.guardianAwaited(quest.id);
-  if (!flagSet(ctx.state, awaited) || currentStepId(ctx, quest) !== 'guardian') return;
-  const step = currentObjective(quest)!;
-  if (ctx.state.combat || !isAtSite(ctx, step.targetId!)) return;
+/** Shows the guardian if the chapter has come to that point and the player is at the place. */
+export function meetGuardian(ctx: SimContext, ground: Ground, quest: QuestState): void {
+  const { guardian } = tellingOf(ctx, ground.id);
+  if (!guardian || !flagSet(ctx.state, flagFor.guardianAwaited(quest.id)) || currentStepId(ctx, quest) !== 'guardian') return;
+  if (ctx.state.combat || flagText(ctx.state, FACING_FLAG) === ground.id || !isAtSite(ctx, guardianSite(ground))) return;
+  ctx.state.flags[FACING_FLAG] = ground.id;
+  const slots = chapterSlots(ctx, ground);
+  const seen = `guardianSeen:${ground.id}`;
+  if (!flagSet(ctx.state, seen)) {
+    ctx.state.flags[seen] = true;
+    raiseTension(ctx, TENSION.frighteningIncident);
+    writeJournal(ctx, 'event', fill(guardian.card.title, slots), fill(guardian.card.text, slots));
+  }
+  showCard(ctx, `guardian:${ground.id}`, guardian.card, slots);
+}
+
+/** The ground whose guardian stands before the player, while he stays to face it. */
+function facedGround(ctx: SimContext): Ground | null {
+  const id = flagText(ctx.state, FACING_FLAG);
+  const ground = chapterLayouts(ctx.island).find((layout) => layout.id === id);
+  if (!ground) return null;
+  if (isAtSite(ctx, guardianSite(ground)) && currentStepId(ctx, chapterQuest(ctx, ground.id)!) === 'guardian') return ground;
+  // He has walked away from it. It will be there when he comes back.
+  delete ctx.state.flags[FACING_FLAG];
+  return null;
+}
+
+export function guardianChoices(ctx: SimContext): StoryChoice[] {
+  const ground = facedGround(ctx);
+  if (!ground) return [];
+  const { guardian } = tellingOf(ctx, ground.id);
+  const prefix = `guardian:${ground.id}`;
+  return [
+    ...answerChoices(ctx, prefix, guardian!.answers, chapterSlots(ctx, ground)),
+    { id: `${prefix}:${FIGHT}`, label: guardian!.fight.label, description: 'Starts a fight.' },
+  ];
+}
+
+export function chooseAtGuardian(ctx: SimContext, choiceId: string): IntentResult {
+  const ground = facedGround(ctx);
+  const [kind, id, answerId] = choiceId.split(':');
+  if (!ground || kind !== 'guardian' || id !== ground.id) return refuse('There is nothing like that to be done here.');
+  const { guardian } = tellingOf(ctx, ground.id);
+  const quest = chapterQuest(ctx, ground.id)!;
+  const tell = (then: string): void => showCard(ctx, `guardian_answer:${ground.id}`, { title: guardian!.card.title, text: then }, chapterSlots(ctx, ground));
+  if (answerId === FIGHT) {
+    tell(guardian!.fight.then);
+    standAside(ctx, quest);
+    setMark(ctx, `fought:${ground.id}`);
+    bringOutGuardian(ctx, ground, quest);
+    return OK;
+  }
+  return giveAnswer(ctx, guardian!.answers, answerId ?? '', (then) => {
+    tell(then);
+    standAside(ctx, quest);
+    setMark(ctx, `spared:${ground.id}`);
+    setStepProgress(ctx, quest, 'guardian', currentObjective(quest)!.count);
+  });
+}
+
+function standAside(ctx: SimContext, quest: QuestState): void {
+  delete ctx.state.flags[FACING_FLAG];
+  delete ctx.state.flags[flagFor.guardianAwaited(quest.id)];
+}
+
+/** Numbers are for the middle difficulty; one of each kind always comes. */
+function bringOutGuardian(ctx: SimContext, ground: Ground, quest: QuestState): void {
+  const siteId = guardianSite(ground);
   let spawned = 0;
-  for (const { kind, count } of GUARDIANS[layout.id]) {
+  for (const { kind, count } of tellingOf(ctx, ground.id).guardian!.monsters) {
     const wanted = Math.max(1, Math.round(count * difficultyOf(ctx.state).threatPressure));
     for (let i = 0; i < wanted; i++) {
       const tile = randomTileAround(ctx, ctx.rng, ctx.state.player.tile, GUARDIAN_DISTANCE);
       if (!tile) continue;
-      spawnMonster(ctx, kind, tile, { mood: 'stalking', siteId: step.targetId! });
+      spawnMonster(ctx, kind, tile, { mood: 'stalking', siteId });
       spawned++;
     }
   }
-  delete ctx.state.flags[awaited];
-  if (spawned > 0) {
-    step.count = spawned;
-    const { guardian } = CHAPTER_TEXT[layout.id];
-    const slots = chapterSlots(ctx, layout);
-    raiseTension(ctx, TENSION.frighteningIncident);
-    writeJournal(ctx, 'event', guardian.title, fill(guardian.text, slots));
-    showCard(ctx, `guardian:${layout.id}`, guardian, slots);
-  }
+  if (spawned > 0) currentObjective(quest)!.count = spawned;
   refreshQuest(ctx, quest);
+}
+
+/** Whether something stands before the player and waits for his answer. */
+export function isFacingGuardian(ctx: SimContext): boolean {
+  return facedGround(ctx) !== null;
 }

@@ -60,6 +60,10 @@ export class Fortification {
     if (this.windowBoards) this.windowBoards.isWanted = state.windowsBoarded;
   }
 
+  get hasBoardedWindows(): boolean {
+    return this.windowBoards?.isWanted ?? false;
+  }
+
   update(deltaSeconds: number): void {
     for (const planks of [this.doorBarricade, this.windowBoards]) {
       if (planks) this.animate(planks, deltaSeconds);

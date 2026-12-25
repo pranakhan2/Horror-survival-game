@@ -34,7 +34,7 @@ interface EndingScore {
   cutsToSilence: boolean;
 }
 
-const SILENCE: Epilogue = { wind: 0, sea: 0, drone: 0, choir: 0, mind: 0 };
+const SILENCE: Epilogue = { wind: 0, sea: 0, drone: 0, choir: 0, mind: 0, dread: 0 };
 
 const ENDING_SCORES: Readonly<Record<Ending, EndingScore>> = {
   ritual_undone: { lastSound: 'sealCloses', epilogue: { ...SILENCE, wind: 1, sea: 0.3 }, cutsToSilence: false },
@@ -97,6 +97,11 @@ export class Soundscape {
   /** Has the musicians answer something that happened. */
   gesture(gesture: Gesture): void {
     this.conductor.play(gesture, this.context.currentTime);
+  }
+
+  /** After a fright: the music and the weather stop, as one does oneself, and come back by degrees. */
+  holdBreath(): void {
+    this.mixer.holdBreath();
   }
 
   /** A new game: the ferry's horn across the water, and then the hymn for the first time. */

@@ -95,7 +95,7 @@ export class Water {
       shader.uniforms.waterDeep = { value: new THREE.Color(PALETTE.seaDeep) };
       shader.uniforms.waterFoam = { value: new THREE.Color(PALETTE.foam) };
       shader.vertexShader = shader.vertexShader
-        .replace('uniform float atmosphereTime;', `uniform float atmosphereTime;\n${SWELL_DECLARATION}`)
+        .replace('void main() {', `${SWELL_DECLARATION}void main() {`)
         .replace('#include <begin_vertex>', SWELL_DISPLACEMENT);
       shader.fragmentShader = shader.fragmentShader
         .replace('varying vec3 vAtmospherePlace;', 'varying vec3 vAtmospherePlace;\nuniform vec3 waterShallow;\nuniform vec3 waterDeep;\nuniform vec3 waterFoam;')

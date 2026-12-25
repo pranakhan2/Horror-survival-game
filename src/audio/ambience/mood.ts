@@ -21,6 +21,10 @@ export interface Mood {
   siteKind: AudioConditions['siteKind'];
   atHomeBase: boolean;
   inShelter: boolean;
+  /** 0..1: the unease of the walk to the house. */
+  dread: number;
+  /** Music and weather hold back. */
+  hushed: boolean;
 }
 
 const DAWN_BEGINS_HOUR = 5;
@@ -33,7 +37,7 @@ const UNEASE_BEGINS_AT_SANITY = 0.5;
 export function createMood(): Mood {
   return {
     night: 0, nearSea: 0, nearRitualSite: 0, unease: 0, sanity: 1, indoors: false, inCombat: false, inMarsh: false, listening: false,
-    stalked: false, combatIntensity: 0, threatKind: null, siteKind: null, atHomeBase: false, inShelter: false,
+    stalked: false, combatIntensity: 0, threatKind: null, siteKind: null, atHomeBase: false, inShelter: false, dread: 0, hushed: false,
   };
 }
 
@@ -54,6 +58,8 @@ export function readMood(conditions: AudioConditions, mood: Mood): void {
   mood.siteKind = conditions.siteKind;
   mood.atHomeBase = conditions.atHomeBase;
   mood.inShelter = conditions.inShelter;
+  mood.dread = clampToUnit(conditions.dread);
+  mood.hushed = conditions.hushed;
 }
 
 function nightness(hourOfDay: number): number {

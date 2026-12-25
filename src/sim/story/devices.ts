@@ -12,6 +12,7 @@ import type { SimContext } from '../context';
 import type { LogTone } from '../events';
 import type { InteractableState } from '../types';
 import { showCard } from './cards';
+import { examineCurio } from './curios';
 import { shrineOutOfOrder } from './choices';
 import { activate, isActivated, isHierophantAlive } from './deviceState';
 import { changeSanity, takeFromPack } from './effects';
@@ -38,6 +39,7 @@ export function useDevice(ctx: SimContext, device: DeviceSpot): void {
     case 'ritual_altar': return standAtAltar(ctx);
     case 'shrine': return approachShrine(ctx, device);
     case 'ferry_ramp': return standAtRamp(ctx, device);
+    case 'curio': return examineCurio(ctx, device);
   }
 }
 

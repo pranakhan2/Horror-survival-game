@@ -2,21 +2,19 @@
  * What happens to the picture after the scene is drawn: a restrained bloom around
  * lamps, then one final pass for tone, colour grade, vignette, grain, and the way
  * the world comes loose when the player's sanity fails.
+ *
+ * Only two things touch every pixel: the scene itself and the final pass. Everything in
+ * between runs on small copies, because pixels are what a tablet runs out of first.
  */
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import type { SceneConditions } from '../api';
+import { LampBloom } from './lampBloom';
 import { easeFactor, smoothstep } from './maths';
 import type { QualitySettings } from './quality';
 
-const BLOOM_STRENGTH = 0.32;
-const BLOOM_RADIUS = 0.65;
-/** Linear brightness above which a surface blooms. */
-const BLOOM_THRESHOLD = 0.85;
-/** Bloom runs at this fraction of the frame's resolution (the pass halves it once more). */
-const BLOOM_RESOLUTION = 0.5;
+/** How strongly the bloom is laid over the picture. */
+const BLOOM_STRENGTH = 0.155;
 
 /** Sanity at which distortion begins and at which it is at its worst. */
 const UNEASE_BEGINS = 0.62;
@@ -33,6 +31,8 @@ void main() {
 
 const FINAL_FRAGMENT = /* glsl */ `
 uniform sampler2D sceneImage;
+uniform sampler2D bloomImage;
+uniform float bloomStrength;   // 0 = no bloom
 uniform float time;
 uniform float aspect;
 uniform float exposure;
@@ -75,6 +75,8 @@ void main() {
   colour.g = texture2D(sceneImage, place).g;
   colour.b = texture2D(sceneImage, place - split).b;
 
+  if (bloomStrength > 0.0) colour += texture2D(bloomImage, place).rgb * bloomStrength;
+
   colour = toDisplay(toneMap(colour));
 
   // --- Grade: cold lifted shadows, muted colour, warmth allowed to survive. ---
@@ -98,102 +100,59 @@ void main() {
   gl_FragColor = vec4(colour, 1.0);
 }`;
 
-/** Draws the scene into its own multisampled target, then hands a resolved copy down the chain. */
-class ScenePass extends Pass {
-  private readonly target: THREE.WebGLRenderTarget;
-  private readonly copy = new FullScreenQuad(new THREE.ShaderMaterial({
-    uniforms: { image: { value: null } },
-    vertexShader: FINAL_VERTEX,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D image;
-      varying vec2 vUv;
-      void main() { gl_FragColor = texture2D(image, vUv); }`,
-    depthTest: false, depthWrite: false,
-  }));
-
-  constructor(private readonly scene: THREE.Scene, private readonly camera: THREE.Camera, samples: number) {
-    super();
-    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples });
-    (this.copy.material as THREE.ShaderMaterial).uniforms.image!.value = this.target.texture;
-  }
-
-  override setSize(width: number, height: number): void {
-    this.target.setSize(width, height);
-  }
-
-  override render(renderer: THREE.WebGLRenderer, writeBuffer: THREE.WebGLRenderTarget): void {
-    renderer.setRenderTarget(this.target);
-    renderer.clear();
-    renderer.render(this.scene, this.camera);
-    renderer.setRenderTarget(writeBuffer);
-    this.copy.render(renderer);
-  }
-
-  override dispose(): void {
-    this.target.dispose();
-    (this.copy.material as THREE.Material).dispose();
-    this.copy.dispose();
-  }
-}
-
-class FinalPass extends Pass {
-  readonly material = new THREE.ShaderMaterial({
-    uniforms: {
-      sceneImage: { value: null }, time: { value: 0 }, aspect: { value: 1 }, exposure: { value: 1.42 },
-      unease: { value: 0 }, combat: { value: 0 },
-    },
-    vertexShader: FINAL_VERTEX,
-    fragmentShader: FINAL_FRAGMENT,
-    depthTest: false, depthWrite: false,
-  });
-  private readonly quad = new FullScreenQuad(this.material);
-
-  override render(renderer: THREE.WebGLRenderer, _writeBuffer: THREE.WebGLRenderTarget, readBuffer: THREE.WebGLRenderTarget): void {
-    this.material.uniforms.sceneImage!.value = readBuffer.texture;
-    renderer.setRenderTarget(null);
-    this.quad.render(renderer);
-  }
-
-  override dispose(): void {
-    this.material.dispose();
-    this.quad.dispose();
-  }
-}
-
 export class PostProcessing {
-  private readonly composer: EffectComposer;
-  private readonly finalPass = new FinalPass();
-  private readonly bloomPass: UnrealBloomPass | null;
+  private readonly sceneTarget: THREE.WebGLRenderTarget;
+  private readonly bloom: LampBloom | null;
+  private readonly finalMaterial: THREE.ShaderMaterial;
+  private readonly finalQuad: FullScreenQuad;
 
-  constructor(private readonly renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, quality: QualitySettings) {
-    this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
-    this.composer.addPass(new ScenePass(scene, camera, quality.multisamples));
-    this.bloomPass = quality.bloom
-      ? new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM_STRENGTH, BLOOM_RADIUS, BLOOM_THRESHOLD)
-      : null;
-    if (this.bloomPass) this.composer.addPass(this.bloomPass);
-    this.composer.addPass(this.finalPass);
+  constructor(
+    private readonly renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, private readonly camera: THREE.Camera,
+    private readonly quality: QualitySettings,
+  ) {
+    this.sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality.multisamples });
+    this.bloom = quality.bloom ? new LampBloom() : null;
+    this.finalMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        sceneImage: { value: this.sceneTarget.texture },
+        bloomImage: { value: this.bloom?.texture ?? null },
+        bloomStrength: { value: this.bloom ? BLOOM_STRENGTH : 0 },
+        time: { value: 0 }, aspect: { value: 1 }, exposure: { value: 1.42 },
+        unease: { value: 0 }, combat: { value: 0 },
+      },
+      vertexShader: FINAL_VERTEX, fragmentShader: FINAL_FRAGMENT, depthTest: false, depthWrite: false,
+    });
+    this.finalQuad = new FullScreenQuad(this.finalMaterial);
   }
 
-  resize(width: number, height: number): void {
-    const pixelRatio = this.renderer.getPixelRatio();
-    this.composer.setPixelRatio(pixelRatio);
-    this.composer.setSize(width, height);
-    this.bloomPass?.setSize(width * pixelRatio * BLOOM_RESOLUTION, height * pixelRatio * BLOOM_RESOLUTION);
-    this.finalPass.material.uniforms.aspect!.value = width / Math.max(height, 1);
+  /** Matches the drawing buffer, in physical pixels. `renderScale` below 1 also calls for lighter anti-aliasing. */
+  resize(width: number, height: number, renderScale: number): void {
+    // Takes effect because the size changes with the scale, which makes the target start afresh.
+    this.sceneTarget.samples = renderScale < 1 ? this.quality.multisamplesWhenScaled : this.quality.multisamples;
+    this.sceneTarget.setSize(width, height);
+    this.bloom?.setSize(width, height);
+    this.finalMaterial.uniforms.aspect!.value = width / Math.max(height, 1);
   }
 
   render(conditions: SceneConditions, time: number, deltaSeconds: number): void {
-    const { uniforms } = this.finalPass.material;
+    const { renderer } = this;
+    const { uniforms } = this.finalMaterial;
     const mood = easeFactor(MOOD_RATE, deltaSeconds);
     uniforms.time!.value = time;
     uniforms.unease!.value += (smoothstep(UNEASE_BEGINS, UNEASE_PEAKS, conditions.sanity) - uniforms.unease!.value) * mood;
     uniforms.combat!.value += ((conditions.inCombat ? 1 : 0) - uniforms.combat!.value) * mood;
-    this.composer.render(deltaSeconds);
+
+    renderer.setRenderTarget(this.sceneTarget);
+    renderer.render(this.scene, this.camera);
+    this.bloom?.render(renderer, this.sceneTarget);
+    renderer.setRenderTarget(null);
+    this.finalQuad.render(renderer);
   }
 
   dispose(): void {
-    for (const pass of this.composer.passes) pass.dispose();
-    this.composer.dispose();
+    this.sceneTarget.dispose();
+    this.bloom?.dispose();
+    this.finalMaterial.dispose();
+    this.finalQuad.dispose();
   }
 }

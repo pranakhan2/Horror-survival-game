@@ -22,6 +22,12 @@ const ROOF_FADE_SECONDS = 0.35;
 const WINDOW_LIGHT_OFFSET = 0.55;
 /** Windows per building that cast light outside; the rest only glow. More would drown the night in orange. */
 const MAXIMUM_WINDOW_LAMPS = 4;
+/** From the library's window light points back to just in front of the glass, in world units. */
+const PANE_DEPTH = 0.15;
+/** Higher lights are lanterns, lamp rooms and belfries, not windows anybody could stand at. */
+const TALLEST_WINDOW = 1.6;
+/** A slammed door may be this far from where the slam was heard, in tiles. */
+const SLAM_REACH = 10;
 /** Buildings whose windows always stay dark, and those where someone always keeps a lamp burning. */
 const UNLIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['lighthouse', 'crypt', 'ruin', 'shed', 'barn']);
 const ALWAYS_LIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['family_home', 'tavern', 'church', 'ferry_office']);
@@ -36,6 +42,14 @@ interface LitWindow {
   darkGlass: THREE.Material;
 }
 
+/** One window as seen from outside. */
+interface Pane {
+  buildingId: number;
+  position: THREE.Vector3;
+  outward: THREE.Vector3;
+  isLit: boolean;
+}
+
 export class Buildings {
   readonly group = new THREE.Group();
   /** Lit windows and doorways, for the lamp system. */
@@ -47,6 +61,7 @@ export class Buildings {
   private readonly litWindows = new Map<number, LitWindow[]>();
   private readonly roofs = new Map<number, THREE.Object3D[]>();
   private readonly doors = new Map<number, DoorLeaf>();
+  private readonly panes: Pane[] = [];
   /** The building currently opened up, or closing again. */
   private openBuildingId: number | null = null;
   private openness = 0;
@@ -93,6 +108,11 @@ export class Buildings {
         const greatLamp = lightPoints.shift();
         if (greatLamp) this.greatLamps.set(building.id, greatLamp.clone().add(origin));
       }
+      for (const point of lightPoints) {
+        const outward = outwardFrom(building, point);
+        const position = point.clone().add(origin).addScaledVector(outward, -PANE_DEPTH);
+        if (point.y < TALLEST_WINDOW) this.panes.push({ buildingId: building.id, position, outward, isLit: hasLitWindows });
+      }
       if (hasLitWindows) {
         for (const point of spreadOut(lightPoints, MAXIMUM_WINDOW_LAMPS)) this.lampSpots.push(windowLamp(building, point, floor));
       }
@@ -106,6 +126,38 @@ export class Buildings {
     for (const { mesh, litGlass, darkGlass } of this.litWindows.get(buildingId) ?? []) {
       mesh.material = state.windowsBoarded ? darkGlass : litGlass;
     }
+  }
+
+  /**
+   * The window nearest to a point that faces the camera and has not been boarded, or null
+   * when there is none within `reach` tiles.
+   */
+  windowNear(x: number, y: number, reach: number, viewAway: THREE.Vector2): Pane | null {
+    let nearest: Pane | null = null;
+    let nearestDistance = reach;
+    for (const pane of this.panes) {
+      const facesCamera = -(pane.outward.x * viewAway.x + pane.outward.z * viewAway.y) > 0.3;
+      const distance = Math.hypot(pane.position.x - x, pane.position.z - y);
+      if (!facesCamera || distance >= nearestDistance || this.fortifications.get(pane.buildingId)?.hasBoardedWindows) continue;
+      nearest = pane;
+      nearestDistance = distance;
+    }
+    return nearest;
+  }
+
+  /** Bangs the nearest front door within a few tiles of a point. */
+  slamDoorNear(x: number, y: number): void {
+    const distanceTo = (id: number): number => {
+      const { door } = this.island.buildings[id]!;
+      return Math.hypot(door.x + 0.5 - x, door.y + 0.5 - y);
+    };
+    const nearest = [...this.doors.keys()].sort((a, b) => distanceTo(a) - distanceTo(b))[0];
+    if (nearest !== undefined && distanceTo(nearest) < SLAM_REACH) this.doors.get(nearest)!.slam();
+  }
+
+  /** The building whose inside can be seen, if only through a roof still dissolving. */
+  get shownBuildingId(): number | null {
+    return this.openness > 0 ? this.openBuildingId : null;
   }
 
   /** Opens a door whose lock has been dealt with. */
@@ -174,13 +226,8 @@ function spreadOut<T>(items: readonly T[], maximum: number): T[] {
 
 /** A lamp for one window, nudged outwards so that it lights the yard rather than the wall. */
 function windowLamp(building: Building, localPoint: THREE.Vector3, floor: number): LampSpot {
-  const { x, y, w, h } = building.footprint;
-  const fromCentre = new THREE.Vector3(localPoint.x - w / 2, 0, localPoint.z - h / 2);
-  // Push out through whichever wall the point is closest to.
-  const leansEastWest = Math.abs(fromCentre.x) / w > Math.abs(fromCentre.z) / h;
-  const outward = leansEastWest
-    ? new THREE.Vector3(Math.sign(fromCentre.x) || 1, 0, 0)
-    : new THREE.Vector3(0, 0, Math.sign(fromCentre.z) || 1);
+  const { x, y } = building.footprint;
+  const outward = outwardFrom(building, localPoint);
   return {
     position: new THREE.Vector3(x + localPoint.x, floor + localPoint.y, y + localPoint.z).addScaledVector(outward, WINDOW_LIGHT_OFFSET),
     colour: new THREE.Color(PALETTE.lamplight),
@@ -188,4 +235,14 @@ function windowLamp(building: Building, localPoint: THREE.Vector3, floor: number
     size: 'window',
     windowOfBuilding: building.id,
   };
+}
+
+/** The way out through whichever wall a point in the building's own space is closest to. */
+function outwardFrom({ footprint: { w, h } }: Building, localPoint: THREE.Vector3): THREE.Vector3 {
+  const x = localPoint.x - w / 2;
+  const z = localPoint.z - h / 2;
+  // Compares distances to the walls, so windows near a corner of a long wall are not mistaken for the short one's.
+  return w / 2 - Math.abs(x) < h / 2 - Math.abs(z)
+    ? new THREE.Vector3(Math.sign(x) || 1, 0, 0)
+    : new THREE.Vector3(0, 0, Math.sign(z) || 1);
 }

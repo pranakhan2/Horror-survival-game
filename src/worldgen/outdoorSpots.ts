@@ -9,7 +9,7 @@ import { ContainerKind, ContainerSpot, NoteSpot, Site, Terrain } from '../world/
 import { IslandDraft, ORTHOGONAL_STEPS, forEachTileInCircle } from './draft';
 
 /** Leaves the free tiles beside an object open, so it can always be used. */
-function keepSurroundingsClear(draft: IslandDraft, tile: GridPoint): void {
+export function keepSurroundingsClear(draft: IslandDraft, tile: GridPoint): void {
   for (const step of ORTHOGONAL_STEPS) {
     if (draft.isOpenGround(tile.x + step.x, tile.y + step.y)) draft.keepClear(tile.x + step.x, tile.y + step.y);
   }

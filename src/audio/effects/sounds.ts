@@ -5,6 +5,7 @@ import { ENDING_SOUNDS } from './endings';
 import { ENVIRONMENT_SOUNDS } from './environment';
 import { FOOTSTEP_SOUNDS } from './footsteps';
 import { HANDLING_SOUNDS } from './handling';
+import { OMEN_SOUNDS } from './omens';
 import type { SoundDefinition } from './soundDefinition';
 import { STORY_SOUNDS } from './story';
 
@@ -16,6 +17,7 @@ const CATALOGUE = {
   ...DEVICE_SOUNDS,
   ...ENVIRONMENT_SOUNDS,
   ...ENDING_SOUNDS,
+  ...OMEN_SOUNDS,
 } as const;
 
 export type SoundName = keyof typeof CATALOGUE;

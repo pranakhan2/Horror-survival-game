@@ -42,6 +42,7 @@ export function keepSceneDressed(stage: Stage, game: Game): () => void {
     events.on('barricadeBuilt', ({ buildingId }) => showFortification(stage.view, game, buildingId)),
     events.on('barricadeRemoved', ({ buildingId }) => showFortification(stage.view, game, buildingId)),
     events.on('barricadeBroken', ({ buildingId }) => showFortification(stage.view, game, buildingId)),
+    events.on('omen', (omen) => stage.view.showOmen(omen)),
     events.on('itemAcquired', () => stage.view.playEffect('pickup', state.player.tile)),
     events.on('monsterKilled', ({ tile }) => stage.view.playEffect('dispel', tile)),
     events.on('hallucinationDispelled', ({ monsterId }) => {

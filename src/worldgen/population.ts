@@ -10,6 +10,8 @@ import { IslandDraft, distanceToRect } from './draft';
 import { innermostShrine } from './chapters';
 import { markCorridor, traceMainRoad } from './mainRoad';
 import { findReachableTiles } from './repair';
+import { roomsOf } from './rooms';
+import { MINIMUM_SURVIVORS } from './shelters';
 import { LAKE_NEIGHBOURHOOD } from './sites';
 
 /** No creature starts closer than this to where the player arrives. */
@@ -21,8 +23,8 @@ export const SAFE_DISTANCE_FROM_MAIN_ROAD = 9;
 
 const MINIMUM_MONSTERS = 92;
 const MAXIMUM_MONSTERS = 114;
-const MINIMUM_SURVIVORS = 8;
-const MAXIMUM_SURVIVORS = 11;
+/** Where nobody would sleep out of doors. */
+const UNCAMPABLE_SITES: ReadonlySet<SiteKind> = new Set(['ritual_site', 'family_home']);
 /** Creatures of different groups start at least this far apart. */
 const GROUP_SPACING = 4;
 
@@ -147,7 +149,7 @@ function chapterGuards(draft: IslandDraft): ChapterGuard[] {
   return [
     { kind: 'gaunt_hound', count: 4, centre: cemetery.centre, reach: cemetery.radius + 2 },
     { kind: 'tide_horror', count: 1, centre: lighthouse.centre, reach: 20, isByTheSea: true },
-    { kind: 'fogwalker', count: 5, centre: wreck.centre, reach: wreck.radius + 6 },
+    { kind: 'fogwalker', count: 5, centre: wreck.centre, reach: wreck.radius },
     { kind: 'mire_lurker', count: 6, centre: innerShrine.centre, reach: marshReach, terrain: [Terrain.Marsh, Terrain.ShallowWater] },
     { kind: 'whisperer', count: 1, centre: innerShrine.centre, reach: innerShrine.radius + 3 },
   ];
@@ -225,34 +227,28 @@ function remotenessWeight(kind: MonsterKind, tile: GridPoint, playerStart: GridP
   return !isBesideLake && distance(tile, playerStart) > remoteDistance ? 1 : 0;
 }
 
-/** Hides people in unlocked buildings and camps, one to a site, always including the village. */
+/** Settles people into the shelters chosen for them, and camps some in the open should there be too few. */
 function placeSurvivors(draft: IslandDraft, reachable: Uint8Array, rng: Rng): void {
-  const wantedCount = rng.int(MINIMUM_SURVIVORS, MAXIMUM_SURVIVORS);
-  const village = draft.landmark('village');
-  const others = draft.sites.filter((site) => site !== village && site.kind !== 'ritual_site' && site.kind !== 'family_home');
-  // Prefer sites with a roof to hide under.
-  const hasShelter = (siteId: number): boolean => draft.buildings.some((building) => building.siteId === siteId && building.keyItem === null);
-  const ordered = rng.shuffled(others).sort((a, b) => Number(hasShelter(b.id)) - Number(hasShelter(a.id)));
-  for (const site of [village, ...ordered]) {
-    if (draft.survivorSpawns.length >= wantedCount) return;
-    const shelters = rng.shuffled(draft.buildings.filter((building) => building.siteId === site.id && building.keyItem === null));
-    const hidingPlace = shelters.map((building) => chooseFloorTile(draft, building, reachable, rng)).find((tile) => tile !== null)
-      ?? chooseCampTile(draft, site.id, reachable, rng);
-    if (!hidingPlace) continue;
-    const buildingId = draft.buildingAt[draft.index(hidingPlace.x, hidingPlace.y)]!;
-    draft.survivorSpawns.push({ tile: hidingPlace, siteId: site.id, buildingId: buildingId === -1 ? null : buildingId });
+  for (const shelter of draft.shelters) {
+    const tile = chooseFloorTile(draft, shelter, reachable, rng);
+    if (tile) draft.survivorSpawns.push({ tile, siteId: shelter.siteId, buildingId: shelter.id });
+  }
+  const taken = new Set(draft.survivorSpawns.map((spawn) => spawn.siteId));
+  const campable = draft.sites.filter((site) => !taken.has(site.id) && !UNCAMPABLE_SITES.has(site.kind));
+  for (const site of rng.shuffled(campable)) {
+    if (draft.survivorSpawns.length >= MINIMUM_SURVIVORS) return;
+    const tile = chooseCampTile(draft, site.id, reachable, rng);
+    if (tile) draft.survivorSpawns.push({ tile, siteId: site.id, buildingId: null });
   }
 }
 
-/** A free floor tile as far from the door as possible. */
+/**
+ * A free floor tile as far from the front door as possible, in the room that door opens
+ * into: people cannot find their way through closed inner doors.
+ */
 function chooseFloorTile(draft: IslandDraft, building: Building, reachable: Uint8Array, rng: Rng): GridPoint | null {
-  const { x, y, w, h } = building.footprint;
-  const free: GridPoint[] = [];
-  for (let row = y + 1; row < y + h - 1; row++) {
-    for (let column = x + 1; column < x + w - 1; column++) {
-      if (reachable[draft.index(column, row)] === 1) free.push({ x: column, y: row });
-    }
-  }
+  const free = roomsOf(draft, building).filter((room) => room.access === 'entry').flatMap((room) => room.tiles)
+    .filter((tile) => reachable[draft.index(tile.x, tile.y)] === 1);
   const furthestFirst = rng.shuffled(free).sort((a, b) => distance(b, building.door) - distance(a, building.door));
   return furthestFirst[0] ?? null;
 }

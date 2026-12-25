@@ -73,7 +73,7 @@ export class Scenery {
   }
 
   private addLook(kind: PropKind, props: readonly Prop[], model: THREE.Object3D): void {
-    const features: SurfaceFeatures = { sways: SWAYING_KINDS.has(kind), thins: TALL_KINDS.has(kind) };
+    const features: SurfaceFeatures = { sways: SWAYING_KINDS.has(kind), thins: TALL_KINDS.has(kind), hasFineMesh: SWAYING_KINDS.has(kind) };
     const parts = bakeModel(model, this.materials, features);
     const glow = findGlow(model);
     const outdoorPlacements: InstancePlacement[] = [];

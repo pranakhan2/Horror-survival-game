@@ -13,7 +13,7 @@ import { CALM_DAY, measureAllSounds, measurePileUp, measureBuffer, measureScene,
 import { measureIntensities, measureJourneys, measureMusicStates } from './measureMusic';
 import { checkEveryState, EXPECTATIONS } from './musicChecks';
 import { HYMN_GUISES, playGuise } from './hymnGuises';
-import { sampleDeviceKind, SAMPLE_ENDINGS, SAMPLE_EVENTS, type Fire } from './sampleEvents';
+import { sampleBearing, sampleDeviceKind, SAMPLE_ENDINGS, SAMPLE_EVENTS, SAMPLE_OMENS, type Fire } from './sampleEvents';
 
 const TERRAINS: readonly TerrainUnderfoot[] = ['grass', 'road', 'wood', 'sand', 'marsh', 'stone', 'floor'];
 
@@ -23,7 +23,7 @@ const conditions: AudioConditions = {
 const volumes = { master: 1, ambience: 1, effects: 1, music: 1 };
 const events = new EventBus<GameEventMap>();
 /** Finding a site plays the motif of whichever place is chosen in the music section. */
-const DIRECTOR_OPTIONS = { deviceKind: sampleDeviceKind, siteKind: () => conditions.siteKind };
+const DIRECTOR_OPTIONS = { deviceKind: sampleDeviceKind, siteKind: () => conditions.siteKind, bearingOf: sampleBearing };
 let director: AudioDirector = createAudioDirector(events, DIRECTOR_OPTIONS);
 let paused = false;
 
@@ -115,6 +115,8 @@ function buildPage(): void {
   addSlider('conditions', 'sanity', 1, conditions.sanity, (value) => (conditions.sanity = value));
   addSlider('conditions', 'nearSea', 1, conditions.nearSea, (value) => (conditions.nearSea = value));
   addSlider('conditions', 'nearRitualSite', 1, conditions.nearRitualSite, (value) => (conditions.nearRitualSite = value));
+  addSlider('conditions', 'dread', 1, conditions.dread, (value) => (conditions.dread = value));
+  addCheckbox('conditions', 'hushed', (checked) => (conditions.hushed = checked));
   addCheckbox('conditions', 'inCombat', (checked) => (conditions.inCombat = checked));
   addCheckbox('conditions', 'indoors', (checked) => (conditions.indoors = checked));
   addCheckbox('conditions', 'moving', (checked) => (conditions.moving = checked));
@@ -127,6 +129,7 @@ function buildPage(): void {
     });
   }
   buildMusicSection();
+  for (const [label, fire] of Object.entries(SAMPLE_OMENS)) addButton('omens', label, () => fire(events));
   for (const [label, fire] of Object.entries({ ...SAMPLE_EVENTS, ...SAMPLE_ENDINGS })) {
     addButton('events', label, () => fire(events));
   }
@@ -193,7 +196,7 @@ export interface MarathonReport {
 
 /** Ten minutes of game in one rendering, the state changing every few seconds, events going off throughout. */
 async function runMarathon(minutes: number): Promise<MarathonReport> {
-  const fires: Fire[] = Object.values(SAMPLE_EVENTS);
+  const fires: Fire[] = Object.values({ ...SAMPLE_EVENTS, ...SAMPLE_OMENS });
   const marathonEvents = new EventBus<GameEventMap>();
   const seconds = minutes * 60;
   const report = { seconds, mostNodes: 0, mostVoices: 0, nodesAtEnd: 0, lastMinutePeak: 0 };
@@ -203,7 +206,7 @@ async function runMarathon(minutes: number): Promise<MarathonReport> {
     if (!connected) {
       connected = true;
       connectEventSounds(marathonEvents, soundscape, {
-        terrainUnderfoot: () => 'grass', deviceKind: sampleDeviceKind, siteKind: () => 'lighthouse', isAtRitualSite: () => false,
+        terrainUnderfoot: () => 'grass', deviceKind: sampleDeviceKind, siteKind: () => 'lighthouse', bearingOf: sampleBearing, isAtRitualSite: () => false,
       });
     }
     fires[eventIndex++ % fires.length]?.(marathonEvents);
@@ -232,9 +235,9 @@ async function floodWithEvents(eventCount: number, settleSeconds: number): Promi
     terrainUnderfoot: () => TERRAINS[Math.floor(Math.random() * TERRAINS.length)] ?? 'grass',
     deviceKind: sampleDeviceKind,
     siteKind: () => 'church',
-    isAtRitualSite: () => false,
+    bearingOf: sampleBearing, isAtRitualSite: () => false,
   });
-  const fires: Fire[] = Object.values(SAMPLE_EVENTS);
+  const fires: Fire[] = Object.values({ ...SAMPLE_EVENTS, ...SAMPLE_OMENS });
   const nodesBefore = soundscape.nodeCount;
   let nodesDuring = 0;
   let voicesDuring = 0;

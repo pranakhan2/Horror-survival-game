@@ -5,11 +5,12 @@
 import { DIRECTION_VECTORS, GridPoint, Rect, distance } from '../core/grid';
 import type { Rng } from '../core/rng';
 import { Site, SiteKind, Terrain } from '../world/types';
-import { DockPlan, IslandDraft, distanceToRect } from './draft';
+import { DockPlan, IslandDraft, distanceToRect, forEachTile, rectAround } from './draft';
 import { Frame } from './frame';
 import { CROSS_STREET_REACH, MAIN_STREET_REACH, chooseTownPlan } from './town';
 import { clamp } from './noise';
 import { PlaceNamer } from './names';
+import { OPTIONAL_SITE_POOL, SiteDraw } from './siteCharacters';
 import { OCEAN_MARGIN, TerrainPlan, angleBetween } from './coast';
 
 /** How far the pier reaches out from the shore, in tiles. */
@@ -24,10 +25,12 @@ const BERTH_LAST_COLUMN = 10;
 
 /** Approximate reach of each kind of site, in tiles. */
 const SITE_RADIUS: Record<SiteKind, number> = {
-  ferry_dock: 13, village: 25, family_home: 15, church: 9, cemetery: 8, lighthouse: 7, ritual_site: 10,
-  farm: 13, cabin: 7, radio_tower: 8, shipwreck: 8, quarry: 10, fishing_camp: 8, standing_stones: 8,
+  ferry_dock: 13, village: 25, family_home: 15, church: 14, cemetery: 12, lighthouse: 13, ritual_site: 13,
+  farm: 13, cabin: 7, radio_tower: 10, shipwreck: 14, quarry: 10, fishing_camp: 9, standing_stones: 8,
   campsite: 7, marsh_shrine: 6,
 };
+/** The inmost shrine has walls about it, and a hut nearby. */
+const INNER_SHRINE_RADIUS = 13;
 
 /** Added to the danger that comes from being far from the dock. */
 const DANGER_BY_KIND: Record<SiteKind, number> = {
@@ -48,22 +51,22 @@ const DOCK_CLEARANCE = 15;
 /** Straight-line distance from the church end of town; the road winds a good deal further. */
 const TOWN_TO_HOME = 48;
 const MINIMUM_DOCK_TO_HOME = 88;
-/** The church and graveyard, in town coordinates (along Main Street, across from it). */
-const CHURCH_ALONG = MAIN_STREET_REACH + 15;
-const CHURCH_ACROSS = -11;
-const CEMETERY_ALONG = CHURCH_ALONG + 16;
-const CEMETERY_ACROSS = -14;
+/** The church and graveyard, in town coordinates (along Main Street, across from it). They lie side by side. */
+export const CHURCH_FRONT_ALONG = MAIN_STREET_REACH + 9;
+const CHURCH_ALONG = CHURCH_FRONT_ALONG + 12;
+export const CHURCH_ACROSS = -12;
+const CEMETERY_ALONG = CHURCH_ALONG + 1;
+const CEMETERY_ACROSS = CHURCH_ACROSS - 17;
 
 /** The wreck, the marsh shrines and one fishing camp always exist; these come on top. */
-const OPTIONAL_SITE_POOL: readonly SiteKind[] = [
-  'farm', 'farm', 'farm', 'cabin', 'cabin', 'cabin', 'quarry', 'fishing_camp', 'campsite', 'campsite',
-];
-const MINIMUM_OPTIONAL_SITES = 4;
-const MAXIMUM_OPTIONAL_SITES = 8;
+const MINIMUM_OPTIONAL_SITES = 10;
+const MAXIMUM_OPTIONAL_SITES = 15;
 export const MARSH_SHRINE_COUNT = 3;
 /** The outer shrines stand this far from the inner one. */
 const OUTER_SHRINE_DISTANCE = 26;
 const OUTER_SHRINE_MINIMUM_DISTANCE = 18;
+/** Sand needed for the wreck and a walk round her, in tiles. */
+const BEACHED_SHIP = { length: 26, breadth: 11 };
 /** Shores this close to the lake's middle are the lake's own, not the sea's. */
 export const LAKE_NEIGHBOURHOOD = 24;
 /** Only every so many tiles are weighed up as a site's centre. */
@@ -89,6 +92,8 @@ interface SiteRequest {
   jitter?: number;
   /** Hard requirement that is never relaxed. */
   isAllowed?: (tile: GridPoint) => boolean;
+  /** Reach of the site in tiles, when it differs from others of its kind. */
+  radius?: number;
 }
 
 /** Finds the pier's position, or null when the bay has no straight stretch of open water. */
@@ -164,7 +169,7 @@ export function chooseSites(draft: IslandDraft, plan: TerrainPlan, dock: DockPla
   chooseOptionalSites(draft, dockSite, rng.fork('optional'));
   assignDanger(draft, dockSite);
   const namer = new PlaceNamer(rng.fork('site names'));
-  for (const site of draft.sites) site.name = namer.nameSite(site.kind);
+  for (const site of draft.sites) site.name = namer.nameSite(site.kind, draft.siteCharacters.get(site.id));
   return true;
 }
 
@@ -178,7 +183,7 @@ interface TownSurvey {
 
 const TOWN_SURVEYS: readonly TownSurvey[] = [
   { fromAlong: -MAIN_STREET_REACH - 3, toAlong: MAIN_STREET_REACH + 5, fromAcross: -CROSS_STREET_REACH, toAcross: CROSS_STREET_REACH },
-  { fromAlong: CHURCH_ALONG - 9, toAlong: CEMETERY_ALONG + 9, fromAcross: CEMETERY_ACROSS - 8, toAcross: 3 },
+  { fromAlong: CHURCH_FRONT_ALONG - 3, toAlong: CHURCH_FRONT_ALONG + 28, fromAcross: CEMETERY_ACROSS - 9, toAcross: -4 },
 ];
 const SURVEY_STRIDE = 4;
 /** Share of the surveyed ground that may be sea or lake, tried in turn. */
@@ -278,7 +283,7 @@ function chooseLandmarks(draft: IslandDraft, plan: TerrainPlan, dock: Site, rng:
     score: (tile) => (tile.x - middle) * Math.cos(plan.headlandAngle) + (tile.y - middle) * Math.sin(plan.headlandAngle),
   });
   const innerShrine = place({
-    kind: 'marsh_shrine', minimumCoastDistance: 6, jitter: 2,
+    kind: 'marsh_shrine', minimumCoastDistance: 9, jitter: 2, radius: INNER_SHRINE_RADIUS,
     score: (tile) => -distance(tile, draft.marshCentre) * 2 + terrainShare(draft, tile, SITE_RADIUS.marsh_shrine, Terrain.Marsh) * 12,
   });
   if (!lighthouse || !innerShrine) return false;
@@ -323,20 +328,25 @@ function chooseLandmarks(draft: IslandDraft, plan: TerrainPlan, dock: Site, rng:
 function chooseOptionalSites(draft: IslandDraft, dock: Site, rng: Rng): void {
   const wantedCount = rng.int(MINIMUM_OPTIONAL_SITES, MAXIMUM_OPTIONAL_SITES);
   let placedCount = 0;
-  const skipped: SiteKind[] = [];
-  const requestFor = (kind: SiteKind): SiteRequest => {
+  const place = ({ kind, character }: SiteDraw, spacings: readonly number[]): boolean => {
     const request = optionalSiteRequest(draft, dock, kind);
-    return { ...request, score: (tile) => request.score(tile) + loneliness(draft, tile) * LONELINESS_WEIGHT };
+    const site = placeSite(draft, rng, {
+      ...request, score: (tile) => request.score(tile) + loneliness(draft, tile) * LONELINESS_WEIGHT,
+    }, spacings);
+    if (!site) return false;
+    if (character) draft.siteCharacters.set(site.id, character);
+    placedCount++;
+    return true;
   };
   const roomySpacing = SPACING_ATTEMPTS.filter((spacing) => spacing >= TIGHTEST_OPTIONAL_SPACING);
-  for (const kind of rng.shuffled(OPTIONAL_SITE_POOL)) {
+  const skipped: SiteDraw[] = [];
+  for (const draw of rng.shuffled(OPTIONAL_SITE_POOL)) {
     if (placedCount >= wantedCount) return;
-    if (placeSite(draft, rng, requestFor(kind), roomySpacing)) placedCount++;
-    else skipped.push(kind);
+    if (!place(draw, roomySpacing)) skipped.push(draw);
   }
-  for (const kind of skipped) {
+  for (const draw of skipped) {
     if (placedCount >= MINIMUM_OPTIONAL_SITES) return;
-    if (placeSite(draft, rng, requestFor(kind), SPACING_ATTEMPTS)) placedCount++;
+    place(draw, SPACING_ATTEMPTS);
   }
 }
 
@@ -355,8 +365,8 @@ function optionalSiteRequest(draft: IslandDraft, dock: Site, kind: SiteKind): Si
     case 'shipwreck':
       return {
         // Far enough up the beach that there is always sand to walk on all the way round the hull.
-        kind, minimumCoastDistance: 5, maximumCoastDistance: 7, jitter: 15,
-        isAllowed: (tile) => distance(tile, draft.lakeCentre) > LAKE_NEIGHBOURHOOD && fromDock(tile) > 45,
+        kind, minimumCoastDistance: 5, maximumCoastDistance: 9, jitter: 15,
+        isAllowed: (tile) => distance(tile, draft.lakeCentre) > LAKE_NEIGHBOURHOOD && fromDock(tile) > 45 && hasRoomToBeach(draft, tile),
         score: (tile) => share(tile, Terrain.Beach) * 80 - share(tile, Terrain.Cliff) * 80 + fromDock(tile) * 0.3,
       };
     case 'fishing_camp':
@@ -371,6 +381,18 @@ function optionalSiteRequest(draft: IslandDraft, dock: Site, kind: SiteKind): Si
     default:
       return { kind, minimumCoastDistance: 7, jitter: 14, score: (tile) => share(tile, Terrain.Forest) * 40 };
   }
+}
+
+/** True where a whole ship could lie one way or the other without her ends in the sea. */
+function hasRoomToBeach(draft: IslandDraft, tile: GridPoint): boolean {
+  const { length, breadth } = BEACHED_SHIP;
+  return [rectAround(tile, length, breadth), rectAround(tile, breadth, length)].some((ground) => {
+    let isDry = true;
+    forEachTile(ground, (x, y) => {
+      if (!draft.isLand(x, y) || draft.coastDistance[draft.index(x, y)]! < 2) isDry = false;
+    });
+    return isDry;
+  });
 }
 
 /** Puts a site on the best-scoring tile that respects the spacing rules, loosening them if needed. */
@@ -392,7 +414,7 @@ function placeSite(draft: IslandDraft, rng: Rng, request: SiteRequest, spacings:
         }
       }
     }
-    if (best) return draft.addSite(request.kind, best, SITE_RADIUS[request.kind]);
+    if (best) return draft.addSite(request.kind, best, request.radius ?? SITE_RADIUS[request.kind]);
   }
   return null;
 }
@@ -404,7 +426,7 @@ function isSiteCandidate(draft: IslandDraft, request: SiteRequest, tile: GridPoi
   if (fromCoast > (request.maximumCoastDistance ?? Infinity)) return false;
   if (request.isAllowed && !request.isAllowed(tile)) return false;
   return draft.sites.every((site) => {
-    const comfortable = site.radius + SITE_RADIUS[request.kind] + GAP_BETWEEN_SITES;
+    const comfortable = site.radius + (request.radius ?? SITE_RADIUS[request.kind]) + GAP_BETWEEN_SITES;
     return distance(site.centre, tile) >= comfortable * spacing;
   });
 }

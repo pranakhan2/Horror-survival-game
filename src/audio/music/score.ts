@@ -40,6 +40,8 @@ export interface Moment {
   /** 0 with a clear head, 1 with none. */
   unease: number;
   nearRitualSite: number;
+  /** 0..1: the unease of the walk to the house. */
+  dread: number;
   threatKind: MonsterKind | null;
   /** How long the current cue has lasted. */
   secondsInCue: number;

@@ -195,3 +195,20 @@ export const DOOR_TRIED_CHANCE = { showingLight: 0.5, boarded: 0.25 };
 export const DOOR_TRIED_DAMAGE = { min: 15, max: 45 };
 /** Extra trust, once, from someone who finds they have a trade in common with the player. */
 export const KINSHIP_TRUST = 8;
+
+// ---------------------------------------------------------------------------
+// The tellings, and the scenes between them
+// ---------------------------------------------------------------------------
+
+/** Trust gained by being brought along to the place where someone's knowledge counts. */
+export const COMPANY_TRUST = 8;
+/** Wrong answers to a puzzle, on the middle difficulty, before the player works it out in his journal. */
+export const WRONG_TRIES_BEFORE_NUDGE = 2;
+/** Pieces of the seal that must be in hand before a voice will carry over the mast. */
+export const PIECES_BEFORE_THE_MAST = 2;
+/** How long the dock has to be kept once the ferry is due. */
+export const DOCK_WATCH_MINUTES = 60;
+/** Trust a person must have before they will say what they saw of somebody else. */
+export const TRUST_FOR_TESTIMONY = 30;
+/** Least time between two chance encounters, in game minutes. */
+export const ENCOUNTER_GAP_MINUTES = 5 * MINUTES_PER_HOUR;

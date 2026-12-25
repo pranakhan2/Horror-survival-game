@@ -5,6 +5,7 @@
  */
 import type { Rng } from '../core/rng';
 import type { SiteKind } from '../world/types';
+import { SiteCharacter, characterNames } from './siteCharacters';
 
 const OLD_FAMILIES = [
   'Gilman', 'Waite', 'Eliot', 'Orne', 'Babson', 'Pierce', 'Sargent', 'Tilton', 'Hoag', 'Peaslee', 'Marsh',
@@ -42,9 +43,10 @@ export class PlaceNamer {
   }
 
   /** Names one site to suit its kind, never repeating a name on the same island. */
-  nameSite(kind: SiteKind): string {
+  nameSite(kind: SiteKind, character?: SiteCharacter): string {
     for (;;) {
-      const name = this.composeName(kind, this.nextFamily());
+      const family = this.nextFamily();
+      const name = this.rng.pick(character ? characterNames(character, family) : nameChoices(kind, family, this.rng));
       if (this.usedNames.has(name)) continue;
       this.usedNames.add(name);
       return name;
@@ -58,10 +60,6 @@ export class PlaceNamer {
     }
     return this.families.pop()!;
   }
-
-  private composeName(kind: SiteKind, family: string): string {
-    return this.rng.pick(nameChoices(kind, family, this.rng));
-  }
 }
 
 function nameChoices(kind: SiteKind, family: string, rng: Rng): string[] {
@@ -74,7 +72,7 @@ function nameChoices(kind: SiteKind, family: string, rng: Rng): string[] {
     case 'lighthouse': return [`${family}'s Light`, `${family} Point Light`, 'Devil Reef Light', `${family}'s Head Light`];
     case 'ritual_site': return ['The Gate', 'The Open Ring', 'The Hierophant\'s Circle', 'The Threshold'];
     case 'farm': return [`${family} Farm`, `The ${family} Place`, `${family} Homestead`];
-    case 'cabin': return [`${family}'s Camp`, `${family} Woodlot`, `The ${family} Cabin`, `${family}'s Hollow`];
+    case 'cabin': return [`${family}'s Camp`, `${family} Woodlot`, `The ${family} Cabin`, `${family}'s Hollow`, `${family} Hollow Camp`];
     case 'radio_tower': return [`${family} Hill Relay`, 'Coast Guard Relay Station', 'The Signal Station'];
     case 'shipwreck': return [`Wreck of the ${rng.pick(SHIPS)}`];
     case 'quarry': return [`${family} Granite Works`, `${family}'s Quarry`, 'The Greenstone Pit'];

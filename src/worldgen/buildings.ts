@@ -7,6 +7,8 @@ import type { Rng } from '../core/rng';
 import type { ItemId } from '../content/ids';
 import { Building, BuildingKind, Terrain } from '../world/types';
 import { IslandDraft, expandRect, forEachTile, isOnRectEdge } from './draft';
+import { ENTRANCE_MARK, FloorPlan } from './floorPlans';
+import { divideIntoRooms } from './rooms';
 
 /** What to build, before its position is known. */
 export interface BuildingRequest {
@@ -18,6 +20,17 @@ export interface BuildingRequest {
   depth: number;
   keyItem?: ItemId;
   ruined?: boolean;
+  /** Its rooms. Without a plan it is one room with the door in the middle of its front. */
+  plan?: FloorPlan;
+  /** Swaps the plan's left and right. */
+  isMirrored?: boolean;
+}
+
+/** A request for a building of several rooms, sized to fit its plan and turned over half the time. */
+export function plannedRequest(
+  rng: Rng, plan: FloorPlan, details: Omit<BuildingRequest, 'width' | 'depth' | 'plan' | 'isMirrored'>,
+): BuildingRequest {
+  return { ...details, plan, isMirrored: rng.chance(0.5), width: plan.rows[0]!.length, depth: plan.rows.length };
 }
 
 /** Where to look for room. */
@@ -98,7 +111,7 @@ export function buildNear(draft: IslandDraft, rng: Rng, request: BuildingRequest
 export function raiseBuilding(
   draft: IslandDraft, rng: Rng, request: BuildingRequest, footprint: Rect, facing: Direction,
 ): Building {
-  const door = doorTile(footprint, facing);
+  const door = doorTile(footprint, facing, request);
   const building: Building = {
     id: draft.buildings.length,
     siteId: request.siteId,
@@ -125,6 +138,8 @@ export function raiseBuilding(
     }
   });
 
+  divideIntoRooms(draft, rng, building, request.plan ?? null, request.isMirrored ?? false);
+
   for (let step = -1; step <= DOORSTEP_LENGTH; step++) {
     const tile = stepFrom(door, facing, step);
     if (!draft.contains(tile.x, tile.y)) continue;
@@ -133,15 +148,25 @@ export function raiseBuilding(
     const needsFooting = draft.buildingAt[index] === -1
       && (draft.terrain[index] === Terrain.Cliff || draft.terrain[index] === Terrain.ShallowWater);
     if (needsFooting && draft.isLand(tile.x, tile.y)) {
-      draft.terrain[index] = Terrain.Path;
+      // Not a path yet: roads.ts joins every doorstep to the network, and must see that this one is not.
+      draft.terrain[index] = Terrain.Grass;
       draft.unblock(tile.x, tile.y);
     }
   }
   return building;
 }
 
-function doorTile(footprint: Rect, facing: Direction): GridPoint {
+/** The way in: where the plan shows it, or mid-wall. */
+function doorTile(footprint: Rect, facing: Direction, { plan, isMirrored, width }: BuildingRequest): GridPoint {
   const middle = rectCentre(footprint);
+  if (plan) {
+    const drawn = plan.rows[plan.rows.length - 1]!.indexOf(ENTRANCE_MARK);
+    const fromLeft = isMirrored ? width - 1 - drawn : drawn;
+    // Left and right are as seen by someone outside, facing the front. North and east walls run the other way.
+    const fromRight = width - 1 - fromLeft;
+    middle.x = footprint.x + (facing === 'north' ? fromRight : fromLeft);
+    middle.y = footprint.y + (facing === 'east' ? fromRight : fromLeft);
+  }
   switch (facing) {
     case 'north': return { x: middle.x, y: footprint.y };
     case 'south': return { x: middle.x, y: footprint.y + footprint.h - 1 };

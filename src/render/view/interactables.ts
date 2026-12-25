@@ -18,10 +18,17 @@ import type { SurfaceMaterials } from './surfaceMaterials';
 
 /** Names the model library may give to parts that change with state. */
 const LID_NAME = 'lid';
+const BELL_NAME = 'bell';
 const GLOW_NAME = 'glow';
 const OPEN_LID_ANGLE = -1.25;
 /** How quickly a lid swings, per second. */
 const LID_RATE = 6;
+
+/** A struck bell swings this many times a second, this wide at first (radians), and falls still at this rate per second. */
+const BELL_SWINGS_PER_SECOND = 0.85;
+const BELL_ANGLE = 0.5;
+const BELL_DAMPING = 0.42;
+const BELL_SECONDS = 11;
 
 /** Glints: seconds between two on the same object, their length, and how near the camera target they show. */
 const GLINT_PERIOD = 5.5;
@@ -54,6 +61,9 @@ interface DrawnInteractable extends PlacedInteractable {
   fixedMeshes: THREE.Mesh[];
   freshMaterials: THREE.Material[];
   lid: THREE.Object3D | null;
+  bell: THREE.Object3D | null;
+  /** Seconds since the bell was struck, or null while it hangs still. */
+  bellStruckFor: number | null;
   glowMaterials: { material: THREE.MeshStandardMaterial; idleIntensity: number }[];
   glowPlace: THREE.Vector3;
 }
@@ -83,9 +93,10 @@ export class Interactables {
   setState(id: number, change: InteractableState): void {
     const item = this.drawn.get(id);
     if (!item) return;
+    if (change.activated && !item.state.activated) item.bellStruckFor = 0;
     Object.assign(item.state, change);
     // Searched containers without a lid simply look darker and emptier.
-    const looksSpent = item.state.opened && !item.lid;
+    const looksSpent = item.state.opened && !item.lid && item.spot.type !== 'device';
     item.fixedMeshes.forEach((mesh, index) => {
       const fresh = item.freshMaterials[index]!;
       mesh.material = looksSpent ? this.materials.spentCopy(fresh) : fresh;
@@ -105,9 +116,10 @@ export class Interactables {
       item.root.visible = this.isExposed(item, insideBuildingId);
       if (!item.root.visible) continue;
       if (item.lid) {
-        const goal = item.state.opened ? OPEN_LID_ANGLE : 0;
+        const goal = item.state.opened || (item.spot.type === 'device' && item.state.activated) ? OPEN_LID_ANGLE : 0;
         item.lid.rotation.x += (goal - item.lid.rotation.x) * Math.min(1, LID_RATE * deltaSeconds);
       }
+      swingBell(item, deltaSeconds);
       if (!item.state.opened && !item.state.activated) this.addGlint(item, time, focus, sprites);
     }
   }
@@ -121,23 +133,26 @@ export class Interactables {
     const model = this.createModel(spot);
     const glow = findGlow(model);
     const isMovingPart = (mesh: THREE.Mesh): boolean =>
-      hasAncestorNamed(mesh, LID_NAME) || (spot.type === 'device' && mesh.name === GLOW_NAME);
+      hasAncestorNamed(mesh, LID_NAME) || hasAncestorNamed(mesh, BELL_NAME) || (spot.type === 'device' && mesh.name === GLOW_NAME);
     const fixed = bakedGroup(bakeModel(model, this.materials, {}, { include: (mesh) => !isMovingPart(mesh) }));
 
     const root = new THREE.Group();
     root.add(fixed);
-    const lid = this.addLid(model, root);
+    const lid = this.addHinged(model, LID_NAME, root);
+    const bell = this.addHinged(model, BELL_NAME, root);
     const glowMaterials = this.keepGlowParts(model, spot, root);
 
     root.position.set(spot.tile.x + 0.5, this.ground.surfaceAt(spot.tile.x + 0.5, spot.tile.y + 0.5), spot.tile.y + 0.5);
     root.rotation.y = spot.rotation;
+    // Indoors everything stands in shade; a shadow for each cupboard would double what a furnished house costs.
+    if (spot.buildingId !== null) root.traverse((part) => { part.castShadow = false; });
     root.updateMatrixWorld(true);
     this.group.add(root);
 
     const bounds = new THREE.Box3().setFromObject(root);
     const fixedMeshes = fixed.children as THREE.Mesh[];
     this.drawn.set(spot.id, {
-      spot, root, lid, glowMaterials, fixedMeshes,
+      spot, root, lid, bell, bellStruckFor: null, glowMaterials, fixedMeshes,
       height: bounds.isEmpty() ? 0.6 : bounds.max.y - root.position.y,
       state: { opened: false, activated: false, removed: false },
       freshMaterials: fixedMeshes.map((mesh) => mesh.material as THREE.Material),
@@ -148,19 +163,19 @@ export class Interactables {
   private createModel(spot: Interactable): THREE.Object3D {
     switch (spot.type) {
       case 'container': return this.models.createContainer(spot.kind);
-      case 'device': return this.models.createDevice(spot.kind, spot.glyph);
+      case 'device': return spot.kind === 'curio' && spot.look ? this.models.createCurio(spot.look) : this.models.createDevice(spot.kind, spot.glyph);
       case 'note': return createNoteModel(spot.buildingId !== null);
     }
   }
 
-  /** Bakes the lid around its own hinge so it can still swing. */
-  private addLid(model: THREE.Object3D, root: THREE.Group): THREE.Object3D | null {
-    const lid = model.getObjectByName(LID_NAME);
-    if (!lid) return null;
+  /** Bakes a moving part around its own hinge so it can still swing. */
+  private addHinged(model: THREE.Object3D, name: string, root: THREE.Group): THREE.Object3D | null {
+    const part = model.getObjectByName(name);
+    if (!part) return null;
     const restingPose = new THREE.Group();
-    restingPose.applyMatrix4(model.matrixWorld.clone().invert().multiply(lid.matrixWorld));
+    restingPose.applyMatrix4(model.matrixWorld.clone().invert().multiply(part.matrixWorld));
     root.add(restingPose);
-    const hinge = bakedGroup(bakeModel(lid, this.materials, {}));
+    const hinge = bakedGroup(bakeModel(part, this.materials, {}));
     restingPose.add(hinge);
     return hinge;
   }
@@ -235,6 +250,15 @@ export class Interactables {
     const place = position.clone().setY(position.y + Math.min(item.height, 1.3) * 0.9);
     sprites.add(place, 0.2 + 0.2 * swell, this.glintColour, GLINT_OPACITY * swell * fade, 'spark');
   }
+}
+
+/** A bell that has been rung swings ever less, then hangs still. */
+function swingBell(item: DrawnInteractable, deltaSeconds: number): void {
+  if (!item.bell || item.bellStruckFor === null) return;
+  item.bellStruckFor += deltaSeconds;
+  if (item.bellStruckFor > BELL_SECONDS) item.bellStruckFor = null;
+  const time = item.bellStruckFor ?? 0;
+  item.bell.rotation.x = BELL_ANGLE * Math.exp(-BELL_DAMPING * time) * Math.sin(time * BELL_SWINGS_PER_SECOND * Math.PI * 2);
 }
 
 function hasAncestorNamed(object: THREE.Object3D, name: string): boolean {

@@ -40,6 +40,8 @@ const REST_SECONDS = { shortest: 7, longest: 15 };
 const BREATH_SECONDS = { shortest: 1.5, longest: 4 };
 /** How sharply the balance of tune and silence corrects itself. */
 const CORRECTION = 5;
+/** How much of its share the tune gives up as dread takes its place, 0..1. */
+const TUNE_LOST_TO_DREAD = 0.65;
 /** Below this much unease the hymn keeps its shape. */
 const INVERSION_UNEASE = 0.25;
 
@@ -54,7 +56,7 @@ export class ExploringComposer implements Composer {
     const { rng } = moment;
     this.rootStep = pick(rng, NEXT_ROOT_STEP[this.rootStep] ?? [0]);
     const share = this.secondsWritten === 0 ? 0 : this.secondsOfMelody / this.secondsWritten;
-    const playsMelody = chance(rng, 0.5 + (this.style.melodyShare - share) * CORRECTION);
+    const playsMelody = chance(rng, 0.5 + (this.style.melodyShare * (1 - TUNE_LOST_TO_DREAD * moment.dread) - share) * CORRECTION);
     const passage = playsMelody ? this.writeTune(moment) : this.writeRest(moment);
     this.secondsWritten += passage.seconds;
     return passage;

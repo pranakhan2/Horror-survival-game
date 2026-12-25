@@ -8,21 +8,30 @@ import { CHAPTER_IDS, ChapterId } from '../../../content/text/chapterText';
 import { distance } from '../../../core/grid';
 import { liesInItsSite } from '../../../world/siteBounds';
 import type { ContainerSpot, DeviceSpot, IslandData, NoteSpot, Site, SiteKind } from '../../../world/types';
+import { doorsBefore, isEverReachable } from '../rooms';
 
-export interface ChapterLayout {
-  id: ChapterId;
+/** The chapters, and the mast, which is laid out like one but leads to no piece. */
+export type GroundId = ChapterId | 'radio';
+
+export interface Ground {
+  id: GroundId;
   /** The place the chapter is about. */
   place: Site;
   /** Where the piece is; usually the same place. */
   pieceSite: Site;
-  piece: ContainerSpot;
+  piece?: ContainerSpot;
   /** Papers that carry the chapter's texts, in the order the player is sent to them: every one that tells the piece's lock, and at least three. */
   notes: readonly NoteSpot[];
   /** For the marsh: the shrines to be shut down, in order, the inmost last. */
   shrines: readonly DeviceSpot[];
 }
 
-const FEWEST_NOTES_PER_CHAPTER = 3;
+export interface ChapterLayout extends Ground {
+  id: ChapterId;
+  piece: ContainerSpot;
+}
+
+const FEWEST_NOTES_PER_CHAPTER = 4;
 const MOST_SHRINES = 3;
 /** Kinds of place where each chapter's piece belongs, best first. */
 const BELONGS_AT: Record<ChapterId, readonly SiteKind[]> = {
@@ -42,6 +51,20 @@ export function chapterLayouts(island: IslandData): readonly ChapterLayout[] {
 
 export function layoutOf(island: IslandData, id: ChapterId): ChapterLayout | undefined {
   return chapterLayouts(island).find((layout) => layout.id === id);
+}
+
+const rememberedMasts = new WeakMap<IslandData, Ground>();
+
+/** The mast, with one paper of its own: the nearest that no chapter has taken. */
+export function radioGround(island: IslandData): Ground {
+  const known = rememberedMasts.get(island);
+  if (known) return known;
+  const place = island.sites[island.landmarks.radioTower]!;
+  const taken = new Set(chapterLayouts(island).flatMap((layout) => layout.notes.map((note) => note.id)));
+  const notes = plainPapersNear(island, place, taken).slice(0, 1);
+  const ground: Ground = { id: 'radio', place, pieceSite: place, notes, shrines: [] };
+  rememberedMasts.set(island, ground);
+  return ground;
 }
 
 function layOutChapters(island: IslandData): ChapterLayout[] {
@@ -82,16 +105,19 @@ function placeOf(island: IslandData, id: ChapterId, pieceSite: Site): Site {
   return island.sites.find((site) => site.kind === 'shipwreck') ?? pieceSite;
 }
 
-/** The papers that tell the piece's lock, or, where it has none, the nearest papers with nothing else to say that lie where their site is marked. */
+/** The papers that tell the piece's lock, and enough of the nearest others to carry the chapter's texts. */
 function choosePapers(island: IslandData, piece: ContainerSpot, place: Site, taken: ReadonlySet<number>): NoteSpot[] {
-  const free = island.interactables.filter((i): i is NoteSpot => i.type === 'note' && !taken.has(i.id));
-  const own = free.filter((note) => note.revealsCodeFor === piece.id);
+  const own = island.interactables.filter((i): i is NoteSpot => i.type === 'note' && i.revealsCodeFor === piece.id && !taken.has(i.id));
+  return spreadOut([...own, ...plainPapersNear(island, place, taken)].slice(0, Math.max(FEWEST_NOTES_PER_CHAPTER, own.length)));
+}
+
+/** Papers with nothing else to say that lie where their site is marked and can be reached, nearest first. */
+function plainPapersNear(island: IslandData, place: Site, taken: ReadonlySet<number>): NoteSpot[] {
   const landing = nearestToLanding(island)?.id;
-  const others = free
-    .filter((note) => note.revealsCodeFor === null && note.id !== landing
-      && isReadable(island, note, place) && liesInItsSite(island.sites, note))
+  return island.interactables
+    .filter((i): i is NoteSpot => i.type === 'note' && !taken.has(i.id) && i.revealsCodeFor === null && i.id !== landing
+      && isReadable(island, i, place) && liesInItsSite(island.sites, i))
     .sort((a, b) => distance(a.tile, place.centre) - distance(b.tile, place.centre));
-  return spreadOut([...own, ...others].slice(0, Math.max(FEWEST_NOTES_PER_CHAPTER, own.length)));
 }
 
 /** Puts papers from different places first, so that following them is a journey. */
@@ -102,6 +128,7 @@ function spreadOut(notes: readonly NoteSpot[]): NoteSpot[] {
 
 /** Not shut in some other building whose key the chapter knows nothing about. */
 function isReadable(island: IslandData, note: NoteSpot, place: Site): boolean {
+  if (doorsBefore(island, note).length > 0 || !isEverReachable(island, note)) return false;
   if (note.siteId === place.id || note.buildingId === null) return true;
   const { keyItem } = island.buildings[note.buildingId]!;
   return keyItem === null || keyItem === 'family_home_key';

@@ -10,7 +10,6 @@ import * as THREE from 'three';
 import { PALETTE } from '../palette';
 import type { Atmosphere, SurfaceFeatures } from './atmosphere';
 
-const SCENERY_ROUGHNESS = 0.92;
 /** Emissive colours at least this much redder than blue count as lamplight and follow the time of day. */
 const WARM_GLOW_RATIO = 1.3;
 /** Boost for glowing surfaces so they cross the bloom threshold. */
@@ -43,21 +42,23 @@ export function isPlainSurface(material: THREE.Material): material is THREE.Mesh
 }
 
 export class SurfaceMaterials {
-  private readonly vertexColoured = new Map<string, THREE.MeshStandardMaterial>();
+  private readonly vertexColoured = new Map<string, THREE.MeshLambertMaterial>();
   private readonly adopted = new Map<string, THREE.Material>();
   private readonly litGlasses = new Set<THREE.Material>();
   private readonly warmGlows: WarmGlow[] = [];
 
   constructor(private readonly atmosphere: Atmosphere) {}
 
-  /** The shared matte material for baked, vertex-coloured geometry. */
-  paintedSurface(features: SurfaceFeatures, side: THREE.Side = THREE.FrontSide, flatShading = true): THREE.MeshStandardMaterial {
+  /**
+   * The shared matte material for baked, vertex-coloured geometry. It covers most of the
+   * screen, so it is lit without highlights: on surfaces this dull they barely showed, and
+   * they had to be worked out again for every lamp.
+   */
+  paintedSurface(features: SurfaceFeatures, side: THREE.Side = THREE.FrontSide, flatShading = true): THREE.MeshLambertMaterial {
     const key = `${featureKey(features)}|${side}|${flatShading}`;
     let material = this.vertexColoured.get(key);
     if (!material) {
-      material = new THREE.MeshStandardMaterial({
-        vertexColors: true, flatShading, roughness: SCENERY_ROUGHNESS, metalness: 0, side,
-      });
+      material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading, side });
       this.atmosphere.patch(material, features);
       this.vertexColoured.set(key, material);
     }
@@ -65,11 +66,11 @@ export class SurfaceMaterials {
   }
 
   /** Like `paintedSurface`, but lit by the geometry's own normals: for grass, which should shade like the ground it grows from. */
-  softSurface(features: SurfaceFeatures): THREE.MeshStandardMaterial {
+  softSurface(features: SurfaceFeatures): THREE.MeshLambertMaterial {
     const key = `soft|${featureKey(features)}`;
     let material = this.vertexColoured.get(key);
     if (!material) {
-      material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+      material = new THREE.MeshLambertMaterial({ vertexColors: true });
       this.atmosphere.patch(material, features);
       this.vertexColoured.set(key, material);
     }
@@ -100,7 +101,7 @@ export class SurfaceMaterials {
     let copy = this.adopted.get(key);
     if (!copy) {
       copy = source.clone();
-      if (copy instanceof THREE.MeshStandardMaterial) {
+      if (copy instanceof THREE.MeshStandardMaterial || copy instanceof THREE.MeshLambertMaterial) {
         this.atmosphere.patch(copy);
         copy.color.multiplyScalar(SPENT_DARKENING);
         copy.emissiveIntensity = 0;
@@ -148,14 +149,18 @@ export class SurfaceMaterials {
   private prepare(material: THREE.Material, features: SurfaceFeatures): void {
     if (material instanceof THREE.MeshBasicMaterial) this.atmosphere.patch(material, { ...features, hasRim: false });
     if (!(material instanceof THREE.MeshStandardMaterial)) return;
-    this.atmosphere.patch(material, features);
     const isStaticCopy = !features.hasRim;
+    this.atmosphere.patch(material, { ...features, isLamp: isStaticCopy && isEmissive(material) && isWarm(material.emissive) });
     if (!isStaticCopy || !isEmissive(material)) return;
     material.emissiveIntensity *= GLOW_INTENSITY_BOOST;
-    if (material.emissive.r > material.emissive.b * WARM_GLOW_RATIO) {
+    if (isWarm(material.emissive)) {
       this.warmGlows.push({ material, fullIntensity: material.emissiveIntensity });
     }
   }
+}
+
+function isWarm(colour: THREE.Color): boolean {
+  return colour.r > colour.b * WARM_GLOW_RATIO;
 }
 
 export function materialsOf(mesh: THREE.Mesh): THREE.Material[] {

@@ -2,11 +2,13 @@
  * Development page for looking at the world view on its own (viewer.html).
  *
  * URL parameters: hour, sanity, x, y, zoom, yaw (quarter turns), combat=1,
- * inside=<building id>, fog=<density scale>, burning=1, fortified=1, structures=1, active=1 (everything switched on or opened), lamp=<radius>, quality=high|medium|low, seed, real=1 (use the
+ * inside=<building id>, fog=<density scale>, burning=1, fortified=1, structures=1, active=1 (everything switched on or opened), lamp=<radius>, omen=<kind> (at omenx, omeny, making for towardsx, towardsy; faint=1), quality=high|medium|low,
+ * scale=<fixed render scale> (automatic when running, 1 when paused), seed, real=1 (use the
  * real island generator and model library), paused=1 (advance only via `__viewer.step`).
  * Drag pans, wheel or pinch zooms, Q and E turn, click logs what was hit.
  */
 import type { IslandData } from '../../../world/types';
+import type { OmenKind } from '../../../sim/events';
 import type { EntityView, ModelLibrary, SceneConditions } from '../../api';
 import type { MeasurableWorldView, RenderQuality } from '../index';
 import { createWorldView } from '../index';
@@ -20,7 +22,7 @@ const DRAG_THRESHOLD_PIXELS = 6;
 declare global {
   interface Window {
     /** Handles for automated screenshots. */
-    __viewer?: { view: MeasurableWorldView; island: IslandData; step(frames: number): void };
+    __viewer?: { view: MeasurableWorldView; island: IslandData; step(frames: number, seconds?: number): void };
   }
 }
 
@@ -154,7 +156,10 @@ const conditions: SceneConditions = {
   fogDensityScale: numberParameter('fog', 1),
 };
 
-const view = createWorldView(canvas, island, models, { quality: (parameters.get('quality') ?? 'high') as RenderQuality });
+const view = createWorldView(canvas, island, models, {
+  quality: (parameters.get('quality') ?? 'high') as RenderQuality,
+  resolution: parameters.has('scale') || parameters.get('paused') === '1' ? numberParameter('scale', 1) : 'automatic',
+});
 view.setCameraTarget(standingAt.x, standingAt.y, true);
 view.zoomBy(numberParameter('zoom', 1));
 if (parameters.has('yaw')) view.rotateBy(numberParameter('yaw', 0));
@@ -170,6 +175,15 @@ if (parameters.get('burning') === '1') {
   const [x, y] = [Math.floor(standingAt.x), Math.floor(standingAt.y)];
   view.setBurningTiles([{ x: x + 2, y: y + 2 }, { x: x + 3, y: y + 2 }, { x: x + 2, y: y + 3 }, { x: x - 3, y: y - 1 }]);
 }
+const omenKind = parameters.get('omen');
+if (omenKind) {
+  const tile = { x: numberParameter('omenx', Math.floor(standingAt.x) - 5), y: numberParameter('omeny', Math.floor(standingAt.y) - 6) };
+  view.render([], conditions, 0); // a watcher needs to know where it is seen from
+  view.showOmen({
+    kind: omenKind as OmenKind, tile, intensity: parameters.get('faint') === '1' ? 'faint' : 'sharp',
+    towards: { x: numberParameter('towardsx', tile.x + 8), y: numberParameter('towardsy', tile.y) },
+  });
+}
 attachControls(canvas, view);
 window.addEventListener('resize', () => view.resize(canvas.clientWidth, canvas.clientHeight));
 
@@ -178,8 +192,8 @@ function advance(deltaSeconds: number): void {
   time += deltaSeconds;
   view.render(createEntities(standingAt.x, standingAt.y, time, conditions.inCombat, conditions.playerLightRadius), conditions, deltaSeconds);
 }
-function step(frames: number): void {
-  for (let i = 0; i < frames; i++) advance(MANUAL_STEP_SECONDS);
+function step(frames: number, seconds = MANUAL_STEP_SECONDS): void {
+  for (let i = 0; i < frames; i++) advance(seconds);
 }
 window.__viewer = { view, island, step };
 

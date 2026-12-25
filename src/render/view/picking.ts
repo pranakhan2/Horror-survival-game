@@ -8,11 +8,14 @@ import { inBounds } from '../../core/grid';
 import type { PickResult } from '../api';
 import type { Entities } from './entities';
 import type { HeightField } from './heightField';
+import type { InnerRooms } from './innerRooms';
 import type { Interactables } from './interactables';
 
 const ENTITY_RADIUS = 0.45;
 const ENTITY_HEIGHT = 1.2;
 const INTERACTABLE_RADIUS = 0.55;
+const INNER_DOOR_HEIGHT = 1.4;
+const INNER_DOOR_RADIUS = 0.42;
 const TALLEST_INTERACTABLE_TARGET = 1.4;
 /** Every target is at least this wide on screen, in CSS pixels (half of a 44-pixel touch target). */
 const MINIMUM_TOUCH_RADIUS = 22;
@@ -26,6 +29,7 @@ export class Picker {
     private readonly ground: HeightField,
     private readonly entities: Entities,
     private readonly interactables: Interactables,
+    private readonly innerRooms: InnerRooms,
     private readonly mapSize: number,
   ) {}
 
@@ -48,6 +52,13 @@ export class Picker {
       base: root.position, height: Math.min(height, TALLEST_INTERACTABLE_TARGET), radius: Math.max(INTERACTABLE_RADIUS, touchRadius),
     }));
     if (interactable) return { type: 'interactable', id: interactable.spot.id, tile: { ...interactable.spot.tile } };
+
+    // A shut door hides the floor behind it, so tapping its leaf means the doorway.
+    const doorway = nearestToRay(ray, this.innerRooms.shutDoorsIn(insideBuildingId), (tile) => ({
+      base: new THREE.Vector3(tile.x + 0.5, this.ground.surfaceAt(tile.x + 0.5, tile.y + 0.5), tile.y + 0.5),
+      height: INNER_DOOR_HEIGHT, radius: INNER_DOOR_RADIUS,
+    }));
+    if (doorway) return { type: 'tile', tile: { ...doorway } };
 
     const place = this.ground.intersectRay(ray, FURTHEST_PICK);
     if (!place) return null;

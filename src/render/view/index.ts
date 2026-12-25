@@ -19,15 +19,19 @@ import { GroundCover } from './groundCover';
 import { GroundFire } from './groundFire';
 import { HeightField } from './heightField';
 import { Highlights } from './highlights';
+import { InnerRooms } from './innerRooms';
 import { Interactables } from './interactables';
 import { LampGlow, LightPool } from './lampGlow';
 import { LighthouseBeam } from './lighthouseBeam';
 import { Lighting } from './lighting';
 import { smoothstep } from './maths';
+import { Omens } from './omens';
 import { Picker } from './picking';
 import { PostProcessing } from './postProcessing';
 import type { RenderQuality } from './quality';
 import { QUALITY_SETTINGS } from './quality';
+import type { Resolution } from './renderResolution';
+import { RenderResolution } from './renderResolution';
 import { RoadMap } from './roadMap';
 import { Roads } from './roads';
 import { Scenery } from './scenery';
@@ -37,21 +41,35 @@ import { GroundPainter, createTerrain } from './terrainMesh';
 import { Water } from './water';
 
 export type { RenderQuality } from './quality';
+export { RESOLUTION_PRESETS } from './renderResolution';
+export type { Resolution } from './renderResolution';
 
 export interface WorldViewOptions {
   /** Defaults to 'high'. */
   quality?: RenderQuality;
+  /**
+   * 'automatic' (the default) draws as sharply as the device can keep up with. A number fixes the
+   * share of full resolution along each edge, 0.25..1, and turns the automatic scaling off.
+   */
+  resolution?: Resolution;
 }
 
 /** What the last frame cost, for performance checks. */
 export interface FrameStatistics {
   drawCalls: number;
   triangles: number;
+  /** Share of full resolution now in use along each edge (1 = as sharp as the screen, up to the quality's limit). */
+  renderScale: number;
+  /** Size of the drawing buffer, in physical pixels. */
+  pixelWidth: number;
+  pixelHeight: number;
 }
 
 /** A `WorldView` that can also report on itself. */
 export interface MeasurableWorldView extends WorldView {
   readonly frameStatistics: FrameStatistics;
+  /** Changes `WorldViewOptions.resolution` on the spot, without rebuilding the view. */
+  setResolution(resolution: Resolution): void;
 }
 
 /** Longest step the animation will take in one go, in seconds; hides hitches after a tab switch. */
@@ -72,9 +90,8 @@ export function createWorldView(
 ): MeasurableWorldView {
   const quality = QUALITY_SETTINGS[options.quality ?? 'high'];
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maximumPixelRatio));
   renderer.shadowMap.enabled = quality.shadowMapSize > 0;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.BasicShadowMap; // smoothed by leanLighting.ts
   renderer.info.autoReset = false;
 
   const scene = new THREE.Scene();
@@ -94,6 +111,7 @@ export function createWorldView(
   const water = new Water(atmosphere);
   const scenery = new Scenery(island, models, ground, materials);
   const buildings = new Buildings(island, models, ground, materials, atmosphere);
+  const innerRooms = new InnerRooms(island, models, ground, materials);
   const lamps = new LampGlow([...scenery.lampSpots, ...buildings.lampSpots], ground, atmosphere);
   const beam = new LighthouseBeam(atmosphere);
   const interactables = new Interactables(island, models, ground, materials, lamps, buildings.greatLamps, beam);
@@ -103,22 +121,25 @@ export function createWorldView(
   const effects = new Effects(ground);
   const groundFire = new GroundFire(ground);
   const sprites = new BillboardBatch(SPRITE_CAPACITY, atmosphere);
+  const omens = new Omens(models, ground, atmosphere, buildings, lamps);
   const lights = new LightPool(quality.pointLights);
   const lighting = new Lighting(quality.shadowMapSize);
   const fogBanks = quality.fogBanks ? new FogBanks(ground, atmosphere) : null;
 
   scene.add(
-    terrain, roads.group, groundCover.group, water.mesh, scenery.group, buildings.group, interactables.group, setPieces.group,
-    entities.group, highlights.mesh, lamps.pools, beam.mesh, sprites.mesh, lights.group, lighting.group,
+    terrain, roads.group, groundCover.group, water.mesh, scenery.group, buildings.group, innerRooms.group, interactables.group, setPieces.group,
+    entities.group, highlights.mesh, lamps.pools, beam.mesh, sprites.mesh, lights.group, lighting.group, omens.group,
   );
   if (fogBanks) scene.add(fogBanks.mesh);
 
   const rig = new CameraRig(ground);
-  const picker = new Picker(rig.camera, ground, entities, interactables, island.size);
+  const picker = new Picker(rig.camera, ground, entities, interactables, innerRooms, island.size);
   const visibleCells = new VisibleCells(island.size);
   const postProcessing = new PostProcessing(renderer, scene, rig.camera, quality);
+  /** In CSS pixels, so picking and projecting do not depend on how sharply the world is drawn. */
   const viewport = { width: 1, height: 1 };
-  const frameStatistics: FrameStatistics = { drawCalls: 0, triangles: 0 };
+  const resolution = new RenderResolution(options.resolution ?? 'automatic');
+  const frameStatistics: FrameStatistics = { drawCalls: 0, triangles: 0, renderScale: 1, pixelWidth: 1, pixelHeight: 1 };
   let time = 0;
   let insideBuildingId: number | null = null;
 
@@ -138,10 +159,22 @@ export function createWorldView(
     background.copy(fogColour);
   };
 
+  /** Sizes the drawing buffer for the viewport and the render scale. The canvas keeps its size on the page. */
+  const sizeDrawingBuffer = (): void => {
+    const pixelRatio = Math.min(window.devicePixelRatio, quality.maximumPixelRatio) * resolution.scale;
+    frameStatistics.renderScale = resolution.scale;
+    frameStatistics.pixelWidth = Math.max(1, Math.round(viewport.width * pixelRatio));
+    frameStatistics.pixelHeight = Math.max(1, Math.round(viewport.height * pixelRatio));
+    renderer.setPixelRatio(1);
+    renderer.setSize(frameStatistics.pixelWidth, frameStatistics.pixelHeight, false);
+    postProcessing.resize(frameStatistics.pixelWidth, frameStatistics.pixelHeight, resolution.scale);
+  };
+
   const view: MeasurableWorldView = {
     frameStatistics,
 
     render(entityViews, conditions, deltaSeconds) {
+      if (resolution.noteFrame(performance.now())) sizeDrawingBuffer();
       const step = Math.min(Math.max(deltaSeconds, 0), LONGEST_FRAME);
       time += step;
       insideBuildingId = conditions.insideBuildingId;
@@ -156,11 +189,13 @@ export function createWorldView(
       scenery.update(visibleCells, insideBuildingId);
       groundCover.update(visibleCells);
       buildings.update(insideBuildingId, step);
+      innerRooms.update(buildings.shownBuildingId, step);
       water.follow(rig.focus);
       setPieces.update(time);
       fogBanks?.update(time, rig.focus);
 
       sprites.begin();
+      omens.update(step, { focus: rig.focus, viewAway: rig.viewAway, lampStrength, sprites });
       lamps.update(time, lampStrength, rig.focus, insideBuildingId, sprites, lights);
       interactables.update(time, step, rig.focus, insideBuildingId, sprites);
       entities.update(entityViews, conditions, time, step, rig.focus, reach, sprites, lights);
@@ -181,10 +216,13 @@ export function createWorldView(
     resize(width, height) {
       viewport.width = Math.max(1, width);
       viewport.height = Math.max(1, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maximumPixelRatio));
-      renderer.setSize(viewport.width, viewport.height, false);
       rig.resize(viewport.width, viewport.height);
-      postProcessing.resize(viewport.width, viewport.height);
+      sizeDrawingBuffer();
+    },
+
+    setResolution(choice) {
+      resolution.choose(choice);
+      sizeDrawingBuffer();
     },
 
     setCameraTarget: (x, y, snap = false) => rig.setTarget(x, y, snap),
@@ -209,16 +247,18 @@ export function createWorldView(
       lamps.setWindowsDark(buildingId, state.windowsBoarded);
     },
     setBuildingUnlocked: (buildingId) => buildings.setUnlocked(buildingId),
+    setInnerDoorOpen: (innerDoorId) => innerRooms.setDoorOpen(innerDoorId),
     setBurningTiles: (tiles) => groundFire.setTiles(tiles),
     setFerryVisible: (visible) => setPieces.setFerryVisible(visible),
     setFerryPose: (x, y, rotation) => setPieces.setFerryPose(x, y, rotation),
+    showOmen: (omen) => omens.show(omen),
     playEffect: (kind, tile) => effects.play(kind, tile),
 
     dispose() {
       terrain.traverse((object) => { if (object instanceof THREE.Mesh) object.geometry.dispose(); });
       for (const part of [
-        roads, roadMap, groundCover, water, scenery, buildings, lamps, beam, interactables, setPieces, entities, highlights,
-        sprites, lighting, materials, atmosphere, ground, postProcessing,
+        roads, roadMap, groundCover, water, scenery, buildings, innerRooms, lamps, beam, interactables, setPieces, entities, highlights,
+        sprites, omens, lighting, materials, atmosphere, ground, postProcessing,
       ]) part.dispose();
       fogBanks?.dispose();
       scene.clear();

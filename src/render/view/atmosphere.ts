@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import { PALETTE } from '../palette';
 import type { HeightField } from './heightField';
+import { leanLighting } from './leanLighting';
 import { fractalNoise } from './maths';
 
 // ---------------------------------------------------------------------------
@@ -32,6 +33,8 @@ const RITUAL_FOG_RADIUS = 28;
 const RITUAL_FOG_BOOST = 0.8;
 /** How strongly a carried lamp clears the fog around it, 0..1. */
 const LAMP_CLEARING = 0.72;
+/** Haze above which nothing of a surface can be made out any more. */
+const LOST_IN_HAZE = 0.985;
 /** Wind that carries the mist, in tiles per second (x east, y south). */
 const WIND = { x: 0.32, y: 0.14 };
 /** Tiles covered by one repeat of the noise texture. */
@@ -43,6 +46,8 @@ const SWAY_AMPLITUDE = 0.035;
 const SEE_THROUGH_RADIUS = 2.5;
 /** Height above the floor at which camera-facing walls are cut away once inside, in world units. */
 const CUTAWAY_WALL_HEIGHT = 0.75;
+/** Height at which the walls between rooms are cut, wherever they stand; a little lower, so that rooms can be seen into. */
+export const PARTITION_CUT_HEIGHT = 0.66;
 
 // ---------------------------------------------------------------------------
 // Shared shader code
@@ -66,6 +71,19 @@ uniform float atmosphereMapSize;
 uniform sampler2D atmosphereNoise;     // r, g = two tiling cloud patterns
 uniform vec4 atmosphereCutaway;        // footprint of the building being entered: min xz, max xz
 uniform vec2 atmosphereCutawayLevel;   // its floor height, and how far it has opened up (0..1)
+uniform vec4 atmosphereLampDip;        // lamps faltering together: centre xz, radius, brightness
+
+/** Brightness left to a lamp standing at a point, 0..1. */
+float atmosphereLampBrightness(vec2 place) {
+  return mix(1.0, atmosphereLampDip.w, step(distance(place, atmosphereLampDip.xy), atmosphereLampDip.z));
+}
+
+// Pixels choose their own level of detail; vertices have to be told theirs.
+#ifdef ATMOSPHERE_IN_VERTEX_SHADER
+  #define ATMOSPHERE_NOISE(uv, vertexDetail) textureLod(atmosphereNoise, uv, vertexDetail)
+#else
+  #define ATMOSPHERE_NOISE(uv, vertexDetail) texture2D(atmosphereNoise, uv)
+#endif
 
 bool insideCutaway(vec3 place, float margin) {
   return all(greaterThan(place.xz, atmosphereCutaway.xy - margin))
@@ -87,25 +105,24 @@ float atmosphereLampClearing(vec3 place) {
   return 1.0 - smoothstep(0.25, 1.15, distance(place, atmosphereLamp.xyz) / atmosphereLamp.w);
 }
 
-/** Share of light lost to distance haze between the eye and a point. */
-float atmosphereHaze(vec3 place) {
+/** Share of light lost to distance haze between the eye and a point. taint is atmosphereRitualTaint there. */
+float atmosphereHaze(vec3 place, float taint) {
   vec2 offset = place.xz - atmosphereFocus.xz;
   // The far side of the view disappears sooner than the near side, which gives the frame depth.
   float reach = length(offset) + 0.3 * dot(offset, atmosphereViewAway);
   vec2 drift = vec2(${WIND.x}, ${WIND.y}) * atmosphereTime;
-  float billow = texture2D(atmosphereNoise, (place.xz - drift * 0.6) / ${(NOISE_REPEAT_TILES * 1.4).toFixed(1)}).g;
+  float billow = ATMOSPHERE_NOISE((place.xz - drift * 0.6) / ${(NOISE_REPEAT_TILES * 1.4).toFixed(1)}, 1.0).g;
   reach = max(reach, 0.0) * mix(0.72, 1.3, billow);
-  float density = atmosphereHazeDensity * (1.0 + atmosphereRitual.w * atmosphereRitualTaint(place.xz));
+  float density = atmosphereHazeDensity * (1.0 + atmosphereRitual.w * taint);
   float opticalDepth = reach * density;
   return 1.0 - exp(-opticalDepth * opticalDepth);
 }
 
 /** Share of light lost to the drifting ground mist along the ray from a point to the eye. */
-float atmosphereMist(vec3 place) {
+float atmosphereMist(vec3 place, float taint) {
   vec3 toEye = normalize(cameraPosition - place);
   vec3 ground = atmosphereGroundSample(place.xz);
   // Ordinary mist pools in hollows; the ritual's fog clings to whatever ground it finds, hilltops included.
-  float taint = atmosphereRitualTaint(place.xz);
   float settleLevel = mix(ground.g, max(ground.g, ground.r), taint);
   float layerTop = settleLevel + ${MIST_LAYER_HEIGHT.toFixed(2)};
   float pathLength = max(0.0, layerTop - place.y) / max(toEye.y, 0.2);
@@ -120,8 +137,8 @@ float atmosphereMist(vec3 place) {
     float height = clamp((position.y - settleLevel) / ${MIST_LAYER_HEIGHT.toFixed(2)}, 0.0, 1.0);
     // Higher layers drift faster, so banks shear and roll over one another.
     vec2 cloudPlace = (position.xz - drift * (0.6 + height)) / ${NOISE_REPEAT_TILES.toFixed(1)};
-    float bank = texture2D(atmosphereNoise, cloudPlace).r;
-    float wisps = texture2D(atmosphereNoise, cloudPlace * 3.7 + vec2(0.37, 0.11) - drift * 0.006).g;
+    float bank = ATMOSPHERE_NOISE(cloudPlace, 1.0).r;
+    float wisps = ATMOSPHERE_NOISE(cloudPlace * 3.7 + vec2(0.37, 0.11) - drift * 0.006, 3.0).g;
     float cloud = smoothstep(0.34 + 0.22 * height, 0.86, bank * 0.72 + wisps * 0.42);
     cloud = min(1.0, cloud + taint * 0.3);
     gathered += cloud * (1.0 - height) * (1.0 - height * 0.5);
@@ -136,17 +153,26 @@ float atmosphereMist(vec3 place) {
 /** How much of a surface remains visible through all the fog in front of it (1 = perfectly clear). */
 float atmosphereVisibility(vec3 place) {
   float clearing = 1.0 - ${LAMP_CLEARING.toFixed(2)} * atmosphereLampClearing(place);
-  return (1.0 - atmosphereHaze(place) * clearing) * (1.0 - atmosphereMist(place) * clearing);
+  float taint = atmosphereRitualTaint(place.xz);
+  return (1.0 - atmosphereHaze(place, taint) * clearing) * (1.0 - atmosphereMist(place, taint) * clearing);
 }
 
-/** Blends a lit surface colour into the fog. */
-vec3 applyAtmosphere(vec3 colour, vec3 place) {
+/** Haze (x) and mist (y) in front of a point, before any lamp clears them. */
+vec2 atmosphereFogAt(vec3 place) {
+  float taint = atmosphereRitualTaint(place.xz);
+  float haze = atmosphereHaze(place, taint);
+  // No need to work out the mist in front of what cannot be seen anyway.
+  return vec2(haze, haze > ${LOST_IN_HAZE.toFixed(3)} ? 0.0 : atmosphereMist(place, taint));
+}
+
+/** Blends a lit surface colour into fog worked out by atmosphereFogAt. */
+vec3 applyAtmosphere(vec3 colour, vec3 place, vec2 fog) {
   float clearing = atmosphereLampClearing(place);
   float keep = 1.0 - ${LAMP_CLEARING.toFixed(2)} * clearing;
-  float haze = atmosphereHaze(place) * keep;
-  float mist = atmosphereMist(place) * keep;
   float taint = atmosphereRitualTaint(place.xz);
   vec3 fogColour = mix(atmosphereFogColour, atmosphereRitualColour, taint * 0.92);
+  float haze = fog.x * keep;
+  float mist = fog.y * keep;
   // Mist catches a little more light from above than the haze behind it.
   vec3 mistColour = fogColour * 1.12 + atmosphereLampScatter * clearing;
   return mix(mix(colour, mistColour, mist), fogColour, haze);
@@ -155,7 +181,13 @@ vec3 applyAtmosphere(vec3 colour, vec3 place) {
 
 const VERTEX_DECLARATIONS = /* glsl */ `
 varying vec3 vAtmospherePlace;
-uniform float atmosphereTime;
+#ifdef SURFACE_FOG_PER_VERTEX
+  #define ATMOSPHERE_IN_VERTEX_SHADER
+  varying vec2 vAtmosphereFog;
+  ${ATMOSPHERE_FRAGMENT}
+#else
+  uniform float atmosphereTime;
+#endif
 `;
 
 /** Leans vegetation in the wind. Runs before the instance transform, using its translation as a phase. */
@@ -179,7 +211,23 @@ vec4 atmospherePlace = vec4(transformed, 1.0);
   atmospherePlace = instanceMatrix * atmospherePlace;
 #endif
 vAtmospherePlace = (modelMatrix * atmospherePlace).xyz;
+#ifdef SURFACE_FOG_PER_VERTEX
+  vAtmosphereFog = atmosphereFogAt(vAtmospherePlace);
+#endif
 `;
+
+const FRAGMENT_DECLARATIONS = /* glsl */ `
+varying vec3 vAtmospherePlace;
+#ifdef SURFACE_FOG_PER_VERTEX
+  varying vec2 vAtmosphereFog;
+  #define ATMOSPHERE_FOG_HERE vAtmosphereFog
+#else
+  #define ATMOSPHERE_FOG_HERE atmosphereFogAt(vAtmospherePlace)
+#endif
+`;
+
+/** The line that lays the fog over a finished pixel. Exported so that materials with their own shading can build on it. */
+export const FRAGMENT_FOG = 'gl_FragColor.rgb = applyAtmosphere(gl_FragColor.rgb, vAtmospherePlace, ATMOSPHERE_FOG_HERE);';
 
 /** Screen-door dissolves: cutaway buildings and scenery standing between the camera and the player. */
 const FRAGMENT_DISSOLVE = /* glsl */ `
@@ -187,7 +235,7 @@ float interleavedNoise(vec2 pixel) {
   return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715))));
 }
 
-#if defined(SURFACE_THINS) || defined(SURFACE_IS_ROOF) || defined(SURFACE_IS_WALL)
+#if defined(SURFACE_THINS) || defined(SURFACE_IS_ROOF) || defined(SURFACE_IS_WALL) || defined(SURFACE_IS_PARTITION)
 uniform vec3 atmosphereSubject;        // the player's chest
 uniform float atmosphereSeeThrough;    // 0 = scenery stays solid
 
@@ -203,6 +251,10 @@ float dissolveAmount(vec3 place) {
   #endif
   #ifdef SURFACE_IS_ROOF
     if (insideCutaway(place, 1.2)) amount = max(amount, atmosphereCutawayLevel.y * 1.01);
+  #endif
+  #ifdef SURFACE_IS_PARTITION
+    float partitionTop = atmosphereCutawayLevel.x + mix(2.0, ${PARTITION_CUT_HEIGHT.toFixed(2)}, atmosphereCutawayLevel.y);
+    if (atmosphereCutawayLevel.y > 0.0 && insideCutaway(place, 0.0) && place.y > partitionTop) amount = 1.01;
   #endif
   #ifdef SURFACE_IS_WALL
     if (atmosphereCutawayLevel.y > 0.0 && insideCutaway(place, 0.35)) {
@@ -230,7 +282,7 @@ float dissolveAmount(vec3 place) {
 `;
 
 const FRAGMENT_DISSOLVE_TEST = /* glsl */ `
-#if defined(SURFACE_THINS) || defined(SURFACE_IS_ROOF) || defined(SURFACE_IS_WALL)
+#if defined(SURFACE_THINS) || defined(SURFACE_IS_ROOF) || defined(SURFACE_IS_WALL) || defined(SURFACE_IS_PARTITION)
   if (dissolveAmount(vAtmospherePlace) > interleavedNoise(gl_FragCoord.xy)) discard;
 #endif
 `;
@@ -243,6 +295,12 @@ const FRAGMENT_GROUND_DETAIL = /* glsl */ `
   diffuseColor.rgb *= 0.72 + 0.34 * grain + 0.26 * patches;
   float wetness = 1.0 - smoothstep(0.02, 0.34, vAtmospherePlace.y + grain * 0.12);
   diffuseColor.rgb *= mix(1.0, 0.56, wetness);
+#endif
+`;
+
+const FRAGMENT_LAMP = /* glsl */ `
+#ifdef SURFACE_IS_LAMP
+  totalEmissiveRadiance *= atmosphereLampBrightness(vAtmospherePlace.xz);
 #endif
 `;
 
@@ -264,10 +322,19 @@ export interface SurfaceFeatures {
   isRoof?: boolean;
   /** Camera-facing walls are cut low while the player is inside. */
   isWall?: boolean;
+  /** A wall between rooms: cut low all round while the player is inside. */
+  isPartition?: boolean;
+  /** Shines with lamplight, so it falters when the lamps around it do. */
+  isLamp?: boolean;
   /** Gets ground mottling and wet shorelines. */
   isGround?: boolean;
   /** Gets a faint edge light (creatures). */
   hasRim?: boolean;
+  /**
+   * Works the fog out at each corner and blends between them. Much cheaper, and it looks the
+   * same as long as triangles are small next to the wisps of mist (the ground's half-tile lattice).
+   */
+  hasFineMesh?: boolean;
 }
 
 const FEATURE_DEFINES: Record<keyof SurfaceFeatures, string> = {
@@ -275,8 +342,11 @@ const FEATURE_DEFINES: Record<keyof SurfaceFeatures, string> = {
   thins: 'SURFACE_THINS',
   isRoof: 'SURFACE_IS_ROOF',
   isWall: 'SURFACE_IS_WALL',
+  isPartition: 'SURFACE_IS_PARTITION',
+  isLamp: 'SURFACE_IS_LAMP',
   isGround: 'SURFACE_IS_GROUND',
   hasRim: 'SURFACE_HAS_RIM',
+  hasFineMesh: 'SURFACE_FOG_PER_VERTEX',
 };
 
 /** Extra shader edits a material needs on top of the shared ones. */
@@ -316,6 +386,7 @@ export class Atmosphere {
       atmosphereSeeThrough: { value: 0 },
       atmosphereCutaway: { value: new THREE.Vector4() },
       atmosphereCutawayLevel: { value: new THREE.Vector2() },
+      atmosphereLampDip: { value: new THREE.Vector4(0, 0, 0, 1) },
     };
   }
 
@@ -328,7 +399,7 @@ export class Atmosphere {
    * Makes a material obey the fog and the chosen surface features.
    * Safe to call repeatedly on a shared material; only the first call counts.
    */
-  patch<M extends THREE.MeshStandardMaterial | THREE.MeshBasicMaterial>(material: M, features: SurfaceFeatures = {}, customise?: ShaderCustomiser): M {
+  patch<M extends THREE.MeshStandardMaterial | THREE.MeshLambertMaterial | THREE.MeshBasicMaterial>(material: M, features: SurfaceFeatures = {}, customise?: ShaderCustomiser): M {
     if (this.patched.has(material)) return material;
     this.patched.add(material);
     material.defines = { ...material.defines, ...this.defines };
@@ -350,13 +421,14 @@ export class Atmosphere {
       .replace('#include <common>', `#include <common>\n${VERTEX_DECLARATIONS}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_SWAY}`)
       .replace('#include <fog_vertex>', VERTEX_PLACE);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vAtmospherePlace;\n${ATMOSPHERE_FRAGMENT}\n${FRAGMENT_DISSOLVE}`)
+    shader.fragmentShader = leanLighting(shader.fragmentShader)
+      .replace('#include <common>', `#include <common>\n${FRAGMENT_DECLARATIONS}\n${ATMOSPHERE_FRAGMENT}\n${FRAGMENT_DISSOLVE}`)
       .replace('#include <clipping_planes_fragment>', FRAGMENT_DISSOLVE_TEST)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FRAGMENT_LAMP}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_GROUND_DETAIL}`)
       .replace(
         '#include <fog_fragment>',
-        `${FRAGMENT_RIM}\ngl_FragColor.rgb = applyAtmosphere(gl_FragColor.rgb, vAtmospherePlace);`,
+        `${FRAGMENT_RIM}\n${FRAGMENT_FOG}`,
       );
   }
 

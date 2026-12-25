@@ -2,9 +2,9 @@
  * The mixing desk: where every sound goes on its way to the speaker.
  *
  *   outdoors -> walls -----+
- *   ambience --------------+-> ambience volume --+
- *   effects  ----------------> effects volume  --+-> ducking --+
- *   music    -> dips under loud effects -> music volume +       |
+ *   ambience --------------+-> ambience volume --+-> hush --+
+ *   music    -> music volume -> dips under loud effects ----+-> held breath --+
+ *   effects  ----------------> effects volume  ------------------------------+-> ducking --+
  *   (reverb of all of them) ---------------------+             |
  *   foreground --------------> effects volume  ----------------+-> wobble -> compressor -> limiter -> master
  *
@@ -57,12 +57,20 @@ const LIMITER_CURVE_POINTS = 4097;
 const DUCK_ATTACK_SECONDS = 0.06;
 const MUSIC_DUCK_ATTACK_SECONDS = 0.025;
 const MUSIC_DUCK_RETURN_SECONDS = 0.7;
+/** What is left of the music and the weather in the silence before the house, and how slowly it changes. */
+const HUSHED_LEVEL = 0.14;
+const HUSH_GLIDE_SECONDS = 1.6;
+/** After a stinger: how little is left, how long it stays away, and how slowly it returns. */
+const HELD_BREATH = { level: 0.06, attackSeconds: 0.05, seconds: 1.7, returnSeconds: 3 };
 const PAUSE_FADE_SECONDS = 0.03;
 
 export class Mixer {
   private readonly buses: Readonly<Record<BusName, Bus>>;
   private readonly duckGain: GainNode;
   private readonly musicDuckGain: GainNode;
+  /** Everything but the effects passes through these, dry and echoing alike. */
+  private readonly breathGains: readonly GainNode[];
+  private readonly hushLevels: readonly GlidingParameter[];
   private readonly pauseGain: GainNode;
   private readonly nodes: AudioNode[] = [];
   private readonly wobbleOscillator: OscillatorNode;
@@ -93,11 +101,18 @@ export class Mixer {
     const reverbReturn = this.gain(REVERB_RETURN_LEVEL, this.duckGain);
     const reverb = this.keep(createReverb(context), reverbReturn);
 
-    const ambience = this.busInto(this.duckGain, reverb);
+    const breath = this.gain(1, this.duckGain);
+    const breathReverb = this.gain(1, reverb);
+    const hush = this.gain(1, breath);
+    const hushReverb = this.gain(1, breathReverb);
+    this.breathGains = [breath, breathReverb];
+    this.hushLevels = [hush, hushReverb].map((node) => new GlidingParameter(node.gain, HUSH_GLIDE_SECONDS, 1));
+
+    const ambience = this.busInto(hush, hushReverb);
     const effects = this.busInto(this.duckGain, reverb);
     const foreground = this.busInto(wobble, reverb);
-    this.musicDuckGain = this.gain(1, this.duckGain);
-    const music = this.busInto(this.musicDuckGain, reverb);
+    this.musicDuckGain = this.gain(1, hush);
+    const music = this.busInto(this.musicDuckGain, hushReverb);
     const walls = [this.gain(1, ambience.dry), this.gain(1, ambience.reverb)] as const;
     const outdoorMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, walls[0]);
     const outdoorReverbMuffler = this.lowPass(OPEN_AIR_CUTOFF_HERTZ, walls[1]);
@@ -133,6 +148,22 @@ export class Mixer {
     gain.cancelScheduledValues(startTime);
     gain.setTargetAtTime(level, startTime, MUSIC_DUCK_ATTACK_SECONDS);
     gain.setTargetAtTime(1, startTime + holdSeconds, MUSIC_DUCK_RETURN_SECONDS);
+  }
+
+  /** Lets the music and the weather all but die away, for as long as it is asked for. */
+  setHushed(hushed: boolean): void {
+    for (const level of this.hushLevels) level.glideTo(hushed ? HUSHED_LEVEL : 1, this.context.currentTime);
+  }
+
+  /** Stops the music and the weather short after a fright, and lets them steal back. */
+  holdBreath(): void {
+    const now = this.context.currentTime;
+    const { level, attackSeconds, seconds, returnSeconds } = HELD_BREATH;
+    for (const { gain } of this.breathGains) {
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(level, now, attackSeconds);
+      gain.setTargetAtTime(1, now + seconds, returnSeconds / 3);
+    }
   }
 
   /** Puts walls between the player and the weather, or takes them away. */

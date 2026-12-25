@@ -10,6 +10,7 @@ import { Patch } from '../patch';
 import { ChoirLayer } from './choir';
 import { CombatLayer } from './combat';
 import { DistanceLayer } from './distance';
+import { DreadLayer } from './dread';
 import { DroneLayer } from './drone';
 import { InteriorLayer } from './interior';
 import type { AmbienceLayer, PlaySound } from './layer';
@@ -20,13 +21,13 @@ import { SeaLayer } from './sea';
 import { WindLayer } from './wind';
 
 /** The layers that sound continuously, and so need fading rather than merely not triggering. */
-type ContinuousLayerName = 'wind' | 'sea' | 'drone' | 'choir' | 'mind';
+type ContinuousLayerName = 'wind' | 'sea' | 'drone' | 'choir' | 'mind' | 'dread';
 
 /** What remains of the ambience after the game has ended: a level, 0..1, for each continuous layer. */
 export type Epilogue = Readonly<Record<ContinuousLayerName, number>>;
 
 const FADER_GLIDE_SECONDS = 1.2;
-const REVERB_AMOUNT = { wind: 0, sea: 0.05, drone: 0, choir: 0.6, mind: 0 } as const satisfies Epilogue;
+const REVERB_AMOUNT = { wind: 0, sea: 0.05, drone: 0, choir: 0.6, mind: 0, dread: 0.3 } as const satisfies Epilogue;
 
 export class Ambience {
   private readonly patches: Patch[] = [];
@@ -44,6 +45,7 @@ export class Ambience {
       new SeaLayer(this.patchFor('sea', 'outdoors')),
       new DroneLayer(this.patchFor('drone', 'ambience')),
       new ChoirLayer(this.patchFor('choir', 'ambience')),
+      new DreadLayer(this.patchFor('dread', 'ambience')),
     ];
     this.occasionalLayers = [mind, new InteriorLayer(play), new DistanceLayer(play), new MarshLayer(play), new CombatLayer(play)];
   }
@@ -57,6 +59,7 @@ export class Ambience {
     if (this.epilogue) composeForEpilogue(mood);
     this.mixer.setIndoors(mood.indoors);
     this.mixer.setPitchWobble(mood.unease);
+    this.mixer.setHushed(mood.hushed);
     for (const layer of this.continuousLayers) layer.update(mood, elapsedSeconds, now);
     if (this.epilogue) return;
     for (const layer of this.occasionalLayers) layer.update(mood, elapsedSeconds, now);
@@ -90,6 +93,8 @@ function composeForEpilogue(mood: Mood): void {
   mood.indoors = false;
   mood.inCombat = false;
   mood.unease = 0;
+  mood.dread = 0;
+  mood.hushed = false;
   mood.nearRitualSite = 0;
   mood.nearSea = Math.max(mood.nearSea, 0.8);
 }

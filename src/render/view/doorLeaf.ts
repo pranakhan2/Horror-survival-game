@@ -12,6 +12,8 @@ import type { SurfaceMaterials } from './surfaceMaterials';
 const DOOR_PIVOT_NAME = 'door';
 /** How briskly a door swings, per second. */
 const SWING_RATE = 7;
+/** How far a slammed door is flung, as a share of its whole swing. */
+const SLAM_SHARE = 0.4;
 /** Angles closer than this to the goal count as arrived, in radians. */
 const ARRIVED_ANGLE = 0.002;
 
@@ -46,6 +48,11 @@ export class DoorLeaf {
 
   setBarred(isBarred: boolean): void {
     this.isBarred = isBarred;
+  }
+
+  /** Flings the door ajar (or half shut) for it to bang back to where it belongs. */
+  slam(): void {
+    this.leaf.rotation.y += (this.openAngle + this.closedAngle - 2 * this.leaf.rotation.y) * SLAM_SHARE;
   }
 
   update(deltaSeconds: number): void {
