@@ -6,9 +6,11 @@
 import { Rng } from '../../../core/rng';
 import { QUEST_TEMPLATE_IDS, QuestTemplateId } from '../../../content/text/questText';
 import type { SimContext } from '../../context';
+import { findSurvivor } from '../../queries';
 import type { QuestState, SurvivorState } from '../../types';
+import { isAbout } from '../scenes/sceneSlots';
 import { flagFor, flagNumber, flagText } from '../flags';
-import { livesAtHouse } from '../survivors';
+import { isIll, livesAtHouse } from '../survivors';
 import { MAX_ACTIVE_FAVOURS, OFFER_COOLDOWN_MINUTES } from '../tuning';
 import { QuestDraft, activeQuests, startQuest } from './engine';
 import { markPersonal, personalStage } from './personal';
@@ -79,7 +81,15 @@ function practicalNeed(ctx: SimContext, survivor: SurvivorState, seedFor: () => 
 /** Whether this person has anything to ask at all. Those who play a part in the story ask in its scenes instead. */
 function hasAnythingToAsk(ctx: SimContext, survivor: SurvivorState): boolean {
   if (hasStandingOffer(ctx, survivor)) return true;
-  return personalStage(ctx, survivor) !== null || practicalNeed(ctx, survivor, () => new Rng(1)) !== null;
+  const anySeed = (): Rng => new Rng(1);
+  return personalStage(ctx, survivor)?.templates.some((id) => draftQuest(ctx, id, survivor, anySeed()) !== null) === true
+    || practicalNeed(ctx, survivor, anySeed) !== null;
+}
+
+/** Whether somebody has a favour to ask that could really be taken on now, so that the player can be told without having to call. Changes nothing. */
+export function favourWaiting(ctx: SimContext, survivorId: number): boolean {
+  const survivor = findSurvivor(ctx.state, survivorId);
+  return survivor !== undefined && isAbout(survivor) && !isIll(ctx, survivor) && mayOfferQuest(ctx, survivor);
 }
 
 /** Puts the thread of someone's own story before the request. */

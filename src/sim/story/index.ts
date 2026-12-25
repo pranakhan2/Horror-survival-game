@@ -42,6 +42,7 @@ export type { DebugStoryTruth } from './debugTruth';
 export { beliefStatement } from './truth/beliefs';
 export { isCurioLookedAt } from './curios';
 export { sceneWaiting } from './scenes/roleScenes';
+export { favourWaiting } from './quests/offers';
 
 // Reading
 export { currentObjective } from './quests/engine';

@@ -204,8 +204,13 @@ export const KINSHIP_TRUST = 8;
 
 /** Trust gained by being brought along to the place where someone's knowledge counts. */
 export const COMPANY_TRUST = 8;
-/** Wrong answers to a puzzle, on the middle difficulty, before the player works it out in his journal. */
-export const WRONG_TRIES_BEFORE_NUDGE = 2;
+/**
+ * Wrong answers to a puzzle, on the middle difficulty, before the player writes down in his journal where he ought
+ * to look, then which two things to lay side by side, and in the end the answer.
+ */
+export const WRONG_TRIES_BEFORE_HINTS = [1, 3, 5] as const;
+/** What each wrong answer costs in time, besides whatever the puzzle itself takes. */
+export const MINUTES_LOST_BY_A_WRONG_TRY = 10;
 /** Pieces of the seal that must be in hand before a voice will carry over the mast. */
 export const PIECES_BEFORE_THE_MAST = 2;
 /** How long the dock has to be kept once the ferry is due. */

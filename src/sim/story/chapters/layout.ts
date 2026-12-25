@@ -4,11 +4,13 @@
  * crypt, the lighthouse, the wreck and the inmost marsh shrine; if a piece is found
  * anywhere else, the chapter that lacks one is told there instead.
  */
+import { papersAtThePlace } from '../../../content/story/chapters/movements';
 import { CHAPTER_IDS, ChapterId } from '../../../content/text/chapterText';
 import { distance } from '../../../core/grid';
 import { liesInItsSite } from '../../../world/siteBounds';
 import type { ContainerSpot, DeviceSpot, IslandData, NoteSpot, Site, SiteKind } from '../../../world/types';
 import { doorsBefore, isEverReachable } from '../rooms';
+import { outOfTheWay } from './rounds';
 
 /** The chapters, and the mast, which is laid out like one but leads to no piece. */
 export type GroundId = ChapterId | 'radio';
@@ -22,7 +24,7 @@ export interface Ground {
   piece?: ContainerSpot;
   /** Papers that carry the chapter's texts, in the order the player is sent to them: every one that tells the piece's lock, and at least three. */
   notes: readonly NoteSpot[];
-  /** Papers of the chapter's that lie elsewhere on the island, nearest first, each at a different place where possible. */
+  /** Papers of the chapter's that lie elsewhere on the island, those least out of the way first. */
   farNotes: readonly NoteSpot[];
   /** For the marsh: the shrines to be shut down, in order, the inmost last. */
   shrines: readonly DeviceSpot[];
@@ -33,12 +35,10 @@ export interface ChapterLayout extends Ground {
   piece: ContainerSpot;
 }
 
-/** Papers a chapter has at its own place, or more where more of them tell the lock. */
-export const NOTES_AT_THE_PLACE = 4;
-/** How many papers of a chapter's lie away from its own place. */
-export const FAR_NOTES = 7;
+/** How many papers of a chapter's lie away from its own place: the telling's own, and one for each strand. The rest are handed over by people. */
+export const FAR_NOTES = 3;
 /** The mast has fewer. */
-const FAR_NOTES_FOR_THE_MAST = 2;
+const FAR_NOTES_FOR_THE_MAST = 1;
 const MOST_SHRINES = 3;
 /** Kinds of place where each chapter's piece belongs, best first. */
 const BELONGS_AT: Record<ChapterId, readonly SiteKind[]> = {
@@ -68,7 +68,7 @@ export function radioGround(island: IslandData): Ground {
   if (known) return known;
   const place = island.sites[island.landmarks.radioTower]!;
   const taken = new Set(chapterLayouts(island).flatMap((layout) => papersOf(layout).map((note) => note.id)));
-  const notes = plainPapersNear(island, place, taken).slice(0, 1);
+  const notes = plainPapersNear(island, place, taken).slice(0, papersAtThePlace('radio'));
   for (const note of notes) taken.add(note.id);
   const ground: Ground = { id: 'radio', place, pieceSite: place, notes, farNotes: chooseFarPapers(island, place, [place.id], taken).slice(0, FAR_NOTES_FOR_THE_MAST), shrines: [] };
   rememberedMasts.set(island, ground);
@@ -88,7 +88,7 @@ function layOutChapters(island: IslandData): ChapterLayout[] {
     if (!piece) return [];
     const pieceSite = island.sites[piece.siteId]!;
     const place = placeOf(island, id, pieceSite);
-    const notes = choosePapers(island, piece, place, taken);
+    const notes = choosePapers(island, id, piece, place, taken);
     for (const note of notes) taken.add(note.id);
     return [{ id, place, pieceSite, piece, notes, shrines: id === 'marsh' ? chooseShrines(island, pieceSite) : [] }];
   });
@@ -126,14 +126,21 @@ function placeOf(island: IslandData, id: ChapterId, pieceSite: Site): Site {
 }
 
 /** The papers that tell the piece's lock, and enough of the nearest others to carry the chapter's texts. */
-function choosePapers(island: IslandData, piece: ContainerSpot, place: Site, taken: ReadonlySet<number>): NoteSpot[] {
+function choosePapers(island: IslandData, id: ChapterId, piece: ContainerSpot, place: Site, taken: ReadonlySet<number>): NoteSpot[] {
   const own = island.interactables.filter((i): i is NoteSpot => i.type === 'note' && i.revealsCodeFor === piece.id && !taken.has(i.id));
-  return spreadOut([...own, ...plainPapersNear(island, place, taken)].slice(0, Math.max(NOTES_AT_THE_PLACE, own.length)));
+  return [...own, ...plainPapersNear(island, place, taken)].slice(0, Math.max(papersAtThePlace(id), own.length));
 }
 
-/** The nearest free papers that lie at none of the given places. */
+/** The free papers that take the player least out of his way, among those that lie at none of the given places. */
 function chooseFarPapers(island: IslandData, place: Site, except: readonly number[], taken: ReadonlySet<number>): NoteSpot[] {
-  return spreadOut(plainPapersNear(island, place, taken).filter(({ siteId }) => !except.includes(siteId))).slice(0, FAR_NOTES);
+  const free = plainPapersNear(island, place, taken).filter(({ siteId }) => !except.includes(siteId));
+  const chosen: NoteSpot[] = [];
+  while (chosen.length < FAR_NOTES && free.length > 0) {
+    const stops = [island.sites[island.landmarks.familyHome]!.centre, place.centre, ...chosen.map(({ tile }) => tile)];
+    const best = free.reduce((nearest, note) => (outOfTheWay(stops, note.tile) < outOfTheWay(stops, nearest.tile) ? note : nearest));
+    chosen.push(...free.splice(free.indexOf(best), 1));
+  }
+  return chosen;
 }
 
 /** Papers with nothing else to say that lie where their site is marked and can be reached, nearest first. */
@@ -143,12 +150,6 @@ function plainPapersNear(island: IslandData, place: Site, taken: ReadonlySet<num
     .filter((i): i is NoteSpot => i.type === 'note' && !taken.has(i.id) && i.revealsCodeFor === null && i.id !== landing
       && isReadable(island, i, place) && liesInItsSite(island.sites, i))
     .sort((a, b) => distance(a.tile, place.centre) - distance(b.tile, place.centre));
-}
-
-/** Puts papers from different places first, so that following them is a journey. */
-function spreadOut(notes: readonly NoteSpot[]): NoteSpot[] {
-  const firstAtEachSite = notes.filter((note, index) => notes.findIndex((other) => other.siteId === note.siteId) === index);
-  return [...firstAtEachSite, ...notes.filter((note) => !firstAtEachSite.includes(note))];
 }
 
 /** Not shut in some other building whose key the chapter knows nothing about. */

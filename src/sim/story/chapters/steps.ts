@@ -2,9 +2,11 @@
  * The steps of each chapter, worked out from the telling that was dealt, what this island
  * holds and what the player has already done. A step whose means are missing is left out, never faked.
  */
+import { MovementId, farPapersOf, movementsOf, papersAtThePlace } from '../../../content/story/chapters/movements';
 import type { ChapterVariant, VariantStep } from '../../../content/story/chapters/variantTypes';
 import { ANOTHER_NUMBER_TASK, NOBODY_TO_ASK } from '../../../content/text/chapterText';
 import type { ItemId } from '../../../content/ids';
+import type { GridPoint } from '../../../core/grid';
 import type { Building, DeviceSpot, NoteSpot } from '../../../world/types';
 import type { SimContext } from '../../context';
 import type { QuestObjective, SurvivorState } from '../../types';
@@ -17,9 +19,11 @@ import { isBehindKeyedDoor } from '../rooms';
 import { sceneSlots } from '../scenes/sceneSlots';
 import { livesAtHouse } from '../survivors';
 import { curioForStep } from './curioClaims';
-import { Ground, NOTES_AT_THE_PLACE, chapterLayouts } from './layout';
-import { puzzleSlots } from './puzzles';
-import { asksOf, nameToAsk, otherPersonFor, personFor, tellingOf } from './telling';
+import { Ground, chapterLayouts } from './layout';
+import { heardAt, puzzleSlots } from './puzzles';
+import { outOfTheWay } from './rounds';
+import { asksOf, nameToAsk, otherPersonFor, personFor, stopsBeforehand } from './asked';
+import { tellingOf } from './telling';
 import { splitSlots } from '../truth/splitEvidence';
 
 /** Where to find someone: the house, or wherever they are hiding. */
@@ -27,15 +31,21 @@ export function siteOfPerson(ctx: SimContext, person: SurvivorState): number {
   return livesAtHouse(person) ? ctx.island.landmarks.familyHome : person.homeSiteId;
 }
 
-/** The site of whatever container is sure to hold an item, or null. */
-export function siteHolding(ctx: SimContext, item: ItemId): number | null {
-  const holder = allContainers(ctx).find((c) => c.guaranteed.some((stack) => stack.item === item)
-    || (flagText(ctx.state, flagFor.stowed(c.id)) ?? '').includes(`${item}:`));
-  return holder?.siteId ?? null;
+/** The site of whatever container is sure to hold an item, the least out of the way for somebody with certain stops to make if there are several; or null. */
+export function siteHolding(ctx: SimContext, item: ItemId, stops: readonly GridPoint[] = [siteById(ctx, ctx.island.landmarks.familyHome).centre]): number | null {
+  const holders = allContainers(ctx).filter((c) => !ctx.state.interactables[c.id]?.opened && (c.guaranteed.some((stack) => stack.item === item)
+    || (flagText(ctx.state, flagFor.stowed(c.id)) ?? '').includes(`${item}:`)));
+  const [nearest] = holders.sort((a, b) => outOfTheWay(stops, a.tile) - outOfTheWay(stops, b.tile));
+  return nearest?.siteId ?? null;
 }
 
-/** Everything the chapter asks, in order. */
-export function chapterSteps(ctx: SimContext, ground: Ground): StoryStep[] {
+/** A step of a chapter, and which part of it that belongs to. */
+export interface ChapterStep extends StoryStep {
+  movement: MovementId;
+}
+
+/** Everything the chapter asks, in the order it is written. */
+export function chapterSteps(ctx: SimContext, ground: Ground): ChapterStep[] {
   const build = new StepBuilder(ctx, ground, tellingOf(ctx, ground.id));
   return build.all();
 }
@@ -80,8 +90,41 @@ export function guardianSite(ground: Ground): number {
 class StepBuilder {
   constructor(private readonly ctx: SimContext, private readonly ground: Ground, private readonly telling: ChapterVariant) {}
 
-  all(): StoryStep[] {
-    return this.telling.steps.flatMap((step) => (step.do === 'guardian' ? [...this.otherNumbers(), ...this.build(step)] : this.build(step)));
+  all(): ChapterStep[] {
+    const movements = movementsOf(this.telling);
+    const steps = this.telling.steps.flatMap((written) => {
+      const built = written.do === 'guardian' ? [...this.otherNumbers(), ...this.build(written)] : this.build(written);
+      return built.map((step) => ({ ...step, written, movement: movements.get(written.id)! }));
+    });
+    const of = (movement: MovementId): typeof steps => steps.filter((step) => step.movement === movement);
+    const beforehand = [...of('opening'), ...of('approach')].map(({ id }) => id);
+    const place = of('place').map(({ id }) => id);
+    const aftermath = of('aftermath');
+    return steps.map(({ written, ...step }) => {
+      const earlierThere = place.slice(0, place.indexOf(step.id));
+      switch (step.movement) {
+        case 'opening': return { ...step, needs: [] };
+        case 'approach': return { ...step, needs: [...of('opening').map(({ id }) => id), ...this.sourcesOf(written)] };
+        // One thing at a time, and nothing at all until everything is ready.
+        case 'place': return { ...step, needs: earlierThere.length > 0 ? earlierThere.slice(-1) : beforehand };
+        case 'aftermath': {
+          const thread = aftermath.filter((other) => other.written.thread === written.thread).map(({ id }) => id);
+          return { ...step, needs: [...thread.slice(0, thread.indexOf(step.id)).slice(-1), ...place.slice(-1)] };
+        }
+      }
+    });
+  }
+
+  /** What has to be had or heard before something can be made or worked out. */
+  private sourcesOf(step: VariantStep): string[] {
+    const { steps, papers } = this.telling;
+    if (step.do === 'plank') return ['bench', 'wood'];
+    if (step.do !== 'examine' || !step.puzzle) return [];
+    return steps.filter((other) => {
+      const paper = other.do === 'read' ? other.paper : other.hands;
+      return (paper !== undefined && papers[paper]!.text.includes(`{${step.id}Written}`))
+        || (other.do === 'ask' && heardAt(this.ctx.island.seed, { ...this.telling, steps: [step] }, other.id).length > 0);
+    }).map(({ id }) => id);
   }
 
   /** The step as this island can offer it: none if its means are missing, several where it stands for several. */
@@ -101,7 +144,7 @@ class StepBuilder {
       case 'company': return [this.step(step, home, objective('recruit', '', { count: step.count }))];
       case 'part': {
         const generator = this.deviceHere('generator');
-        return generator ? [this.step(step, siteHolding(ctx, step.item), objective('acquire_item', '', { item: step.item, targetId: generator.id }))] : [];
+        return generator ? [this.step(step, siteHolding(ctx, step.item, stopsBeforehand(ctx, ground)), objective('acquire_item', '', { item: step.item, targetId: generator.id }))] : [];
       }
       case 'power': return this.device(step, this.deviceHere('generator'));
       case 'lamp': return this.device(step, this.deviceHere('lighthouse_lamp'));
@@ -112,7 +155,8 @@ class StepBuilder {
       }
       case 'plank': return [this.step(step, home, objective('reach_site', '', { targetId: home }))];
       case 'board': return [this.step(step, ground.place.id, objective('reach_site', '', { targetId: ground.place.id, item: 'rope' }))];
-      case 'shrines': return ground.shrines.flatMap((shrine) => this.device(step, shrine, { next: siteName(siteById(ctx, shrine.siteId)) }));
+      case 'shrines': return ground.shrines.flatMap((shrine, index) => this.device(
+        index === ground.shrines.length - 1 ? step : { ...step, id: `${step.id}_${index + 1}` }, shrine, { next: siteName(siteById(ctx, shrine.siteId)) }));
       // How many there are to kill is settled if it comes to a fight.
       case 'guardian': return [this.step(step, guardianSite(ground), objective('kill_monsters', '', { targetId: guardianSite(ground) }))];
       case 'piece': return ground.piece ? [this.step(step, ground.pieceSite.id, objective('search_container', '', { targetId: ground.piece.id }))] : [];
@@ -130,7 +174,7 @@ class StepBuilder {
       ? ctx.island.innerDoors.find((door) => door.buildingId === ground.piece!.buildingId && door.keyItem !== null) : undefined;
     const locked = [building, room].flatMap((lock) => (lock?.keyItem ? [{ keyItem: lock.keyItem, targetId: lock === building ? building?.id : undefined }] : []));
     return locked.flatMap(({ keyItem, targetId }, index) => {
-      const keySite = siteHolding(ctx, keyItem);
+      const keySite = siteHolding(ctx, keyItem, stopsBeforehand(ctx, ground));
       return keySite === null ? [] : [this.step(index === 0 ? step : { ...step, id: `${step.id}_room` }, keySite,
         objective('acquire_item', '', { item: keyItem, targetId }), { keySite: siteName(siteById(ctx, keySite)) })];
     });
@@ -138,9 +182,8 @@ class StepBuilder {
 
   /** The paper that carries one of the telling's texts. */
   private noteFor(paper: number): NoteSpot | undefined {
-    const { id, notes, farNotes } = this.ground;
-    const near = id === 'radio' ? 1 : NOTES_AT_THE_PLACE;
-    return paper < near ? notes[paper] : farNotes[paper - near];
+    const { notes, farNotes } = this.ground;
+    return paper < papersAtThePlace(this.telling.chapter) ? notes[paper] : farNotes[farPapersOf(this.telling).indexOf(paper)];
   }
 
   private paper(step: Pick<VariantStep, 'id' | 'task'>, note: NoteSpot | undefined): StoryStep[] {

@@ -104,6 +104,17 @@ the seed chooses which pieces this island gets and binds them to its people and 
 - **Each telling has three movements**: finding out elsewhere on the island what is wrong; the place itself; and what
   comes of it at the house. Two of three further strands (`chapters/strands.ts`, `moreStrands.ts`) are woven through it,
   so a chapter has nine possible shapes. The last act waits until the aftermath has been lived through.
+- **Within a movement the steps are open together** (`ChapterStep.needs`) and may be done in any order; the journal lists them
+  along a short round. People, papers, curios and spare parts are chosen for being near that round (`chapters/rounds.ts`),
+  and whoever is asked hands over a paper if they have one. Never send the player there and back for one line.
+- **Puzzles are reasoned out, not read off** (`chapters/reasoning/`). Each has versions that call for different reasoning. The
+  paper is wrong in a way that can be discovered: two entries changed places, a list kept backwards, one begun late, a stranger
+  among the names, or rules that fall short. A second source of another kind (something seen, somebody's word) sets it right.
+  Entering what the paper says gets an answer that is itself a clue. A wrong try costs ten minutes and a little calm, and
+  hints come in three stages: where to look, what to compare, the answer (after 1, 2 and 3 wrong tries on Wanderer; 1, 3
+  and 5 on Islander; 1, 4 and 7 on Harrowed; see `WRONG_TRIES_BEFORE_HINTS`).
+- **Every choice comes back** (`chapters/afterwards.ts`): on some morning after its chapter has closed, or in the last pages.
+  What was easy at the time is apt to have a price, and what was hard to be repaid, so no answer is plainly the right one.
 - **Some facts are split between two chapters** (`splitEvidence.ts`), so the order the player takes them in matters.
 - **One-off encounters** are drawn from a deck and never repeat within a game; the better ones have a sequel later,
   which depends on what was done the first time.
@@ -115,3 +126,4 @@ Every round is checked with the automated player before it is called done.
 After this round (20 typical games on Wanderer): 12.7 hours in all (11.2 to 14.0), each chapter's own steps about 65 minutes
 (41 to 110, by telling and by order), the mast 10 to 20. Thorough games take about 17 hours. A chapter's length should be
 added to, if at all, with things to work out or decide; never with larger counts, distances or timers.
+What a telling should be made of, for a typical player: 60 to 75 minutes, of which at most a quarter is walking.

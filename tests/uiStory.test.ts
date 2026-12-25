@@ -132,7 +132,8 @@ describe('a long chapter in the journal', () => {
       const movements = knownMovements(quest, game.ctx.island);
       const shown = movements.flatMap(({ objectives }) => objectives);
       expect(shown.every(({ hidden }) => !hidden)).toBe(true);
-      expect(shown.filter(({ done }) => !done).length).toBeLessThanOrEqual(1);
+      // Several things may be open at once, but only ever in one part of the chapter.
+      expect(movements.filter(({ objectives }) => objectives.some(({ done }) => !done)).length).toBeLessThanOrEqual(1);
       const { heading } = movements.at(-1)!;
       if (heading !== headings.at(-1)) headings.push(heading!);
       expect(debugCompleteObjective(game.ctx, quest.id).ok).toBe(true);

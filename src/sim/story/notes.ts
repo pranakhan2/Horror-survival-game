@@ -6,12 +6,13 @@
 import { Rng } from '../../core/rng';
 import { CODE_CLOSINGS, FRAGMENT_CLOSINGS, NOTE_BODIES } from '../../content/text/noteText';
 import { BOARDING_CLOSINGS } from '../../content/text/shelterText';
+import { farPapersOf, papersAtThePlace } from '../../content/story/chapters/movements';
 import { CORRESPONDENT_NAMES } from '../../content/text/names';
 import type { Evidence } from '../../content/story/truthText';
 import type { ContainerSpot, IslandData, NoteSpot } from '../../world/types';
 import type { SimContext } from '../context';
 import { RING_CLUE, startChapter } from './chapters/index';
-import { ChapterLayout, Ground, chapterLayouts, NOTES_AT_THE_PLACE, nearestToLanding, papersOf, radioGround } from './chapters/layout';
+import { ChapterLayout, Ground, chapterLayouts, nearestToLanding, radioGround } from './chapters/layout';
 import { lockLine, noteWholeNumber } from './chapters/lockNumbers';
 import { chapterSlots } from './chapters/steps';
 import { tellingOf } from './chapters/telling';
@@ -101,11 +102,11 @@ function bodyFor(island: IslandData, note: NoteSpot): { title: string; text: str
 }
 
 /** Which of a chapter's texts a paper carries, or -1. A place with papers to spare begins its own again; those further off keep to theirs. */
-function textIndexOf({ notes, farNotes }: ChapterLayout, note: NoteSpot): number {
-  const near = notes.findIndex(({ id }) => id === note.id);
-  if (near >= 0) return near % NOTES_AT_THE_PLACE;
-  const far = farNotes.findIndex(({ id }) => id === note.id);
-  return far >= 0 ? NOTES_AT_THE_PLACE + far : -1;
+function textIndexOf(ctx: SimContext, { id, notes, farNotes }: Ground, note: NoteSpot): number {
+  const near = notes.findIndex((other) => other.id === note.id);
+  if (near >= 0) return near % papersAtThePlace(id);
+  const far = farNotes.findIndex((other) => other.id === note.id);
+  return far >= 0 ? farPapersOf(tellingOf(ctx, id))[far] ?? -1 : -1;
 }
 
 /** Hands out the island's secrets: the chapters' own papers first, then other locks, a few leads, and one piece of advice. */
@@ -113,7 +114,7 @@ function roleOf(ctx: SimContext, note: NoteSpot): NoteRole {
   const { island } = ctx;
   const layouts = chapterLayouts(island);
   for (const layout of layouts) {
-    const index = textIndexOf(layout, note);
+    const index = textIndexOf(ctx, layout, note);
     if (index >= 0) return { type: 'chapter', layout, index };
   }
   if (note.revealsCodeFor !== null) {
@@ -122,7 +123,7 @@ function roleOf(ctx: SimContext, note: NoteSpot): NoteRole {
   }
   if (nearestToLanding(island)?.id === note.id) return { type: 'boarding' };
   const mast = radioGround(island);
-  const mastIndex = papersOf(mast).findIndex((paper) => paper.id === note.id);
+  const mastIndex = textIndexOf(ctx, mast, note);
   if (mastIndex >= 0) return { type: 'radio', ground: mast, index: mastIndex };
   const piece = evidenceAt(ctx, note.id);
   if (piece) return { type: 'evidence', piece };

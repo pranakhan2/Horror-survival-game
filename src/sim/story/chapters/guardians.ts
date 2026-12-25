@@ -92,16 +92,20 @@ function standAside(ctx: SimContext, quest: QuestState): void {
   delete ctx.state.flags[flagFor.guardianAwaited(quest.id)];
 }
 
-/** Numbers are for the middle difficulty; one of each kind always comes. */
+/** Numbers are for the middle difficulty; one of each kind always comes. Something of which there is only the one is weaker instead of fewer. */
 function bringOutGuardian(ctx: SimContext, ground: Ground, quest: QuestState): void {
   const siteId = guardianSite(ground);
+  const { monsters } = tellingOf(ctx, ground.id).guardian!;
+  const { threatPressure, singleGuardianHealth } = difficultyOf(ctx.state);
   let spawned = 0;
-  for (const { kind, count } of tellingOf(ctx, ground.id).guardian!.monsters) {
-    const wanted = Math.max(1, Math.round(count * difficultyOf(ctx.state).threatPressure));
+  for (const { kind, count } of monsters) {
+    const isOneOfAKind = count === 1;
+    const wanted = isOneOfAKind ? 1 : Math.max(1, Math.round(count * threatPressure));
     for (let i = 0; i < wanted; i++) {
       const tile = randomTileAround(ctx, ctx.rng, ctx.state.player.tile, GUARDIAN_DISTANCE);
       if (!tile) continue;
-      spawnMonster(ctx, kind, tile, { mood: 'stalking', siteId });
+      const monster = spawnMonster(ctx, kind, tile, { mood: 'stalking', siteId });
+      if (isOneOfAKind) monster.health = Math.round(monster.health * singleGuardianHealth);
       spawned++;
     }
   }

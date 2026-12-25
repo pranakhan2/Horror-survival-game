@@ -1,6 +1,7 @@
 /**
  * Proves that generated islands are deterministic, varied, and always playable.
  */
+import { papersAtThePlace } from '../src/content/story/chapters/movements';
 import { describe, expect, it } from 'vitest';
 import { distance, tileIndex } from '../src/core/grid';
 import { chapterLayouts } from '../src/sim/story/chapters/layout';
@@ -259,7 +260,7 @@ describe('things the player is sent to find, over many islands', () => {
         expect(liesInItsSite(island.sites, spot), `${island.seed}: ${spot.guaranteed.map(({ item }) => item).join()} in ${spot.id}`).toBe(true);
       }
       for (const { id, notes } of chapterLayouts(island)) {
-        expect(notes.length, `${island.seed}: ${id}`).toBeGreaterThanOrEqual(3);
+        expect(notes.length, `${island.seed}: ${id}`).toBeGreaterThanOrEqual(papersAtThePlace(id));
         for (const note of notes) expect(liesInItsSite(island.sites, note), `${island.seed}: ${id} paper ${note.id}`).toBe(true);
       }
     }

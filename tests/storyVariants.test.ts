@@ -1,18 +1,23 @@
 /** Every telling of every chapter, played through by the scripted player, with every answer to be found before it is wanted. */
 import { describe, expect, it } from 'vitest';
 import { VARIANTS } from '../src/content/story/chapters/index';
-import type { ChapterVariant } from '../src/content/story/chapters/variantTypes';
-import { CHAPTER_IDS, ChapterId } from '../src/content/text/chapterText';
+import { AFTERWORDS, LONG_AFTERWARDS } from '../src/content/story/chapters/afterwards';
+import type { ChapterVariant, Puzzle, PuzzleVersion } from '../src/content/story/chapters/variantTypes';
+import { CHAPTER_IDS, ChapterId, NUDGE_TITLE } from '../src/content/text/chapterText';
 import {
-  availableStoryChoices, chooseStoryChoice, currentObjective, debugCompleteObjective, debugJumpTo, debugSetChapterVariant,
+  availableStoryChoices, chooseStoryChoice, debugJumpTo, debugSetChapterVariant,
 } from '../src/sim/story/index';
-import { chapterLayouts, radioGround } from '../src/sim/story/chapters/layout';
-import { chapterClaims } from '../src/sim/story/chapters/curioClaims';
+import { Ground, chapterLayouts, radioGround } from '../src/sim/story/chapters/layout';
+import { CurioClaim, chapterClaims } from '../src/sim/story/chapters/curioClaims';
 import { openClaim, solutionOf } from '../src/sim/story/chapters/examine';
-import { asTold } from '../src/sim/story/chapters/puzzles';
+import { answerTo, asTold, asWritten, puzzlesOf, reasoningOf, versionOf } from '../src/sim/story/chapters/puzzles';
 import { chapterQuest } from '../src/sim/story/chapters/progress';
+import { longAfterwards, marksLeftBy, seeWhatCameOfIt } from '../src/sim/story/chapters/afterwards';
+import { chapterSlots } from '../src/sim/story/chapters/steps';
 import { startRadioQuest } from '../src/sim/story/ferry';
-import { currentStepId, questTrack } from '../src/sim/story/quests/engine';
+import { fill, listInProse } from '../src/sim/story/phrases';
+import { openStep, openSteps, questTrack } from '../src/sim/story/quests/engine';
+import { WRONG_TRIES_BEFORE_HINTS } from '../src/sim/story/tuning';
 import type { QuestState } from '../src/sim/types';
 import type { DeviceSpot, IslandData } from '../src/world/types';
 import { generateIsland } from '../src/worldgen/index';
@@ -68,36 +73,210 @@ describe('every telling', () => {
   });
 });
 
-describe('every puzzle', () => {
-  const puzzled = VARIANTS.flatMap((variant) => variant.steps.flatMap((step) => (step.do === 'examine' && step.puzzle ? [[`${variant.id}/${step.id}`, variant, step.id] as const] : [])));
+describe('the parts of a chapter', () => {
+  it.each(VARIANTS.map((variant) => [variant.id, variant] as const))('%s may be gone through in any order that its parts allow', (_, variant) => {
+    // The journal's own order is what every other test goes by. This is the other way about.
+    const seed = `${variant.id}-order`;
+    const { game, quest } = begin(variant, makeStoryIsland(seed), seed);
+    let mostAtOnce = 0;
+    playQuest(game, quest, () => { mostAtOnce = Math.max(mostAtOnce, openSteps(game.ctx, quest).length); }, undefined, 'last');
+    expect(quest.status).toBe('completed');
+    if (variant.chapter !== 'radio') expect(mostAtOnce).toBeGreaterThan(2);
+    expect(brokenLines(allWriting(game))).toEqual([]);
+  });
+});
 
-  it.each(puzzled)('%s can be answered from what has been read by then, is forgiving, and in the end gives a nudge', (_, variant, stepId) => {
-    for (let i = 0; i < 3; i++) {
-      const seed = `${variant.id}-puzzle-${i}`;
-      const { game, quest } = begin(variant, makeStoryIsland(seed), seed);
-      for (let turn = 0; turn < 60 && currentStepId(game.ctx, quest) !== stepId; turn++) debugCompleteObjective(game.ctx, quest.id);
-      const curio = game.ctx.island.interactables[currentObjective(quest)!.targetId!] as DeviceSpot;
-      const claim = openClaim(game.ctx, curio)!;
-      arrange(game, claim.step.when);
-      useThing(game, curio.id);
-      const puzzle = claim.step.puzzle!;
-      const solution = solutionOf(game.ctx, claim);
+describe('every choice', () => {
+  const choices = VARIANTS.flatMap((variant) => [
+    ...variant.steps.flatMap((step) => (step.do === 'examine' && step.answers ? [[`${variant.id}/${step.id}`, step.answers] as const] : [])),
+    ...(variant.guardian ? [[`${variant.id}/guardian`, variant.guardian.answers] as const] : []),
+  ]);
+  const everything = JSON.stringify(VARIANTS);
+  const isReadLater = (mark: string): boolean => [`{"is":"marked","mark":"${mark}"`, `{"is":"unmarked","mark":"${mark}"`].some((condition) => everything.includes(condition));
+  const comesBack = (mark: string): boolean => AFTERWORDS[mark] !== undefined || LONG_AFTERWARDS[mark] !== undefined || isReadLater(mark);
+
+  it('comes back later, and in a way of its own for each answer', () => {
+    for (const [where, answers] of choices) {
+      const left = answers.map(({ effects }) => (effects ?? []).flatMap((effect) => (effect.does === 'mark' ? [effect.mark] : [])));
+      expect(new Set(left.map((marks) => marks.join())).size, `${where}: two answers come to the same thing`).toBe(answers.length);
+      expect(left.flat().filter((mark) => !comesBack(mark)), where).toEqual([]);
+    }
+  });
+
+  it('is what the afterwords are about', () => {
+    const left = new Set(VARIANTS.flatMap(marksLeftBy));
+    expect([...Object.keys(AFTERWORDS), ...Object.keys(LONG_AFTERWARDS)].filter((mark) => !left.has(mark))).toEqual([]);
+  });
+
+  it.each(VARIANTS.map((variant) => [variant.id, variant] as const))('in %s is written up some mornings after, and only once', (_, variant) => {
+    const seed = `${variant.id}-after`;
+    const game = playThrough(variant, makeStoryIsland(seed), seed, 'spare');
+    const expected = marksLeftBy(variant).filter((mark) => AFTERWORDS[mark] && game.state.flags[`mark:${mark}`] === true);
+    const pages = (): string[] => game.state.journal.map(({ title }) => title);
+    expect(expected.filter((mark) => pages().includes(AFTERWORDS[mark]!.title))).toEqual([]);
+    // The chapters before this one have things to come back too.
+    for (let morning = 0; morning < 30; morning++) seeWhatCameOfIt(game.ctx);
+    for (const mark of expected) expect(pages().filter((title) => title === AFTERWORDS[mark]!.title), mark).toHaveLength(1);
+    expect(brokenLines(allWriting(game))).toEqual([]);
+    const closing = marksLeftBy(variant).find((mark) => LONG_AFTERWARDS[mark] && game.state.flags[`mark:${mark}`] === true);
+    expect(closing === undefined).toBe(variant.chapter === 'radio');
+    if (closing) expect(longAfterwards(game.ctx)).toContain(LONG_AFTERWARDS[closing]);
+  });
+});
+
+describe('every puzzle', () => {
+  const puzzled = VARIANTS.flatMap((variant) => puzzlesOf(variant).map((step) => [`${variant.id}/${step.id}`, variant, step] as const));
+
+  it.each(puzzled)('%s is reasoned out in more than one way, from what has been come by when it is reached', (_, variant, step) => {
+    const isWoven = step.thread !== undefined;
+    expect(step.puzzle.versions.length).toBeGreaterThanOrEqual(isWoven ? 1 : 2);
+    expect(new Set(step.puzzle.versions.map(({ flaw }) => flaw)).size).toBe(step.puzzle.versions.length);
+    for (const version of step.puzzle.versions) {
+      const seed = seedDealing(variant, step, version);
+      const { game, claim } = goToPuzzle(variant, step.id, seed);
+      const { ctx } = game;
+      const reasoning = reasoningOf(ctx.island.seed, variant.id, step);
+      const known = allWriting(game).join('\n');
+      const names = chapterSlots(ctx, groundOf(ctx.island, variant));
+      for (const source of [reasoning.written, reasoning.seen, reasoning.heard?.text]) {
+        if (source) expect(known.toLowerCase(), `${seed}: ${source.slice(0, 60)}`).toContain(fill(source, names).toLowerCase());
+      }
+      expect(reasoning.seen ?? reasoning.heard, 'something besides the paper').toBeDefined();
+      const solution = solutionOf(ctx, claim);
+      expect(ordersThatFit(step.puzzle, reasoning, seed, variant.id, step.id)).toEqual([solution]);
+    }
+  });
+
+  it.each(puzzled)('%s answers the obvious mistake with a clue, gives way in three stages, and is never shut', (_, variant, step) => {
+    for (const version of step.puzzle.versions) {
+      const seed = seedDealing(variant, step, version);
+      const { game, claim, quest } = goToPuzzle(variant, step.id, seed);
+      const { ctx } = game;
+      const { puzzle } = step;
       expect(new Set(puzzle.options).size).toBe(puzzle.options.length);
-      const known = allWriting(game).join('\n').toLowerCase();
-      for (const option of solution) expect(known, `${variant.id}/${stepId}: ${asTold(puzzle, option)}`).toContain(asTold(puzzle, option).toLowerCase());
-      const enter = (options: readonly number[]): void => {
-        for (const option of options) chooseStoryChoice(game.ctx, availableStoryChoices(game.ctx).find(({ id }) => id.startsWith('puzzle:') && id.endsWith(`:${option}`))!.id);
-      };
-      const wrong = solution.map((option) => (option + 1) % puzzle.options.length);
-      for (let tries = 0; tries < 3; tries++) enter(wrong);
-      expect(currentStepId(game.ctx, quest)).toBe(stepId);
-      const nudge = game.state.journal.at(-1)!.text.toLowerCase();
-      for (const option of solution) expect(nudge).toContain(asTold(puzzle, option).toLowerCase());
-      enter(solution);
-      expect(currentStepId(game.ctx, quest)).not.toBe(stepId);
+      const reasoning = reasoningOf(ctx.island.seed, variant.id, step);
+      const names = chapterSlots(ctx, groundOf(ctx.island, variant));
+      const solution = solutionOf(ctx, claim);
+      const mistake = asWritten(puzzle, reasoning, solution);
+      expect(mistake).not.toEqual(solution);
+      for (const text of [reasoning.trap, ...reasoning.hints]) expect(text).not.toMatch(/\{(said|true|odd|right|used)/i);
+      const page = (): string => game.state.journal.find(({ title }) => title === fill(NUDGE_TITLE, { title: fill(step.scene.title, names) }))?.text ?? '';
+      const before = game.state.clockMinutes;
+      const stages = [reasoning.hints[0], reasoning.hints[1], puzzle.nudge].map((hint) => fill(hint, names));
+      for (let tries = 1; tries <= WRONG_TRIES_BEFORE_HINTS[2]; tries++) {
+        enter(game, mistake);
+        expect(game.incidents.at(-1)!.text.startsWith(fill(reasoning.trap, names))).toBe(true);
+        const stage = WRONG_TRIES_BEFORE_HINTS.filter((patience) => patience <= tries).length;
+        stages.forEach((hint, index) => expect(page().includes(hint), `hint ${index + 1} after ${tries}`).toBe(index < stage));
+        expect(page().startsWith(stages[stage - 1]!)).toBe(true);
+      }
+      expect(game.state.clockMinutes).toBeGreaterThan(before);
+      for (const option of solution) expect(page().toLowerCase()).toContain(asTold(puzzle, option).toLowerCase());
+      expect(openStep(ctx, quest, step.id)).toBeDefined();
+      enter(game, solution);
+      expect(openStep(ctx, quest, step.id)).toBeUndefined();
     }
   });
 });
+
+type PuzzleStep = ReturnType<typeof puzzlesOf>[number];
+
+const groundOf = (island: IslandData, { chapter }: ChapterVariant): Ground => chapterLayouts(island).find(({ id }) => id === chapter) ?? radioGround(island);
+
+/** A game in which a puzzle is to be reasoned out in one particular way. */
+function seedDealing(variant: ChapterVariant, step: PuzzleStep, version: PuzzleVersion): string {
+  for (let number = 0; number < 200; number++) {
+    const seed = `${variant.id}-puzzle-${number}`;
+    if (versionOf(makeStoryIsland(seed).seed, variant.id, step.id, step.puzzle) === version) return seed;
+  }
+  throw new Error(`${variant.id}/${step.id} is never reasoned out by way of ${version.flaw}`);
+}
+
+/** Does whatever comes before a puzzle in the order the journal suggests, and then looks at the thing itself. */
+function goToPuzzle(variant: ChapterVariant, stepId: string, seed: string): { game: StoryGame; quest: QuestState; claim: CurioClaim } {
+  const { game, quest } = begin(variant, makeStoryIsland(seed), seed);
+  playQuest(game, quest, () => {}, () => openStep(game.ctx, quest, stepId) !== undefined);
+  const curio = game.ctx.island.interactables[openStep(game.ctx, quest, stepId)!.targetId!] as DeviceSpot;
+  const claim = openClaim(game.ctx, curio)!;
+  expect(claim.step.id).toBe(stepId);
+  arrange(game, claim.step.when);
+  useThing(game, curio.id);
+  return { game, quest, claim };
+}
+
+function enter(game: StoryGame, options: readonly number[]): void {
+  for (const option of options) chooseStoryChoice(game.ctx, availableStoryChoices(game.ctx).find(({ id }) => id.startsWith('puzzle:') && id.endsWith(`:${option}`))!.id);
+}
+
+/**
+ * Every order that agrees with both the paper and whatever sets it right, found as a careful player would find it: from which
+ * things the second source names, and never from the answer. There had better be exactly one.
+ */
+function ordersThatFit(puzzle: Puzzle, version: PuzzleVersion, seed: string, variantId: string, stepId: string): number[][] {
+  const evidence = [version.seen, version.heard?.text].join(' ').toLowerCase();
+  const isNamed = (option: number): boolean => new RegExp(`(^|[^a-z])${asTold(puzzle, option).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(evidence);
+  const written = asWritten(puzzle, version, answerTo(makeStoryIsland(seed).seed, variantId, stepId, puzzle));
+  const named = puzzle.options.map((_, option) => option).filter(isNamed);
+  switch (version.flaw) {
+    case 'swapped':
+      if (/\d{4}, by/.test(version.written)) return [byTheRightTime(version.written, evidence, written)];
+      if (named.length === 1) return [atItsMonth(evidence, named[0]!, written)];
+      // Just the two that have changed places are spoken of, and they stand side by side.
+      expect(named).toHaveLength(2);
+      return written.slice(1).flatMap((option, index) => (named.includes(option) && named.includes(written[index]!)
+        ? [written.map((other, position) => (position === index ? option : position === index + 1 ? written[index]! : other))] : []));
+    case 'backwards':
+      expect(named.every((option) => option === written.at(-1) || option === written[0])).toBe(true);
+      expect(named.length).toBeLessThanOrEqual(1);
+      return [[...written].reverse()];
+    case 'late':
+      expect(named).toHaveLength(1);
+      return written.flatMap((option, index) => (option === named[0] ? [[...written.slice(index), ...written.slice(0, index)]] : []));
+    case 'stranger': {
+      const belonging = combinations(puzzle.options.map((_, option) => option), written.length)
+        .find((options) => evidence.includes(listInProse(options.map((option) => asTold(puzzle, option))).toLowerCase()));
+      if (belonging) {
+        const [pushedOut, ...others] = belonging.filter((option) => !written.includes(option));
+        expect(others).toEqual([]);
+        return [written.map((option) => (belonging.includes(option) ? option : pushedOut!))];
+      }
+      const unused = puzzle.options.map((_, option) => option).filter((option) => !written.includes(option));
+      const missing = unused.length === 1 ? unused[0] : unused.find((option) => named.includes(option));
+      expect(missing).toBeDefined();
+      return written.filter(isNamed).map((stranger) => written.map((option) => (option === stranger ? missing! : option)));
+    }
+    case 'scattered': {
+      const rules = [...version.rules!.written, ...version.rules!.other];
+      const places = written.map((_, index) => index + 1);
+      const orders = orderings(places).filter((order) => rules.every(([first, second]) => order.indexOf(first) < order.indexOf(second)));
+      return orders.map((order) => order.map((place) => written[version.names!.indexOf(place)]!));
+    }
+  }
+}
+
+/** Farrow's watch was eleven minutes fast, and the ship's clock was right. */
+function byTheRightTime(written: string, evidence: string, options: readonly number[]): number[] {
+  expect(evidence).toContain('eleven minutes fast');
+  const times = [...written.matchAll(/(\d\d)(\d\d), by (the ship's clock|Lt\. F\.'s watch):/g)]
+    .map(([, hours, minutes, clock]) => Number(hours) * 60 + Number(minutes) - (clock!.startsWith('Lt') ? 11 : 0));
+  return options.map((option, index) => ({ option, time: times[index]! })).sort((a, b) => a.time - b.time).map(({ option }) => option);
+}
+
+/** Somebody knows the month in which one of the things was asked, and it's not the month that the paper gives. */
+function atItsMonth(evidence: string, option: number, written: readonly number[]): number[] {
+  const place = ['june', 'july', 'august', 'september'].findIndex((month) => evidence.includes(month));
+  return written.map((other, position) => (position === place ? option : other === option ? written[place]! : other));
+}
+
+function combinations(items: readonly number[], howMany: number): number[][] {
+  if (howMany === 0) return [[]];
+  return items.flatMap((item, index) => combinations(items.slice(index + 1), howMany - 1).map((rest) => [item, ...rest]));
+}
+
+function orderings(items: readonly number[]): number[][] {
+  if (items.length === 0) return [[]];
+  return items.flatMap((item) => orderings(items.filter((other) => other !== item)).map((rest) => [item, ...rest]));
+}
 
 const known = new Map<string, IslandData>();
 function islandFor(seed: string): IslandData {

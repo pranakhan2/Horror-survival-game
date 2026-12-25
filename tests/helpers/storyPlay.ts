@@ -14,6 +14,8 @@ import { allHold } from '../../src/sim/story/scenes/conditions';
 import {
   availableStoryChoices, buildStructure, chooseDialogueOption, chooseStoryChoice, currentObjective, getDialogue, performRitual, pieceBarredReason, storySystem,
 } from '../../src/sim/story/index';
+import { openSteps } from '../../src/sim/story/quests/engine';
+import { countOwned } from '../../src/sim/story/effects';
 import { flagFor, FLAGS } from '../../src/sim/story/flags';
 import type { QuestObjective, QuestState } from '../../src/sim/types';
 import type { ContainerSpot, DeviceSpot } from '../../src/world/types';
@@ -59,11 +61,15 @@ export function playToTheSeal(game: StoryGame): PlayReport {
   return report;
 }
 
-/** Plays one quest from wherever it stands to its end. */
-export function playQuest(game: StoryGame, quest: QuestState, beforeStep: (step: QuestObjective) => void = () => {}): void {
+/** Plays one quest from wherever it stands to its end, or until the caller has seen enough. Of several steps that are open it takes the first or the last. */
+export function playQuest(
+  game: StoryGame, quest: QuestState, beforeStep: (step: QuestObjective) => void = () => {}, isFarEnough: () => boolean = () => false,
+  takes: 'first' | 'last' = 'first',
+): void {
   for (let turn = 0; turn < MOST_TURNS && quest.status === 'active' && !game.state.ending; turn++) {
+    if (isFarEnough()) return;
     settleEncounter(game);
-    const step = currentObjective(quest)!;
+    const step = (takes === 'last' ? openSteps(game.ctx, quest).at(-1)?.step : undefined) ?? currentObjective(quest)!;
     beforeStep(step);
     const before = JSON.stringify(quest.objectives);
     doStep(game, quest, step);
@@ -267,7 +273,10 @@ function build(game: StoryGame, kind: StructureKind): void {
   const { structures } = game.state.base;
   if (structures.some((s) => s.kind === kind)) return;
   for (const first of STRUCTURES[kind].requires) build(game, first);
-  give(game, ...STRUCTURES[kind].cost.map((stack) => ({ ...stack })));
+  const cost = (): { item: ItemId; quantity: number }[] => STRUCTURES[kind].cost.map((stack) => ({ ...stack }));
+  give(game, ...cost());
+  // A chapter that was waiting for wood for its plank takes it as soon as there's enough in the house.
+  give(game, ...cost().filter(({ item, quantity }) => countOwned(game.ctx, item) < quantity));
   const plot = game.ctx.island.buildPlots.find(({ id }) => !structures.some((s) => s.plotId === id))!;
   demand(buildStructure(game.ctx, kind, plot.id));
 }

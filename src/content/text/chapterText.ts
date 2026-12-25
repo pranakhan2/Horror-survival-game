@@ -22,8 +22,21 @@ export const PIECE_NOT_YET = "You reach for it, and the hair rises on your arms.
 
 /** Between two choices of a longer order. {soFar} */
 export const PUZZLE_SO_FAR = "{soFar}. So far, nothing has objected.";
-/** A working-out in the journal after several failures. {title} */
-export const NUDGE_TITLE = "{title}: I think I have it";
+/** Added to a wrong answer, by how much of it was in its right place. */
+export const RIGHT_PLACES = [
+  "None of it was in its place.", "One thing was in its place, by the feel of it, and only one.",
+  "Two of them were in their places.", "Three of them were in their places, and one was not.",
+] as const;
+/** For what somebody would have said, who isn't here to say it. {heard} */
+export const WORD_LEFT = "There's nobody left to ask, but my uncle had asked before me, and he'd written it on a card. '{heard}'";
+/** Between two things that one person has to say at once. */
+export const AND_ANOTHER_THING = "And there's another thing, while you're here.";
+/** Said by somebody who has a paper to give. */
+export const HANDED_OVER = [
+  "Here. I have it on me.", "Here it is. You'd better have it.", "I've got it here for you.", "Take it. I would sooner that it was read by somebody.",
+] as const;
+/** What the player has worked out so far at a puzzle, after failing at it. {title} */
+export const NUDGE_TITLE = "{title}: what I make of it";
 
 /** Said when the person a chapter would send the player to has gone for good. */
 export const NOBODY_LEFT_TO_ASK = "You had meant to ask somebody about it. They aren't here to be asked. You will have to go on without.";

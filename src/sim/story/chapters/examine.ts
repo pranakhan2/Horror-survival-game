@@ -3,7 +3,7 @@
  * something to work out, or to decide, before the chapter goes on.
  */
 import type { ExamineStep, Puzzle } from '../../../content/story/chapters/variantTypes';
-import { NUDGE_TITLE, PUZZLE_SO_FAR } from '../../../content/text/chapterText';
+import { NUDGE_TITLE, PUZZLE_SO_FAR, RIGHT_PLACES } from '../../../content/text/chapterText';
 import type { DeviceSpot } from '../../../world/types';
 import type { SimContext } from '../../context';
 import { difficultyOf } from '../../difficulty';
@@ -13,17 +13,18 @@ import { IntentResult, OK, refuse } from '../effects';
 import { flagNumber, flagText } from '../flags';
 import { writeJournal } from '../journal';
 import { Slots, capitalise, fill, listInProse, numberWord } from '../phrases';
-import { currentObjective, currentStepId, questTrack, setStepProgress } from '../quests/engine';
+import { openStep, questTrack, setStepProgress } from '../quests/engine';
 import { StoryChoice, answerChoices, giveAnswer } from '../scenes/choosing';
 import { allHold } from '../scenes/conditions';
 import { carryOut } from '../scenes/effects';
 import { setMark } from '../scenes/marks';
-import { WRONG_TRIES_BEFORE_NUDGE } from '../tuning';
+import { MINUTES_LOST_BY_A_WRONG_TRY, WRONG_TRIES_BEFORE_HINTS } from '../tuning';
 import { CurioClaim, chapterClaims } from './curioClaims';
 import { openEarnedDoors } from './doors';
 import { Ground, chapterLayouts, radioGround } from './layout';
 import { chapterQuest } from './progress';
-import { answerTo, asTold } from './puzzles';
+import { handOver } from './papers';
+import { answerTo, asTold, asWritten, isSame, reasoningOf } from './puzzles';
 import { chapterSlots } from './steps';
 import { tellingOf } from './telling';
 
@@ -39,7 +40,7 @@ export function openClaim(ctx: SimContext, curio: DeviceSpot): CurioClaim | null
   const claim = chapterClaims(ctx).find(({ ground, step }) => {
     const quest = chapterQuest(ctx, ground);
     // What the journal says is what counts: a chapter begun in an older version may have settled on another curio.
-    return quest?.status === 'active' && currentStepId(ctx, quest) === step.id && currentObjective(quest)?.targetId === curio.id;
+    return quest !== undefined && openStep(ctx, quest, step.id)?.targetId === curio.id;
   });
   return claim ? { ...claim, curio } : null;
 }
@@ -54,8 +55,18 @@ export function examineForChapter(ctx: SimContext, claim: CurioClaim): void {
     return;
   }
   const further = (step.also ?? []).filter(({ when }) => allHold(ctx, when)).map(({ text }) => text);
-  showCard(ctx, `examine:${claim.ground}:${step.id}`, { title: step.scene.title, text: [step.scene.text, ...further].join('\n\n') }, slots);
+  showCard(ctx, `examine:${claim.ground}:${step.id}`, { title: step.scene.title, text: [step.scene.text, ...further, ...seenAt(ctx, claim)].join('\n\n') }, slots);
   if (!step.puzzle && !step.answers) finish(ctx, claim);
+}
+
+/** What there is at the thing itself to set a paper right by. */
+function seenAt(ctx: SimContext, { ground, step }: CurioClaim): string[] {
+  const { seen } = isPuzzle(step) ? reasoningOf(ctx.island.seed, tellingOf(ctx, ground).id, step) : {};
+  return seen ? [seen] : [];
+}
+
+function isPuzzle(step: ExamineStep): step is ExamineStep & { puzzle: Puzzle } {
+  return step.puzzle !== undefined;
 }
 
 /** What can be done at it now. Each stage of a puzzle has ids of its own, so that it is put to the player anew. */
@@ -104,20 +115,43 @@ function enter(ctx: SimContext, claim: CurioClaim, puzzle: Puzzle, option: numbe
     return OK;
   }
   delete ctx.state.flags[flags.entered];
-  const answer = answerTo(ctx.island.seed, tellingOf(ctx, claim.ground).id, step.id, puzzle);
-  if (entered.every((chosen, position) => chosen === answer[position])) {
+  const variantId = tellingOf(ctx, claim.ground).id;
+  const answer = answerTo(ctx.island.seed, variantId, step.id, puzzle);
+  if (isSame(entered, answer)) {
     setMark(ctx, `solved:${step.id}`);
     finish(ctx, claim);
     return OK;
   }
+  const reasoning = reasoningOf(ctx.island.seed, variantId, { ...step, puzzle });
   const tries = flagNumber(ctx.state, flags.wrongTries) + 1;
   ctx.state.flags[flags.wrongTries] = tries;
   carryOut(ctx, puzzle.penalty);
-  const patience = Math.max(1, Math.round(WRONG_TRIES_BEFORE_NUDGE * difficultyOf(ctx.state).threatPressure));
-  const nudge = tries === patience ? fill(puzzle.nudge, slots) : null;
-  if (nudge) writeJournal(ctx, 'lore', fill(NUDGE_TITLE, { title: step.scene.title }), nudge);
-  showCard(ctx, 'puzzle_wrong', { title: step.scene.title, text: nudge ? `${puzzle.wrong}\n\n${nudge}` : puzzle.wrong }, slots);
+  ctx.state.clockMinutes += MINUTES_LOST_BY_A_WRONG_TRY;
+  const isObviousMistake = isSame(entered, asWritten(puzzle, reasoning, answer));
+  const inPlace = entered.filter((chosen, position) => chosen === answer[position]).length;
+  const response = isObviousMistake ? reasoning.trap : `${puzzle.wrong} ${RIGHT_PLACES[inPlace]!}`;
+  const hint = hintAfter(ctx, tries, [...reasoning.hints, puzzle.nudge]);
+  if (hint) writeHint(ctx, fill(NUDGE_TITLE, { title: step.scene.title }), fill(hint, slots));
+  showCard(ctx, 'puzzle_wrong', { title: step.scene.title, text: hint ? `${response}\n\n${hint}` : response }, slots);
   return OK;
+}
+
+/** The hint that is due after this many wrong tries, if one is: they come sooner on the gentler levels. */
+function hintAfter(ctx: SimContext, tries: number, hints: readonly string[]): string | undefined {
+  const { threatPressure } = difficultyOf(ctx.state);
+  return hints[WRONG_TRIES_BEFORE_HINTS.findIndex((patience) => tries === Math.max(1, Math.round(patience * threatPressure)))];
+}
+
+/** All the hints about one thing are kept on one page of the journal, the newest at its head. */
+function writeHint(ctx: SimContext, title: string, hint: string): void {
+  const page = ctx.state.journal.find((entry) => entry.title === title);
+  if (!page) {
+    writeJournal(ctx, 'lore', title, hint);
+    return;
+  }
+  page.text = `${hint}\n\n${page.text}`;
+  page.minute = Math.floor(ctx.state.clockMinutes);
+  ctx.events.emit('journalWritten', { entryId: page.id });
 }
 
 function finish(ctx: SimContext, claim: CurioClaim): void {
@@ -128,6 +162,7 @@ function finish(ctx: SimContext, claim: CurioClaim): void {
     writeJournal(ctx, 'event', fill(step.done.title, slots), fill(step.done.text, slots));
   }
   carryOut(ctx, step.effects);
+  if (step.hands !== undefined) handOver(ctx, claim.ground, step.hands, slots);
   const quest = chapterQuest(ctx, claim.ground);
   // Where another step waits for the same thing, it has not done its work yet.
   const isWantedAgain = chapterClaims(ctx).some((other) => !(other.ground === claim.ground && other.step.id === step.id) && other.curio.id === curio.id && !isDone(ctx, other));

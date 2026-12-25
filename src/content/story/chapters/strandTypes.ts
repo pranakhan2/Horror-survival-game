@@ -2,9 +2,9 @@
 import type { ChapterId } from '../../text/chapterText';
 import type { VariantStep } from './variantTypes';
 
-/** Papers of a strand's lie elsewhere on the island. These are their places among the chapter's, after the telling's own seven. */
-export const FIRST_PAPER = 7;
-export const SECOND_PAPER = 8;
+/** A strand's own two papers. The first lies elsewhere on the island; the second is come by along the way. Woven in, they are numbered after the telling's own. */
+export const FIRST_PAPER = 0;
+export const SECOND_PAPER = 1;
 
 export interface Strand {
   id: string;

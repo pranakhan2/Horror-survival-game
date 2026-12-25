@@ -13,6 +13,7 @@ import { revealStowedItems } from './effects';
 import { onGameEnded } from './endings';
 import { FLAGS, flagFor, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
+import { seeWhatCameOfIt } from './chapters/afterwards';
 import { pieceBarredReason } from './chapters/barriers';
 import { onPieceUncovered, tendChapters } from './chapters/index';
 import { onInnerDoorOpened } from './cellar';
@@ -191,6 +192,7 @@ function listenToTime(ctx: SimContext): void {
     endBreach(ctx, true);
     endFirstFight(ctx);
     beginDay(ctx, day);
+    seeWhatCameOfIt(ctx);
     explainTheNight(ctx);
     setOutFromHouse(ctx);
     checkFragments(ctx);

@@ -39,6 +39,8 @@ export interface DifficultySettings {
   lootAbundance: number;
   /** Strength and frequency of the storyteller's threats (wanderers, night attacks). */
   threatPressure: number;
+  /** Health of a creature guarding one of the story's places when there is only one of its kind, and so no fewer of it to send. */
+  singleGuardianHealth: number;
   /** Length of quest deadlines. */
   deadlineLength: number;
   /** Bonus added to the chance of fleeing a fight (0..1, additive). */
@@ -66,6 +68,7 @@ export const DIFFICULTY_SETTINGS: Record<DifficultyLevel, DifficultySettings> = 
     monsterAwareness: 0.75,
     lootAbundance: 1.3,
     threatPressure: 0.5,
+    singleGuardianHealth: 0.4,
     deadlineLength: 2,
     fleeBonus: 0.25,
     collapse: 'rescued',
@@ -82,6 +85,7 @@ export const DIFFICULTY_SETTINGS: Record<DifficultyLevel, DifficultySettings> = 
     monsterAwareness: 1,
     lootAbundance: 1,
     threatPressure: 1,
+    singleGuardianHealth: 0.4,
     deadlineLength: 1,
     fleeBonus: 0,
     collapse: 'rescued',
@@ -98,6 +102,7 @@ export const DIFFICULTY_SETTINGS: Record<DifficultyLevel, DifficultySettings> = 
     monsterAwareness: 1.2,
     lootAbundance: 0.8,
     threatPressure: 1.4,
+    singleGuardianHealth: 1,
     deadlineLength: 0.8,
     fleeBonus: -0.1,
     collapse: 'final',

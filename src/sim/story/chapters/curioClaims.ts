@@ -2,14 +2,16 @@
  * Settles which of the curios at a chapter's place stands for which of its steps. Follows from
  * the deal and the island alone, so it is worked out afresh whenever it is wanted.
  */
+import { farPapersOf } from '../../../content/story/chapters/movements';
 import type { ExamineStep, VariantStep } from '../../../content/story/chapters/variantTypes';
+import type { GridPoint } from '../../../core/grid';
 import type { DeviceSpot, IslandData, SiteKind } from '../../../world/types';
-import { distance } from '../../../core/grid';
 import type { SimContext } from '../../context';
 import { StoryDeal, dealOf } from '../deal';
 import { devicesOfKind } from '../places';
 import { doorsBefore, isBehindKeyedDoor, isEverReachable, isStoryReachable, storyDoorsAt } from '../rooms';
 import { Ground, GroundId, chapterLayouts, radioGround } from './layout';
+import { outOfTheWay } from './rounds';
 import { tellingOf } from './telling';
 
 export interface CurioClaim {
@@ -46,14 +48,18 @@ export function curioForStep(ctx: SimContext, ground: GroundId, stepId: string):
 }
 
 function claimFor(ctx: SimContext, ground: Ground, grounds: readonly Ground[], isElsewhere: boolean, claims: CurioClaim[]): void {
-  const { steps } = tellingOf(ctx, ground.id);
+  const telling = tellingOf(ctx, ground.id);
+  const { steps } = telling;
   const curios = devicesOfKind(ctx, 'curio');
   const isFree = (curio: DeviceSpot): boolean => !claims.some((claim) => claim.curio.id === curio.id);
+  const stopsSoFar = (): GridPoint[] => [
+    ...ground.farNotes.slice(0, farPapersOf(telling).length), ...claims.filter((claim) => claim.ground === ground.id && claim.step.at !== undefined).map(({ curio }) => curio),
+  ].map(({ tile }) => tile);
   steps.forEach((step, index) => {
     if (step.do !== 'examine' || (step.at !== undefined) !== isElsewhere) return;
     const curio = step.at === undefined ? bestToUse(curios.filter((spot) => isWithinTheStory(ctx, ground, steps, index, spot)), step, claims)
       : step.at === 'house' ? bestToUse(atTheHouse(ctx, curios), step, claims)
-        : somewhereElse(ctx, curios.filter(isFree), step, step.at, ground, grounds);
+        : somewhereElse(ctx, curios.filter(isFree), step, step.at, ground, grounds, stopsSoFar());
     if (curio) claims.push({ ground: ground.id, step, curio });
   });
 }
@@ -79,14 +85,15 @@ function atTheHouse({ island }: SimContext, curios: readonly DeviceSpot[]): Devi
   return curios.filter((curio) => curio.siteId === island.landmarks.familyHome && isEverReachable(island, curio));
 }
 
-/** The nearest that suits, at a place of the right kind that no chapter calls its own; failing that, the nearest of any sort. */
+/** The one least out of the way that suits, at a place of the right kind that no chapter calls its own; failing that, one of any sort. */
 function somewhereElse(
-  ctx: SimContext, free: readonly DeviceSpot[], step: ExamineStep, kinds: readonly SiteKind[], ground: Ground, grounds: readonly Ground[],
+  ctx: SimContext, free: readonly DeviceSpot[], step: ExamineStep, kinds: readonly SiteKind[], ground: Ground, grounds: readonly Ground[], along: readonly GridPoint[],
 ): DeviceSpot | undefined {
   const { sites, landmarks } = ctx.island;
   const spokenFor = [landmarks.familyHome, landmarks.ritualSite, ...grounds.flatMap(({ place, pieceSite }) => [place.id, pieceSite.id])];
+  const stops = [sites[landmarks.familyHome]!.centre, ground.place.centre, ...along];
   const open = free.filter((curio) => !spokenFor.includes(curio.siteId) && isStoryReachable(ctx.island, curio))
-    .sort((a, b) => distance(a.tile, ground.place.centre) - distance(b.tile, ground.place.centre));
+    .sort((a, b) => outOfTheWay(stops, a.tile) - outOfTheWay(stops, b.tile));
   const fitting = open.filter((curio) => kinds.includes(sites[curio.siteId]!.kind));
   return fitting.find((curio) => curio.look !== undefined && step.looks.includes(curio.look)) ?? fitting[0] ?? open[0];
 }

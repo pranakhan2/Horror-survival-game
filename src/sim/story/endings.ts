@@ -8,6 +8,7 @@ import { ROLE_IDS, RoleId } from '../../content/story/sceneTypes';
 import type { SimContext } from '../context';
 import { dayNumber } from '../queries';
 import type { SurvivorState } from '../types';
+import { longAfterwards } from './chapters/afterwards';
 import { dealOf } from './deal';
 import { announce } from './effects';
 import { FLAGS, flagSet } from './flags';
@@ -75,7 +76,7 @@ function writeEpilogue(ctx: SimContext, ending: ChosenEnding, residents: Survivo
   if (dead.length > 0) written.push(fill(EPILOGUE_DEAD, { names: listInProse(dead.map((s) => s.name)) }));
   // Whoever went down to the sea is past keeping accounts.
   if (ending !== 'joined_the_fog') {
-    written.push(...(ending === 'escaped' ? thoseLastSeen(ctx, abandoned) : howTheyEnded(ctx)), ...whatWasTrue(ctx, ending), ...whatComesBack(ctx));
+    written.push(...(ending === 'escaped' ? thoseLastSeen(ctx, abandoned) : howTheyEnded(ctx)), ...whatWasTrue(ctx, ending), ...whatComesBack(ctx), ...longAfterwards(ctx));
     if (devicesOfKind(ctx, 'grave').some((grave) => state.interactables[grave.id]?.activated)) written.push(fill(EPILOGUE_UNCLE, slots));
     written.push(EPILOGUE_DEEDS[deedsDone(ctx)]);
   }

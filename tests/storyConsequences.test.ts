@@ -12,7 +12,7 @@ import { ROLE_IDS } from '../src/content/story/sceneTypes';
 import { SPLIT_BETWEEN, SplitTopic, halfMark } from '../src/content/story/splitEvidence';
 import { FATE_IDS } from '../src/content/story/truthText';
 import {
-  availableStoryChoices, beliefStatement, chooseStoryChoice, currentObjective, debugCompleteObjective, debugJumpTo, isCurioLookedAt, sceneWaiting,
+  availableStoryChoices, beliefStatement, chooseStoryChoice, currentObjective, debugCompleteObjective, debugJumpTo, isCurioLookedAt, sceneWaiting, favourWaiting, chooseDialogueOption, getDialogue,
 } from '../src/sim/story/index';
 import { chapterQuest } from '../src/sim/story/chapters/progress';
 import { dealOf, rememberDeal } from '../src/sim/story/deal';
@@ -20,7 +20,7 @@ import { devicesOfKind } from '../src/sim/story/places';
 import { currentStepId } from '../src/sim/story/quests/engine';
 import { hasMark, setMark } from '../src/sim/story/scenes/marks';
 import { nextScene } from '../src/sim/story/scenes/roleScenes';
-import { holderOf } from '../src/sim/story/scenes/sceneSlots';
+import { holderOf, isAbout } from '../src/sim/story/scenes/sceneSlots';
 import { learnNext } from '../src/sim/story/truth/evidence';
 import { splitSlots } from '../src/sim/story/truth/splitEvidence';
 import {
@@ -236,5 +236,27 @@ describe('what the interface may ask', () => {
     heir.trust = 95;
     expect(sceneWaiting(game.ctx, heir.id)?.isTrusted).toBe(true);
     expect(sceneWaiting(game.ctx, -5)).toBeNull();
+  });
+
+  it('knows who has a favour to ask, without anybody having been called on', () => {
+    let waiting = 0;
+    for (const seed of ['favours-1', 'favours-2', 'favours-3']) {
+      const game = startStoryGame(seed);
+      settleIn(game);
+      passTime(game, 2 * 1440);
+      for (const { id } of game.state.survivors.filter(isAbout)) {
+        const before = JSON.stringify(game.state);
+        const isWaiting = favourWaiting(game.ctx, id);
+        expect(JSON.stringify(game.state)).toBe(before);
+        const wasWaiting = getDialogue(game.ctx, id).options.some((option) => option.id === 'need');
+        expect(isWaiting, `${seed}: ${id}`).toBe(wasWaiting);
+        if (!isWaiting) continue;
+        waiting++;
+        chooseDialogueOption(game.ctx, id, 'need');
+        expect(game.ctx.state.flags[`offer:${id}`], 'something is asked').toBeDefined();
+      }
+      expect(favourWaiting(game.ctx, -5)).toBe(false);
+    }
+    expect(waiting).toBeGreaterThan(0);
   });
 });

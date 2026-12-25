@@ -47,6 +47,8 @@ export interface QuestDraft {
 export interface StepTrack {
   id: string;
   siteId: number | null;
+  /** The steps that have to be done before this one comes into view. Left out where steps are simply taken one after another. */
+  needs?: readonly string[];
 }
 
 /** Builds an objective; steps after the first usually start hidden. */
@@ -91,6 +93,20 @@ export function currentStepId(ctx: SimContext, quest: QuestState): string | null
   return step ? questTrack(ctx, quest)[quest.objectives.indexOf(step)]?.id ?? null : null;
 }
 
+/** A step of a story quest by its name, if it is in view and still to be done. Several may be open at once. */
+export function openStep(ctx: SimContext, quest: QuestState, stepId: string): QuestObjective | undefined {
+  return openSteps(ctx, quest).find(({ id }) => id === stepId)?.step;
+}
+
+/** Every step of a story quest that the player could be getting on with. */
+export function openSteps(ctx: SimContext, quest: QuestState): { id: string; step: QuestObjective }[] {
+  if (quest.status !== 'active') return [];
+  return questTrack(ctx, quest).flatMap(({ id }, index) => {
+    const step = quest.objectives[index];
+    return step && !step.hidden && !step.done ? [{ id, step }] : [];
+  });
+}
+
 /** Quests that belong to the story itself: nobody gave them, and nobody's death can fail them. */
 export function isStoryQuest(quest: QuestState): boolean {
   return quest.templateId.startsWith('main:') || quest.templateId.startsWith('chapter:');
@@ -129,7 +145,7 @@ export function refreshQuest(ctx: SimContext, quest: QuestState): void {
       if (measured !== null && measured !== step.progress) { step.progress = measured; changed = true; }
       if (step.progress >= step.count) { step.done = true; changed = true; settled = false; }
     }
-    if (revealNextStep(quest)) { changed = true; settled = false; }
+    if (revealNextSteps(ctx, quest)) { changed = true; settled = false; }
   }
   moveMarker(ctx, quest);
   if (quest.objectives.every((step) => step.done)) completeQuest(ctx, quest);
@@ -166,8 +182,13 @@ export function setStepProgress(ctx: SimContext, quest: QuestState, stepId: stri
   refreshQuest(ctx, quest);
 }
 
-/** Shows the next hidden step once everything in view is done. */
-function revealNextStep(quest: QuestState): boolean {
+/** Shows whatever steps have now become possible: those whose needs are met, or simply the next once everything in view is done. */
+function revealNextSteps(ctx: SimContext, quest: QuestState): boolean {
+  const track = questTrack(ctx, quest);
+  const isDone = (id: string): boolean => track.every((entry, index) => entry.id !== id || quest.objectives[index]?.done !== false);
+  const ready = quest.objectives.filter((step, index) => step.hidden && track[index]?.needs?.every(isDone));
+  for (const step of ready) step.hidden = false;
+  if (ready.length > 0) return true;
   if (quest.objectives.some((step) => !step.hidden && !step.done)) return false;
   const next = quest.objectives.find((step) => step.hidden);
   if (!next) return false;

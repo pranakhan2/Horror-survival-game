@@ -18,6 +18,49 @@ import type { StoryCard } from '../../text/storyText';
 import type { CurioLook, SiteKind } from '../../../world/types';
 import type { Answer, Condition, Effect, RoleId } from '../sceneTypes';
 
+/** How the written account of an answer goes wrong. Each calls for another way of putting it right. */
+export type Flaw =
+  /** Two that follow one another have changed places. */
+  | 'swapped'
+  /** Told from the last to the first. */
+  | 'backwards'
+  /** It goes round, and the teller begins in the wrong place. */
+  | 'late'
+  /** One of them doesn't belong, and has pushed out one that does. */
+  | 'stranger'
+  /** Every one is named, but in no order; the order has to be pieced together from what is said about them. */
+  | 'scattered';
+
+/**
+ * One way of coming at a puzzle's answer; which one is dealt with the island. A paper gives an account
+ * that is wrong in one respect, and something of another kind (the thing itself, or somebody who was there) shows
+ * what is the matter with it. Neither will do alone. To take the paper at its word is the obvious mistake, and
+ * making it tells the player something.
+ *
+ * Slots, in these texts only: {said1}, {said2}... the account as the paper has it, {said} the whole of it; {true1}, {true2}...
+ * the answer; {used} everything in the answer, in the order of the buttons, which gives nothing away; and for a `stranger`,
+ * {odd} what doesn't belong and {right} what it pushed out. Each also with a capital.
+ */
+export interface PuzzleVersion {
+  flaw: Flaw;
+  /** Counting from one: the first of the two that are swapped, where a late account begins, or whose place the stranger has. */
+  at?: number;
+  /** For a scattered account: the places in the answer of those it names, in the order it names them. */
+  names?: readonly number[];
+  /** For a scattered account: what the two sources say of the order, as pairs of places, the earlier first. */
+  rules?: { written: readonly (readonly [number, number])[]; other: readonly (readonly [number, number])[] };
+  /** Put into the paper that has the slot {bellsWritten}, for a puzzle in the step `bells`. */
+  written: string;
+  /** Added to the scene at the curio itself. */
+  seen?: string;
+  /** Said by whoever is asked at another step, after what they have to say already. */
+  heard?: { from: string; text: string };
+  /** What comes of taking the paper at its word. A clue, never a bare refusal. */
+  trap: string;
+  /** What the player writes in his journal as he goes on failing: first where to look, then which two things to lay side by side. The puzzle's own nudge comes last. */
+  hints: readonly [string, string];
+}
+
 /** A thing to be set, struck or chosen in the right order. The order is dealt afresh in every game. */
 export interface Puzzle {
   /** What can be chosen; between three and six. */
@@ -30,11 +73,13 @@ export interface Puzzle {
   repeats?: true;
   /** The last option is a trap: it is never part of the answer. */
   lastIsNever?: true;
-  /** Shown when the answer comes out wrong, and it has to be begun again. */
+  /** The ways of coming at the answer; at least two in a telling's own puzzles. */
+  versions: readonly PuzzleVersion[];
+  /** Shown when the answer comes out wrong in any way but the obvious one, and it has to be begun again. */
   wrong: string;
   /** What it costs to be wrong. */
   penalty?: readonly Effect[];
-  /** Written in the journal after a few failures. Gives the answer. */
+  /** The last thing written in the journal after a good many failures. Gives the answer, so that nobody is ever stuck. */
   nudge: string;
 }
 
@@ -43,6 +88,10 @@ interface StepParts {
   id: string;
   /** What the journal tells the player to do. */
   task: string;
+  /** The strand it belongs to, if it isn't the telling's own. Once the piece is in hand each thread is followed by itself. */
+  thread?: string;
+  /** A paper that changes hands here, or turns up with the thing, so that nobody has to be sent for it. */
+  hands?: number;
 }
 
 /** What else is noticed in a scene by a player who has already learned something elsewhere. */
@@ -119,8 +168,8 @@ export interface ChapterVariant {
   company?: StoryCard;
   steps: readonly VariantStep[];
   /**
-   * Papers, in order. The first four are found at the place, and the second always carries the sign
-   * for the stone circle; the rest lie elsewhere on the island. For the mast only the first is near it.
+   * Papers, in order. The first few are found at the place (see `papersAtThePlace`), and the second always carries the sign
+   * for the stone circle; the rest lie elsewhere on the island, or are handed over by whoever has them.
    */
   papers: readonly StoryCard[];
   /** Why the piece cannot be had before a certain step is done. */
