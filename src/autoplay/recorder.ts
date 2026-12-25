@@ -6,7 +6,7 @@
 import type { ItemId, StructureKind } from '../content/ids';
 import { distance, GridPoint } from '../core/grid';
 import type { Game } from '../game/game';
-import { FLAGS, currentObjective } from '../sim/story';
+import { FLAGS } from '../sim/story';
 import {
   HumanTimeModel, OverheadCategory, OverheadTally, emptyOverhead, extraWalkingSeconds, readingSeconds, totalOverhead,
 } from './humanTime';
@@ -100,6 +100,8 @@ export class PlayRecorder {
 
   /** Estimated seconds by a finer division than the segments: a person, an encounter, a step of a chapter. */
   readonly details = new Map<string, number>();
+  /** Of that, what went on walking, and how far. */
+  readonly detailWalks = new Map<string, { seconds: number; tiles: number }>();
   private focus: SegmentId = 'act_one';
   private detail: string | null = null;
   private waitingFor: string | null = null;
@@ -160,6 +162,12 @@ export class PlayRecorder {
     if (this.detail) this.details.set(this.detail, (this.details.get(this.detail) ?? 0) + seconds);
   }
 
+  private noteWalk(seconds: number, tiles: number): void {
+    if (!this.detail) return;
+    const walk = this.detailWalks.get(this.detail) ?? { seconds: 0, tiles: 0 };
+    this.detailWalks.set(this.detail, { seconds: walk.seconds + seconds, tiles: walk.tiles + tiles });
+  }
+
   /** From now on, time is spent looking for this; null when nothing is wanting. */
   setWaitingFor(what: string | null): void {
     this.sample();
@@ -193,7 +201,11 @@ export class PlayRecorder {
     tally.sanityLost += Math.max(0, this.last.sanity - now.sanity);
     this.last = now;
     if (isWalking) tally.walkingSeconds += seconds;
-    if (isWalking) this.charge('walking', extraWalkingSeconds(seconds, this.model));
+    if (isWalking) {
+      const added = extraWalkingSeconds(seconds, this.model);
+      this.charge('walking', added);
+      this.noteWalk(seconds + added, 0);
+    }
     if (this.journalToRead.length > 0) this.readJournal();
     this.watchForMilestones();
   }
@@ -333,8 +345,9 @@ export class PlayRecorder {
 
   private readObjective(questId: number): void {
     const quest = this.game.state.quests.find((candidate) => candidate.id === questId);
-    const line = quest && currentObjective(quest)?.description;
-    if (line && !this.textsShown.has(line)) this.read(line);
+    // The journal lists everything that could be done now, not only the first of it.
+    const lines = quest?.objectives.filter((step) => !step.hidden && !step.done).map(({ description }) => description) ?? [];
+    for (const line of lines) if (!this.textsShown.has(line)) this.read(line);
   }
 
   private markChapter(questId: number, moment: 'started' | 'done'): void {
@@ -354,6 +367,7 @@ export class PlayRecorder {
   private noteStep(tile: GridPoint): void {
     const { island, state } = this.game;
     this.tally().tilesWalked += distance(this.lastTile, tile);
+    this.noteWalk(0, distance(this.lastTile, tile));
     this.lastTile = { ...tile };
     for (const site of island.sites) {
       if (this.sitesVisited.has(site.id) || distance(tile, site.centre) > site.radius) continue;

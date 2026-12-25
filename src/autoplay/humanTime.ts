@@ -40,8 +40,14 @@ export interface HumanTimeModel {
   secondsPerCombatTurn: number;
   /** To pick one move or attack, and watch it happen. */
   secondsPerCombatAction: number;
-  /** To go back to the paper that has the answer and work out what it means, for each attempt at a puzzle. */
-  secondsPerPuzzleAttempt: number;
+  /** To find an order that is written out somewhere and hold it in mind while entering it: the paper's own, or the one the journal gives in the end. */
+  secondsPerPuzzleCopied: number;
+  /**
+   * To set the two accounts of a puzzle against each other, for each attempt made by thinking. Made up of finding both in the
+   * journal again (20 seconds), going over some hundred words of them twice with care (80), and settling the order of four or five
+   * things and keeping it (50).
+   */
+  secondsPerPuzzleReasoned: number;
   /** To set one part of a puzzle and see it move. */
   secondsPerPuzzleMove: number;
   /** To weigh what is offered on a card before deciding, beyond the reading of it. */
@@ -73,7 +79,8 @@ export const DEFAULT_HUMAN_TIME: Readonly<HumanTimeModel> = {
   secondsPerFight: 6,
   secondsPerCombatTurn: 4,
   secondsPerCombatAction: 2.5,
-  secondsPerPuzzleAttempt: 45,
+  secondsPerPuzzleCopied: 45,
+  secondsPerPuzzleReasoned: 150,
   secondsPerPuzzleMove: 2,
   secondsPerStoryChoice: 8,
   secondsPerCurio: 2,
@@ -86,7 +93,7 @@ export const DEFAULT_HUMAN_TIME: Readonly<HumanTimeModel> = {
 export const BRISK_HUMAN_TIME: Readonly<HumanTimeModel> = {
   readingWordsPerMinute: 280, secondsPerCard: 1, shareOfJournalRead: 0.25, secondsPerDialogueChoice: 1.2, secondsPerContainer: 1.5, secondsPerLockCode: 5,
   secondsPerInventoryAction: 1.5, secondsPerCraft: 3, secondsPerBuild: 6, secondsPerFortification: 2.5, secondsPerRest: 4, secondsPerPerk: 8,
-  secondsPerDestination: 3, secondsPerFight: 3, secondsPerCombatTurn: 2, secondsPerCombatAction: 1.5, secondsPerPuzzleAttempt: 20,
+  secondsPerDestination: 3, secondsPerFight: 3, secondsPerCombatTurn: 2, secondsPerCombatAction: 1.5, secondsPerPuzzleCopied: 20, secondsPerPuzzleReasoned: 75,
   secondsPerPuzzleMove: 1.5, secondsPerStoryChoice: 3, secondsPerCurio: 1, secondsPerNewSite: 10, secondsPerNewBuilding: 3,
   walkingInefficiency: 1.1,
 };
@@ -95,7 +102,7 @@ export const BRISK_HUMAN_TIME: Readonly<HumanTimeModel> = {
 export const UNHURRIED_HUMAN_TIME: Readonly<HumanTimeModel> = {
   readingWordsPerMinute: 150, secondsPerCard: 3, shareOfJournalRead: 1, secondsPerDialogueChoice: 4, secondsPerContainer: 6, secondsPerLockCode: 20,
   secondsPerInventoryAction: 5, secondsPerCraft: 12, secondsPerBuild: 30, secondsPerFortification: 8, secondsPerRest: 10, secondsPerPerk: 45,
-  secondsPerDestination: 15, secondsPerFight: 12, secondsPerCombatTurn: 8, secondsPerCombatAction: 5, secondsPerPuzzleAttempt: 120,
+  secondsPerDestination: 15, secondsPerFight: 12, secondsPerCombatTurn: 8, secondsPerCombatAction: 5, secondsPerPuzzleCopied: 120, secondsPerPuzzleReasoned: 300,
   secondsPerPuzzleMove: 4, secondsPerStoryChoice: 20, secondsPerCurio: 5, secondsPerNewSite: 60, secondsPerNewBuilding: 15,
   walkingInefficiency: 2,
 };

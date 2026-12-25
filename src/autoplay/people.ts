@@ -140,8 +140,8 @@ export function callOn(player: AutoPlayer, survivorId: number, mayPromise: boole
   return isOffered;
 }
 
-/** Whether someone may be worth asking for a favour now. The answer is only had by asking. */
-export function mayWantSomething(player: AutoPlayer, survivor: SurvivorState): boolean {
+/** Whether he has a hand free for a favour, and has not yet had all that this person will ask. */
+export function mayTakeOnFavourOf(player: AutoPlayer, survivor: SurvivorState): boolean {
   const { state } = player;
   if (!state.base.established || survivor.status === 'stranger') return false;
   const favours = state.quests.filter((quest) => quest.status === 'active' && quest.giverSurvivorId !== null);

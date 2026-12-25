@@ -19,6 +19,7 @@ import { fightOn } from './combatPolicy';
 import type { HumanTimeModel } from './humanTime';
 import { Knowledge } from './knowledge';
 import type { Profile } from './profiles';
+import type { PuzzleRecord } from './puzzles';
 import { Milestone, PlayRecorder } from './recorder';
 import { StuckDetector, StuckKind } from './stuckDetector';
 import { lookAfterSelf, makeRoomInPack } from './survival';
@@ -41,6 +42,8 @@ export interface PlayerSettings {
   final: FinalWay;
   /** What he does about guardians: what suits his profile, or always the one or the other, for trying them out. */
   guardians: 'as_he_is' | 'words' | 'fight';
+  /** Whether he calls on people when they show that they have something to say, or on the chance of it, as he had to before they showed it. */
+  calls: 'when_shown' | 'on_the_chance';
   /** Seconds simulated at a time. The game itself allows no more than 0.1. */
   stepSeconds: number;
   /** Estimated hours after which a run is given up. */
@@ -76,6 +79,8 @@ export class AutoPlayer {
   lastShortage: ItemId | null = null;
   /** Nights spent waiting for others to bring in what the island no longer had lying about. */
   nightsWaited = 0;
+  /** By quest, the step he has begun and will finish before he turns to another. */
+  readonly stepsBegun = new Map<number, string>();
   /** Favours that could not be carried further. */
   readonly favoursGivenUp = new Set<number>();
   /** Estimated seconds spent looking for what each favour wants, by quest. */
@@ -92,8 +97,8 @@ export class AutoPlayer {
   readonly calls = { made: 0, empty: 0, emptySeconds: 0 };
   /** Curios that wanted something he had not got, or another hour. */
   readonly curiosPutOff = new Set<number>();
-  /** Every puzzle he has met: how often he tried, and at which attempt he had read enough to know the answer. */
-  readonly puzzles = new Map<string, { attempts: number; workedOutAt: number | null }>();
+  /** Every puzzle he has met, by the name of its step. */
+  readonly puzzles = new Map<string, PuzzleRecord>();
   readonly guardiansMet: { ground: string; way: 'words' | 'fight' }[] = [];
   /** What he is fighting for just now, when it is something the report asks after. */
   fightingFor: string | null = null;

@@ -6,13 +6,13 @@ import type { ItemId } from '../content/ids';
 import { chebyshevDistance, distance } from '../core/grid';
 import { baseResidents, findSurvivor, livingMonsters } from '../sim/queries';
 import { FLAGS, currentObjective } from '../sim/story';
-import { currentStepId } from '../sim/story/quests/engine';
 import type { QuestObjective, QuestState } from '../sim/types';
 import type { DeviceSpot, Site } from '../world/types';
 import { choose, faceGuardian, isFacingGuardian, readChoices, take } from './choosing';
 import { lookAtCurio } from './curios';
 import { AutoPlayer, openContainer, use, wait, walkTo } from './hands';
 import { recruitSomeone, talkOrGiveUp, talkTo } from './people';
+import { OpenStep, stepsInOrder } from './rounds';
 import { build, getIntoPack, goToSite, makeOne, obtain, searchFor, searchSite } from './supplies';
 import { barTheDoor, findRest, goHome, healthShare, sleep } from './survival';
 
@@ -21,21 +21,30 @@ const READY_HEALTH = 0.7;
 /** The altar listens to a mind this far gone (sanity points). */
 const SANITY_TO_JOIN = 25;
 
-/** Takes one step along a quest. Returns whether there was a step to take. */
+/** Takes one step along a quest, trying what can be done now one after another. Returns whether he could get on with any of it. */
 export function pursueQuest(player: AutoPlayer, quest: QuestState): boolean {
-  const step = currentObjective(quest);
-  if (!step) return false;
+  return stepsInOrder(player, quest).some((open) => {
+    const isGettingOn = attend(player, quest, open);
+    if (isGettingOn && open.id !== null) player.stepsBegun.set(quest.id, open.id);
+    else player.stepsBegun.delete(quest.id);
+    return isGettingOn;
+  });
+}
+
+function attend(player: AutoPlayer, quest: QuestState, open: OpenStep): boolean {
+  const { step } = open;
+  const siteId = open.siteId ?? quest.markerSiteId;
   player.intention = `${quest.title}: ${step.description}`;
   switch (step.kind) {
     case 'reach_site': return reachSite(player, step);
-    case 'talk_to': return speakTo(player, quest, step.targetId ?? -1);
-    case 'acquire_item': return acquire(player, quest, step);
-    case 'deliver_item': return deliver(player, quest, step);
-    case 'search_container': return searchIt(player, quest, step);
-    case 'use_device': return useDevice(player, quest, step);
+    case 'talk_to': return speakTo(player, siteId, step.targetId ?? -1);
+    case 'acquire_item': return acquire(player, siteId, step);
+    case 'deliver_item': return deliver(player, siteId, step);
+    case 'search_container': return searchIt(player, siteId, step);
+    case 'use_device': return useDevice(player, open, siteId);
     case 'build_structure': return step.structure ? build(player, step.structure) : barHome(player);
     case 'recruit': return recruitSomeone(player);
-    case 'kill_monsters': return hunt(player, quest, step);
+    case 'kill_monsters': return hunt(player, quest, step, siteId);
     case 'survive_until': return passTimeUntil(player, step.targetId ?? 0);
   }
 }
@@ -52,12 +61,12 @@ function reachSite(player: AutoPlayer, step: QuestObjective): boolean {
   return true;
 }
 
-function speakTo(player: AutoPlayer, quest: QuestState, survivorId: number): boolean {
+function speakTo(player: AutoPlayer, placeId: number | null, survivorId: number): boolean {
   const survivor = findSurvivor(player.state, survivorId);
   if (!survivor || survivor.status === 'dead') return false;
   // Someone lost shows himself only when the player is close; until then there is just the place to go to.
   if (survivor.status === 'missing') {
-    const siteId = whereLastHeardOf(player, survivorId) ?? quest.markerSiteId ?? survivor.homeSiteId;
+    const siteId = whereLastHeardOf(player, survivorId) ?? placeId ?? survivor.homeSiteId;
     if (!goToSite(player, siteId)) return false;
     wait(player, 2);
     return findSurvivor(player.state, survivorId)?.status !== 'missing' || wander(player, player.island.sites[siteId]!);
@@ -71,23 +80,23 @@ function whereLastHeardOf(player: AutoPlayer, survivorId: number): number | null
   return search?.markerSiteId ?? null;
 }
 
-function acquire(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
+function acquire(player: AutoPlayer, siteId: number | null, step: QuestObjective): boolean {
   const { item, count } = step;
   if (!item) return false;
   // Quests count what is at the house too, so there is nothing to fetch.
-  return obtain(player, item, count, quest.markerSiteId);
+  return obtain(player, item, count, siteId);
 }
 
-function deliver(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
-  if (!step.item || !getIntoPack(player, step.item, step.count, quest.markerSiteId)) return false;
+function deliver(player: AutoPlayer, siteId: number | null, step: QuestObjective): boolean {
+  if (!step.item || !getIntoPack(player, step.item, step.count, siteId)) return false;
   return player.inPack(step.item) < step.count || talkTo(player, step.targetId!);
 }
 
 /** A paper to read, a box to open, or, with nothing named, a place to go through until the page turns up. */
-function searchIt(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
+function searchIt(player: AutoPlayer, siteId: number | null, step: QuestObjective): boolean {
   if (step.targetId === undefined) {
     player.recorder.setWaitingFor("the uncle's pages");
-    const found = searchFor(player, quest.markerSiteId);
+    const found = searchFor(player, siteId);
     player.recorder.setWaitingFor(null);
     return found;
   }
@@ -116,12 +125,12 @@ function getAWayIn(player: AutoPlayer, key: ItemId | null, buildingId: number | 
 // Devices
 // ---------------------------------------------------------------------------
 
-function useDevice(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
-  if (step.targetId === undefined) return doUncounted(player, quest);
+function useDevice(player: AutoPlayer, { id, step }: OpenStep, siteId: number | null): boolean {
+  if (step.targetId === undefined) return doUncounted(player, id);
   const device = player.island.interactables[step.targetId];
   if (device?.type !== 'device') return false;
   if (device.buildingId !== null && !player.knowledge.isBuildingOpenTo(device.buildingId)) {
-    return getAWayIn(player, null, device.buildingId, quest.markerSiteId === device.siteId ? null : quest.markerSiteId);
+    return getAWayIn(player, null, device.buildingId, siteId === device.siteId ? null : siteId);
   }
   switch (device.kind) {
     case 'generator': return startGenerator(player, device);
@@ -136,8 +145,8 @@ function useDevice(player: AutoPlayer, quest: QuestState, step: QuestObjective):
 }
 
 /** Things to do that are not a matter of using any one device: the journal says what, in words. */
-function doUncounted(player: AutoPlayer, quest: QuestState): boolean {
-  switch (currentStepId(player.ctx, quest)) {
+function doUncounted(player: AutoPlayer, stepId: string | null): boolean {
+  switch (stepId) {
     case 'enter': return goHome(player);
     case 'open': return openLockedRoom(player);
     case 'hold': return keepTheDock(player);
@@ -255,18 +264,18 @@ function barHome(player: AutoPlayer): boolean {
 }
 
 /** Goes where they are and stays until they are dealt with, or until what waits there has been answered. */
-function hunt(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
+function hunt(player: AutoPlayer, quest: QuestState, step: QuestObjective, placeId: number | null): boolean {
   if (isFacingGuardian(player)) return faceGuardian(player);
   const isGuardian = quest.templateId.startsWith('chapter:');
   player.fightingFor = isGuardian ? quest.templateId.replace('chapter:', 'guardian:') : null;
-  const isGettingOn = huntOn(player, quest, step);
+  const isGettingOn = huntOn(player, step, placeId);
   player.fightingFor = null;
   return isGettingOn;
 }
 
-function huntOn(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
+function huntOn(player: AutoPlayer, step: QuestObjective, placeId: number | null): boolean {
   if (healthShare(player) < READY_HEALTH && player.state.clockMinutes >= player.restPostponedUntil) return findRest(player) || true;
-  const siteId = step.targetId ?? quest.markerSiteId;
+  const siteId = step.targetId ?? placeId;
   if (siteId === null) return false;
   const site = player.island.sites[siteId]!;
   if (player.distanceTo(site.centre) > site.radius && !walkTo(player, site.centre, Math.max(1, Math.floor(site.radius / 2)))) return false;

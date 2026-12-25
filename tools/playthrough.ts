@@ -12,6 +12,8 @@
  *                                         how to shut the gate, if it is offered (plain)
  *          --guardians as_he_is|words|fight
  *                                         how to deal with what guards the pieces (as the profile would)
+ *          --calls when_shown|on_the_chance
+ *                                         whether he calls on people only when they have something to say (when_shown)
  *          --workers N                    games played side by side (as many as there are processors)
  *          --until <moment>               stop at a milestone, e.g. house_reached
  *          --max-hours N                  estimated hours after which a game is given up (60)
@@ -34,10 +36,11 @@ import { Batch, Sensitivity, Survey, hoursOf, isFinished, markdownReport, spread
 const DIFFICULTIES = ['wanderer', 'islander', 'harrowed'] as const;
 const ENDINGS = ['ritual_undone', 'escaped', 'joined_the_fog'] as const;
 const GUARDIAN_WAYS = ['as_he_is', 'words', 'fight'] as const;
+const CALLING_WAYS = ['when_shown', 'on_the_chance'] as const;
 const DEFAULT_SEED_COUNT = 5;
 const DEFAULT_REPORT = 'docs/PLAYTHROUGH.md';
 
-type Way = Pick<PlaythroughOptions, 'profile' | 'difficulty' | 'ending' | 'final' | 'guardians'> & { seeds: number };
+type Way = Pick<PlaythroughOptions, 'profile' | 'difficulty' | 'ending' | 'final' | 'guardians' | 'calls'> & { seeds: number };
 
 /** What `--full` plays. */
 const FULL_SURVEY: readonly Way[] = [
@@ -83,7 +86,7 @@ function readArguments(words: readonly string[]): Arguments {
       const [key, number] = value.split('=');
       timeChanges[key!] = Number(number);
     } else if (name === 'time-file') Object.assign(timeChanges, JSON.parse(readFileSync(value, 'utf8')));
-    else if (['seeds', 'seed', 'profile', 'difficulty', 'ending', 'until', 'max-hours', 'step', 'json', 'report', 'final', 'guardians', 'workers'].includes(name)) values.set(name, value);
+    else if (['seeds', 'seed', 'profile', 'difficulty', 'ending', 'until', 'max-hours', 'step', 'json', 'report', 'final', 'guardians', 'calls', 'workers'].includes(name)) values.set(name, value);
     else throw new Error(`There is no option --${name}`);
   }
   const seeds = positive(values.get('seeds'), DEFAULT_SEED_COUNT, '--seeds');
@@ -93,11 +96,12 @@ function readArguments(words: readonly string[]): Arguments {
   const ending = oneOf(ENDINGS, values.get('ending') ?? 'ritual_undone', '--ending');
   const final = oneOf(FINAL_WAYS, values.get('final') ?? 'plain', '--final');
   const guardians = oneOf(GUARDIAN_WAYS, values.get('guardians') ?? 'as_he_is', '--guardians');
+  const calls = oneOf(CALLING_WAYS, values.get('calls') ?? 'when_shown', '--calls');
   const seed = values.get('seed');
   const until = values.get('until');
   const isPartial = seed !== undefined || until !== undefined;
   return {
-    ways: flags.has('full') ? [...FULL_SURVEY] : profiles.map((name) => ({ profile: name, difficulty, ending, final, guardians, seeds })),
+    ways: flags.has('full') ? [...FULL_SURVEY] : profiles.map((name) => ({ profile: name, difficulty, ending, final, guardians, calls, seeds })),
     seedNames: seed === undefined ? null : [seed],
     timeModel: humanTimeWith(timeChanges),
     stepSeconds: positive(values.get('step'), DEFAULT_STEP_SECONDS, '--step'),
@@ -177,10 +181,10 @@ async function playElsewhere(game: PlaythroughOptions, path: string): Promise<Pl
 /** Said to a process that is to play a single game and nothing more. */
 const ONE_GAME = '--one-game';
 
-function titleOf({ profile, difficulty, ending, final = 'plain', guardians = 'as_he_is' }: Way): string {
+function titleOf({ profile, difficulty, ending, final = 'plain', guardians = 'as_he_is', calls = 'when_shown' }: Way): string {
   const asides = [
     ...(difficulty === 'wanderer' ? [] : [difficulty]), ...(ending === 'ritual_undone' ? [] : [ending.replace(/_/g, ' ')]),
-    ...(final === 'plain' ? [] : [final.replace(/_/g, ' ')]), ...(guardians === 'as_he_is' ? [] : [`guardians: ${guardians}`]),
+    ...(final === 'plain' ? [] : [final.replace(/_/g, ' ')]), ...(guardians === 'as_he_is' ? [] : [`guardians: ${guardians}`]), ...(calls === 'when_shown' ? [] : ['calls on the chance']),
   ];
   return asides.length === 0 ? profile : `${profile} (${asides.join(', ')})`;
 }

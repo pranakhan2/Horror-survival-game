@@ -29,6 +29,11 @@ export interface Profile {
   accuses: boolean;
   /** Whether he looks for another way than fighting past what guards a piece. */
   triesWords: boolean;
+  /**
+   * The chance that he enters a puzzle as the paper has it before he has thought about anything else (0..1). Most papers own to being
+   * unsure of themselves, so someone who reads with care is warned; someone in a hurry tries the obvious thing, as it costs little.
+   */
+  chanceOfTrustingThePaper: number;
   /** Built as soon as the materials happen to be in the house. */
   comforts: readonly StructureKind[];
   /** Whether materials are gone out for, until everything in `comforts` stands. */
@@ -42,17 +47,17 @@ export interface Profile {
 export const PROFILES: Record<ProfileName, Profile> = {
   direct: {
     name: 'direct', passingReach: 4, searchesPlaces: false, talksAtLength: false, walkToMeet: 0, walkForFavours: 0, mostFavours: 0, patienceForFavours: 0,
-    walkForStories: 0, accuses: false, triesWords: false,
+    walkForStories: 0, accuses: false, triesWords: false, chanceOfTrustingThePaper: 0.7,
     comforts: [], huntsForMaterials: false, leavesNothingUndone: false, sleepsAtNight: false,
   },
   typical: {
     name: 'typical', passingReach: 8, searchesPlaces: true, talksAtLength: true, walkToMeet: 45, walkForFavours: 60, mostFavours: 2, patienceForFavours: 15,
-    walkForStories: 100, accuses: true, triesWords: true,
+    walkForStories: 100, accuses: true, triesWords: true, chanceOfTrustingThePaper: 0.45,
     comforts: ['workbench', 'storage', 'bunks', 'barricades'], huntsForMaterials: false, leavesNothingUndone: false, sleepsAtNight: true,
   },
   thorough: {
     name: 'thorough', passingReach: 10, searchesPlaces: true, talksAtLength: true, walkToMeet: Infinity, walkForFavours: Infinity, mostFavours: 4, patienceForFavours: Infinity,
-    walkForStories: Infinity, accuses: true, triesWords: true,
+    walkForStories: Infinity, accuses: true, triesWords: true, chanceOfTrustingThePaper: 0.2,
     comforts: [
       'workbench', 'storage', 'bunks', 'barricades', 'rain_collector', 'garden', 'watch_lamp', 'infirmary', 'ward_circle', 'radio_set',
     ],

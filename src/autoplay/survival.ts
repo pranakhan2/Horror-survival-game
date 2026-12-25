@@ -5,14 +5,15 @@
 import type { ItemStack } from '../content/defs';
 import type { ItemId } from '../content/ids';
 import { ITEMS } from '../content/items';
+import { STRUCTURES } from '../content/structures';
 import { distance, rectCentre } from '../core/grid';
 import {
-  availablePerks, barDoor, choosePerk, dropItem, equipLight, equipWeapon, fortificationOptions, isPlayerHome, isShelterSecure, moveToStash,
+  availablePerks, barDoor, choosePerk, dropItem, engageMonster, equipLight, equipWeapon, fortificationOptions, isPlayerHome, isShelterSecure, moveToStash,
   takeFromStash, toggleLight, useItem,
 } from '../sim/gameplay';
 import { difficultyOf } from '../sim/difficulty';
 import { baseResidents, buildingAtTile, dayNumber, isNight, livingMonsters, minuteOfDay } from '../sim/queries';
-import { currentObjective, rest } from '../sim/story';
+import { rest } from '../sim/story';
 import { DAWN_MINUTE, DUSK_MINUTE } from '../sim/types';
 import type { Building } from '../world/types';
 import { bestWeapon } from './combatPolicy';
@@ -209,16 +210,28 @@ function leastUsefulInPack(player: AutoPlayer): ItemId | undefined {
   const rank = (item: ItemId): number => {
     const isSpareGun = ITEMS[item].category === 'weapon' && CARRIED[item] === undefined && !CHEAPEST_FIRST.includes(item);
     const isTooMuch = HOARDED.includes(item) && player.inPack(item) > CARRIED[item]!;
-    return isSpareGun || isTooMuch ? -1 : usefulness(item);
+    return isSpareGun || isTooMuch ? -1 : worthCarrying(player, item);
   };
   return [...new Set(player.state.player.inventory.map((stack) => stack.item))]
     .filter((item) => !isKeptAlways(player, item) && !isPromised(player, item) && !['key', 'story'].includes(ITEMS[item].category))
     .sort((a, b) => rank(a) - rank(b))[0];
 }
 
+/** Materials that lie about in so few places that whoever has seen what is built of them holds on to them. */
+const SCARCE_MATERIALS: readonly ItemId[] = ['electronics', 'wire'];
+
+/** Whether something that can be built at the house, and has not been, takes all he has of a scarce thing. The house panel lists what each thing takes. */
+function isWantedForBuilding(player: AutoPlayer, item: ItemId): boolean {
+  if (!SCARCE_MATERIALS.includes(item)) return false;
+  const { structures } = player.state.base;
+  return Object.values(STRUCTURES).some(({ kind, cost }) => !structures.some((built) => built.kind === kind)
+    && cost.some((stack) => stack.item === item && player.owned(item) <= stack.quantity));
+}
+
 /** Whether it is what he is looking for, or the journal has it down to be brought to somebody: he will not throw it out on the way. */
 function isPromised(player: AutoPlayer, item: ItemId): boolean {
-  return item === player.lastShortage || player.state.quests.some((quest) => quest.status === 'active' && currentObjective(quest)?.item === item);
+  return item === player.lastShortage
+    || player.state.quests.some((quest) => quest.status === 'active' && quest.objectives.some((step) => !step.hidden && !step.done && step.item === item));
 }
 
 function lastStackOf(player: AutoPlayer, item: ItemId): number {
@@ -227,12 +240,17 @@ function lastStackOf(player: AutoPlayer, item: ItemId): number {
 
 /** Leaves the least useful thing behind to take something better. Returns whether there is now more room. */
 export function makeRoomInPack(player: AutoPlayer, wanted: readonly ItemStack[]): boolean {
-  const best = Math.max(...wanted.map((stack) => usefulness(stack.item)), -1);
+  const best = Math.max(...wanted.map((stack) => worthCarrying(player, stack.item)), -1);
   const worst = leastUsefulInPack(player);
-  if (worst === undefined || usefulness(worst) >= best) return false;
+  if (worst === undefined || worthCarrying(player, worst) >= best) return false;
   if (!dropItem(player.ctx, worst, lastStackOf(player, worst)).ok) return false;
   player.chargeMenu(player.time.secondsPerInventoryAction);
   return true;
+}
+
+/** The same as its usefulness, but that he does not part with the makings of something he could build. */
+function worthCarrying(player: AutoPlayer, item: ItemId): number {
+  return isWantedForBuilding(player, item) ? CHEAPEST_FIRST.length : usefulness(item);
 }
 
 /** The dearer an item, the later it is left behind; things for the story come before everything. */
@@ -313,8 +331,12 @@ function faceWhatIsOutside(player: AutoPlayer): void {
   const prowler = livingMonsters(player.state)
     .filter((monster) => !monster.isHallucination && distance(monster.tile, player.state.player.tile) <= NEAR)
     .sort((a, b) => player.distanceTo(a.tile) - player.distanceTo(b.tile))[0];
-  if (prowler && healthShare(player) > REST_BELOW_HEALTH && prowler.kind !== 'tide_horror' && prowler.kind !== 'unraveled') walkTo(player, prowler.tile, 1);
-  else wait(player, 25);
+  if (prowler && healthShare(player) > REST_BELOW_HEALTH && prowler.kind !== 'tide_horror' && prowler.kind !== 'unraveled') {
+    const fights = player.fightsSoFar;
+    walkTo(player, prowler.tile, 1);
+    // Something shut in the house with him takes no notice of him there, so that he has to begin it.
+    if (player.fightsSoFar === fights && engageMonster(player.ctx, prowler.id).ok) player.tick();
+  } else wait(player, 25);
   const home = player.island.familyHomeBuildingId;
   if (player.state.base.established && player.recorder.currentFocus !== 'act_three') walkTo(player, floorOf(player.island.buildings[home]!), 1);
 }

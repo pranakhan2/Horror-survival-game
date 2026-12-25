@@ -4,9 +4,16 @@ import { DEFAULT_HUMAN_TIME, countWords, extraWalkingSeconds, humanTimeWith, rea
 import { playThrough } from '../src/autoplay/playthrough';
 import { PlayRecorder, addTallies, emptyTally, estimatedSeconds } from '../src/autoplay/recorder';
 import { describeSpread, markdownReport, reproduce, spreadOf } from '../src/autoplay/report';
+import { AutoPlayer } from '../src/autoplay/hands';
 import { Knowledge } from '../src/autoplay/knowledge';
+import { PROFILES } from '../src/autoplay/profiles';
+import { stepsInOrder } from '../src/autoplay/rounds';
+import { lightenPack } from '../src/autoplay/survival';
 import { StuckDetector } from '../src/autoplay/stuckDetector';
 import { Game } from '../src/game/game';
+import { addItem } from '../src/sim/inventory';
+import { flagFor } from '../src/sim/story/flags';
+import type { QuestState } from '../src/sim/types';
 
 describe('the time model', () => {
   it('counts words, not dashes', () => {
@@ -94,6 +101,43 @@ describe('what he knows', () => {
   });
 });
 
+function playerOf(seed: string): AutoPlayer {
+  return new AutoPlayer(Game.startNew(seed, 'wanderer'), {
+    profile: PROFILES.typical, ending: 'escaped', timeModel: DEFAULT_HUMAN_TIME, final: 'plain', guardians: 'as_he_is', calls: 'when_shown', stepSeconds: 0.1, maxHours: 1, until: null,
+  });
+}
+
+describe('several things to do at once', () => {
+  it('goes to the nearest first, finishes what he has begun, and looks last for what might be anywhere', () => {
+    const player = playerOf('rounds');
+    const { state, island } = player;
+    const byDistance = [...island.sites].sort((a, b) => player.distanceTo(a.centre) - player.distanceTo(b.centre));
+    const [near, far] = [byDistance[1]!, byDistance.at(-1)!];
+    const step = (description: string) => ({ kind: 'reach_site' as const, description, targetId: 0, count: 1, progress: 0, done: false, hidden: false });
+    const quest: QuestState = {
+      id: 900, templateId: 'chapter:light', title: 'A round', description: '', status: 'active', isMainStory: true, giverSurvivorId: null, markerSiteId: null, deadlineMinute: null,
+      reward: { items: [], trust: 0, sanity: 0 }, objectives: [step('anywhere'), step('far'), step('near')],
+    };
+    state.quests.push(quest);
+    state.flags[flagFor.questTrack(quest.id)] = JSON.stringify([{ id: 'anywhere', siteId: null }, { id: 'far', siteId: far.id }, { id: 'near', siteId: near.id }]);
+    expect(stepsInOrder(player, quest).map(({ id }) => id)).toEqual(['near', 'far', 'anywhere']);
+    player.stepsBegun.set(quest.id, 'far');
+    expect(stepsInOrder(player, quest).map(({ id }) => id)).toEqual(['far', 'near', 'anywhere']);
+  });
+});
+
+describe('a full pack', () => {
+  it('is lightened of anything sooner than of the makings of the radio, so long as he has no more of them than it takes', () => {
+    const player = playerOf('pack');
+    const { inventory } = player.state.player;
+    inventory.length = 0;
+    for (const item of ['electronics', 'nails'] as const) addItem(inventory, item, 5, () => 30);
+    lightenPack(player, player.freeSlots + 1);
+    expect(player.inPack('electronics')).toBe(5);
+    expect(player.inPack('nails')).toBe(0);
+  });
+});
+
 describe('the stuck detector', () => {
   const start = { playSeconds: 0, clockMinutes: 0 };
   const limits = { playSeconds: 100, gameMinutes: 1000, refusals: 3, decisions: 5 };
@@ -133,8 +177,8 @@ describe('the report', () => {
 
 describe('a real game', () => {
   it('writes down how to play itself again, and what it was dealt', () => {
-    const result = playThrough({ seed: 'play-2', profile: 'direct', difficulty: 'islander', ending: 'ritual_undone', until: 'house_reached', final: 'name_it', guardians: 'fight' });
-    expect(reproduce(result)).toBe('npm run playthrough -- --seed play-2 --profile direct --difficulty islander --ending ritual_undone --final name_it --guardians fight');
+    const result = playThrough({ seed: 'play-2', profile: 'direct', difficulty: 'islander', ending: 'ritual_undone', until: 'house_reached', final: 'name_it', guardians: 'fight', calls: 'on_the_chance' });
+    expect(reproduce(result)).toBe('npm run playthrough -- --seed play-2 --profile direct --difficulty islander --ending ritual_undone --final name_it --guardians fight --calls on_the_chance');
     expect(Object.keys(result.story.tellings).sort()).toEqual(['chapel', 'light', 'marsh', 'radio', 'wreck']);
     const report = markdownReport({ command: 'a test', timeModel: DEFAULT_HUMAN_TIME, batches: [{ title: 'one', results: [result] }], sensitivity: [] });
     expect(report).toContain(result.story.tellings.light!);

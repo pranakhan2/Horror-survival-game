@@ -66,7 +66,7 @@ export function hoursOf(result: PlaythroughResult): number {
 
 /** The command that plays exactly one game again. */
 export function reproduce({ seed, profile, difficulty, wantedEnding, story }: PlaythroughResult): string {
-  const extras = [story.finalWanted === 'plain' ? '' : ` --final ${story.finalWanted}`, story.guardiansWanted === 'as_he_is' ? '' : ` --guardians ${story.guardiansWanted}`];
+  const extras = [story.finalWanted === 'plain' ? '' : ` --final ${story.finalWanted}`, story.guardiansWanted === 'as_he_is' ? '' : ` --guardians ${story.guardiansWanted}`, story.callsWanted === 'when_shown' ? '' : ` --calls ${story.callsWanted}`];
   return `npm run playthrough -- --seed ${seed} --profile ${profile} --difficulty ${difficulty} --ending ${wantedEnding}${extras.join('')}`;
 }
 
@@ -140,7 +140,7 @@ export function markdownReport(survey: Survey): string {
     '## The course of a game', courseTable(batches),
     '## Each part in detail', ...batches.map(detailTable),
     '## The chapters by telling', tellingsTable(batches),
-    '## What the chapters are made of', chapterMakeUp(batches), chapterStepsTable(batches),
+    '## What the chapters are made of', chapterMakeUp(batches), tellingMakeUp(batches), chapterStepsTable(batches), movementsTable(batches),
     '## Strands', strandsTable(batches),
     '## Calls that came to nothing', callsTable(batches),
     '## People and encounters', peopleTables(batches),
@@ -164,7 +164,7 @@ function isDefault(model: HumanTimeModel): boolean {
 
 const DIFFERENCES = [
   '- Routes come from the game\'s own path-finder, which knows the whole map, as tapping a far-off spot does for a person. Walks start only for places seen, marked on the map or named by a quest.',
-  '- He reads every paper once, remembers it word for word, and slips on a puzzle he knows the answer to three times in ten. He never tries a puzzle he has no idea about for the pleasure of it.',
+  '- He reads every paper once and remembers it word for word. Whether he takes a puzzle\'s paper at its word first is decided by a die weighted by profile, and having thought it through he still gets it wrong three times in ten (half that once the journal has helped). He never enters the same wrong order twice.',
   '- He picks answers in conversations and encounters by the fall of a die, and the clock charges him the same for each.',
   '- The time charged to a chapter is only what he spent on its steps. Boxes and papers he went through at the same places are charged to searching, and so on.',
   '- Told in words that a curio wants a certain hour or no lamp, he understands at once.',
@@ -317,7 +317,32 @@ function callsTable(batches: readonly Batch[]): string {
     const emptyHours = (result: PlaythroughResult): number => result.story.calls.emptySeconds / SECONDS_PER_HOUR;
     return [title, over(({ story }) => story.calls.made, 0), over(({ story }) => story.calls.empty, 0), over(emptyHours, 2), over((result) => hoursOf(result) - emptyHours(result))];
   });
-  return `He goes round everybody he knows on the chance of a favour or more of their story, and goes round again some hours later. A person would give that up sooner, so the truth for a person lies between the usual hours and the last column.\n\n${table(['Games', 'Calls', 'With nothing new', 'Hours on those', 'Hours of the game without them'], rows)}`;
+  return `He calls on somebody only when they have more of their story to tell or a favour to ask, both of which the interface shows over their heads. \`--calls on_the_chance\` makes him go round everybody he knows instead.\n\n${table(['Games', 'Calls', 'With nothing new', 'Hours on those', 'Hours of the game without them'], rows)}`;
+}
+
+/** The same reckoning for one telling at a time: what a chapter asks of the player, chapter by chapter. */
+function tellingMakeUp(batches: readonly Batch[]): string {
+  const minutes = (tallies: readonly SegmentTally[], measure: (tally: SegmentTally) => number): string => describeSpread(spreadOf(tallies.map((tally) => measure(tally) / 60)), 0);
+  const rows = batches.map(({ title, results }) => {
+    const tallies = results.filter(isFinished).flatMap((result) => CHAPTER_SEGMENTS.flatMap((id) => result.segments[id] ?? []));
+    const walking = (t: SegmentTally): number => t.walkingSeconds + t.overhead.walking;
+    return [title, tallies.length, minutes(tallies, estimatedSeconds), minutes(tallies, walking), minutes(tallies, (t) => t.overhead.reading), minutes(tallies, (t) => t.overhead.thinking),
+      minutes(tallies, (t) => estimatedSeconds(t) - walking(t) - t.overhead.reading - t.overhead.thinking)];
+  });
+  return `One of the four chapters, in median minutes.\n\n${table(['', 'Chapters played', 'In all', 'Walking', 'Reading', 'Working out and deciding', 'Everything else'], rows)}`;
+}
+
+/** Where in a chapter the walking is. */
+function movementsTable(batches: readonly Batch[]): string {
+  const chapters = everyGame(batches).filter(isFinished).flatMap((result) => grouped(result.story.steps, ({ ground, movement }) => `${ground}: ${movement}`)
+    .map(([name, steps]) => ({ name, tiles: sum(steps, ({ tiles }) => tiles), walking: sum(steps, ({ walkingSeconds }) => walkingSeconds) / 60, all: sum(steps, ({ seconds }) => seconds) / 60 })));
+  const rows = grouped(chapters, ({ name }) => name).map(([name, some]) => [name, some.length, describeSpread(spreadOf(some.map(({ tiles }) => tiles)), 0),
+    describeSpread(spreadOf(some.map(({ walking }) => walking)), 0), describeSpread(spreadOf(some.map(({ all }) => all)), 0)]);
+  return `Where the walking is: making ready and finding out (opening and approach), the place itself, and what comes of it (aftermath).\n\n${table(['Movement', 'Games', 'Tiles walked', 'Minutes walking', 'Minutes in all'], rows)}`;
+}
+
+function sum<Thing>(things: readonly Thing[], measure: (thing: Thing) => number): number {
+  return things.reduce((total, thing) => total + measure(thing), 0);
 }
 
 function strandsTable(batches: readonly Batch[]): string {
@@ -347,12 +372,19 @@ function peopleTables(batches: readonly Batch[]): string {
   ].join('\n\n');
 }
 
+type TriedPuzzle = PlaythroughResult['story']['puzzles'][number];
+
+/** How the puzzles went, by the kind of mistake in the paper, by the kind of player, and one by one. */
 function puzzlesTable(batches: readonly Batch[]): string {
-  const tried = everyGame(batches).flatMap((result) => result.story.puzzles);
-  const rows = grouped(tried, ({ puzzle }) => puzzle).map(([puzzle, games]) => [
-    puzzle, games.length, games.filter(({ workedOutAt }) => workedOutAt === 1).length, games.filter(({ workedOutAt }) => workedOutAt === null).length, describeSpread(spreadOf(games.map(({ attempts }) => attempts)), 0),
-  ]);
-  return `Each is worked out from papers already read, or from the journal's hint after wrong tries; the answer is never looked up.\n\n${table(['Puzzle', 'Games', 'Known at the first attempt', 'Never worked out', 'Attempts'], rows)}`;
+  const tried = everyGame(batches).flatMap((result) => result.story.puzzles.map((puzzle) => ({ ...puzzle, profile: result.profile, difficulty: result.difficulty })));
+  const share = (some: readonly TriedPuzzle[], isSo: (puzzle: TriedPuzzle) => boolean): string => `${((100 * some.filter(isSo).length) / some.length).toFixed(0)}%`;
+  const HEAD = ['Tried', 'Entered the paper\'s order', 'Right the first time', 'Could be reasoned out', 'Hints: none', 'one', 'two', 'all three', 'Solved by reasoning', 'by the journal', 'by a guess', 'Never solved', 'Attempts'];
+  const cells = (some: readonly TriedPuzzle[]): Row => [some.length, share(some, (p) => p.trustedPaperAt !== null), share(some, (p) => p.attempts === 1 && p.solvedBy !== null), share(some, (p) => p.reasonedAt !== null),
+    ...[0, 1, 2, 3].map((hints) => share(some, (p) => p.hints === hints)), share(some, (p) => p.solvedBy === 'reasoning'), share(some, (p) => p.solvedBy === 'the journal'), share(some, (p) => p.solvedBy === 'a guess'),
+    some.filter((p) => p.solvedBy === null).length, describeSpread(spreadOf(some.map(({ attempts }) => attempts)), 0)];
+  const by = (what: string, nameOf: (puzzle: (typeof tried)[number]) => string): string => table([what, ...HEAD], grouped(tried, nameOf).map(([name, some]) => [name, ...cells(some)]));
+  return ['No paper states an answer. Each is worked out by setting the paper against something seen at the place or heard from a person; the game is never asked.',
+    by('Mistake in the paper', ({ flaw }) => flaw ?? 'not understood'), by('Player', ({ profile, difficulty }) => `${profile}, ${difficulty}`), by('Puzzle', ({ puzzle }) => puzzle)].join('\n\n');
 }
 
 /** Every fight with a guardian or at the dock, by difficulty. */

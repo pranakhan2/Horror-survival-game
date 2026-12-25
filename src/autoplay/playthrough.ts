@@ -10,13 +10,15 @@ import { baseResidents, livingMonsters } from '../sim/queries';
 import { debugStoryTruth } from '../sim/story';
 import type { GameState } from '../sim/types';
 import { variantById } from '../content/story/chapters/index';
+import { MovementId, movementsOf } from '../content/story/chapters/movements';
 import type { VariantStep } from '../content/story/chapters/variantTypes';
 import { STRANDS } from '../content/story/chapters/strands';
 import { leadingQuest, takeNextStep } from './decisions';
 import { AutoPlayer, PlayerSettings, StopPlaying, StopReason, wait } from './hands';
+import type { PuzzleRecord } from './puzzles';
 import { DEFAULT_HUMAN_TIME, HumanTimeModel } from './humanTime';
 import { PROFILES, ProfileName } from './profiles';
-import { Milestone, MilestoneRecord, NightAttackOutcome, SegmentId, SegmentTally, addTallies } from './recorder';
+import { Milestone, MilestoneRecord, NightAttackOutcome, PlayRecorder, SegmentId, SegmentTally, addTallies } from './recorder';
 
 /** The largest step the game allows in one update, in seconds. The report compares it with 1/60. */
 export const DEFAULT_STEP_SECONDS = 0.1;
@@ -33,6 +35,7 @@ export interface PlaythroughOptions {
   until?: Milestone | null;
   final?: PlayerSettings['final'];
   guardians?: PlayerSettings['guardians'];
+  calls?: PlayerSettings['calls'];
 }
 
 /** Where a game stood when it had to be given up. */
@@ -98,7 +101,7 @@ export interface StoryRecord {
   encounters: Record<string, number>;
   /** What the journal's page of beliefs came to say, by subject; null where it stayed unsure. */
   beliefs: Record<string, string | null>;
-  puzzles: { puzzle: string; attempts: number; workedOutAt: number | null }[];
+  puzzles: ({ puzzle: string } & PuzzleRecord)[];
   guardians: { ground: string; way: 'words' | 'fight' }[];
   /** Fights with guardians that were fought, and fights at the dock. */
   fightsThatCount: { over: string; outcome: string }[];
@@ -112,6 +115,8 @@ export interface StoryRecord {
   finalWaysTaken: string[];
   /** How he had been told to deal with guardians. */
   guardiansWanted: string;
+  /** On what grounds he had been told to call on people. */
+  callsWanted: string;
 }
 
 export interface ChapterStepTime {
@@ -120,8 +125,13 @@ export interface ChapterStepTime {
   kind: StepKind;
   /** The strand it belongs to; null for the telling's own. */
   strand: string | null;
+  /** Which part of the chapter it belongs to. */
+  movement: MovementId;
   /** Estimated. */
   seconds: number;
+  /** Of those, the ones spent on the move, and how far that was. */
+  walkingSeconds: number;
+  tiles: number;
 }
 
 /** What a step of a chapter chiefly asks of the player. */
@@ -140,6 +150,7 @@ export function playThrough(options: PlaythroughOptions): PlaythroughResult {
     until: options.until ?? null,
     final: options.final ?? 'plain',
     guardians: options.guardians ?? 'as_he_is',
+    calls: options.calls ?? 'when_shown',
   });
   const outcome = playUntilStopped(player);
   player.recorder.sample();
@@ -204,7 +215,7 @@ function recordStory(player: AutoPlayer): StoryRecord {
   return {
     truth: { ...truth },
     tellings: Object.fromEntries(chapters.map(({ ground, variant }) => [ground, plainName(variant)])),
-    steps: chapters.flatMap(({ ground, variant }) => chapterStepTimes(ground, variant, recorder.details)),
+    steps: chapters.flatMap(({ ground, variant }) => chapterStepTimes(ground, variant, recorder)),
     roles: cast.map(({ role, name, scenesPlayed, outcome }) => ({ role, scenesPlayed, outcome, seconds: secondsOf(`person:${idOf(name)}`) })),
     encounters: Object.fromEntries(encounters.filter(({ met }) => met).map(({ id }) => [id, secondsOf(`encounter:${id}`)])),
     beliefs: { ...beliefs },
@@ -213,7 +224,7 @@ function recordStory(player: AutoPlayer): StoryRecord {
     curiosLookedAt: player.curiosLookedAt.size,
     calls: { ...player.calls },
     curiosInAll: island.interactables.filter((thing) => thing.type === 'device' && thing.kind === 'curio').length,
-    finalWanted: player.settings.final, finalWaysOffered: player.finalWaysOffered, finalWaysTaken: player.finalWaysTaken, guardiansWanted: player.settings.guardians,
+    finalWanted: player.settings.final, finalWaysOffered: player.finalWaysOffered, finalWaysTaken: player.finalWaysTaken, guardiansWanted: player.settings.guardians, callsWanted: player.settings.calls,
   };
 }
 
@@ -223,8 +234,10 @@ function plainName(variant: string): string {
 }
 
 /** The time that went on each step of a chapter, with what kind of step it was. */
-function chapterStepTimes(ground: string, variant: string, details: ReadonlyMap<string, number>): ChapterStepTime[] {
-  const { steps } = variantById(variant);
+function chapterStepTimes(ground: string, variant: string, { details, detailWalks }: PlayRecorder): ChapterStepTime[] {
+  const telling = variantById(variant);
+  const { steps } = telling;
+  const movements = movementsOf(telling);
   const woven = STRANDS.filter(({ id, chapter }) => chapter === ground && variant.split('+').includes(id));
   const strandOf = (id: string): string | null => woven.find(({ approach, place, after }) => [...approach, ...place, ...after].some((step) => step.id === id))?.id ?? null;
   const prefix = `step:${ground}:`;
@@ -232,7 +245,11 @@ function chapterStepTimes(ground: string, variant: string, details: ReadonlyMap<
     const step = key.slice(prefix.length);
     // Steps the game adds for itself are more papers, or the key to one more door.
     const written = steps.find(({ id }) => id === step) ?? steps.find(({ id }) => `${id}_room` === step);
-    return { ground, step, kind: written ? kindOfStep(written) : 'read', strand: strandOf(step), seconds };
+    const walk = detailWalks.get(key);
+    return {
+      ground, step, kind: written ? kindOfStep(written) : 'read', strand: strandOf(step), movement: (written && movements.get(written.id)) ?? 'place',
+      seconds, walkingSeconds: walk?.seconds ?? 0, tiles: walk?.tiles ?? 0,
+    };
   });
 }
 

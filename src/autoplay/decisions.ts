@@ -4,14 +4,14 @@
  * the time it takes belongs to.
  */
 import { CHAPTER_IDS } from '../content/text/chapterText';
-import { FLAGS, currentObjective } from '../sim/story';
-import { currentStepId } from '../sim/story/quests/engine';
+import { FLAGS, currentObjective, favourWaiting, sceneWaiting } from '../sim/story';
 import { faceGuardian, isFacingGuardian } from './choosing';
-import type { QuestState } from '../sim/types';
+import type { QuestState, SurvivorState } from '../sim/types';
 import { AutoPlayer, wait } from './hands';
 import { giveIn, meetTheNearest, pursueQuest } from './objectives';
-import { barterFor, callOn, mayWantSomething, recruitSomeone, setPeopleToWork } from './people';
+import { barterFor, callOn, mayTakeOnFavourOf, recruitSomeone, setPeopleToWork } from './people';
 import type { SegmentId } from './recorder';
+import { stepInHandOf } from './rounds';
 import { mayHaveMoreToSay } from './stories';
 import { build, canBuildNow, explore, goToSite, lookInPassing, searchFor, searchSite, unburden } from './supplies';
 import { findRest, goHome, needsRest, sleep } from './survival';
@@ -133,13 +133,13 @@ function segmentOfStory(player: AutoPlayer): SegmentId {
 function stepInHand(player: AutoPlayer): string | null {
   const quest = questToFollow(player);
   const ground = quest?.templateId === 'main:radio' ? 'radio' : /^chapter:(\w+)$/.exec(quest?.templateId ?? '')?.[1];
-  const step = quest && ground ? currentStepId(player.ctx, quest) : null;
+  const step = quest && ground ? stepInHandOf(player, quest) : null;
   return step === null ? null : `step:${ground}:${step}`;
 }
 
 /** Gathering what the rite wants, making it ready, and joining the pieces. */
 function isPreparingRite(player: AutoPlayer, quest: QuestState | undefined): boolean {
-  const step = quest?.templateId === 'main:seal' ? currentStepId(player.ctx, quest) : null;
+  const step = quest?.templateId === 'main:seal' ? stepInHandOf(player, quest) : null;
   return step !== null && (step.startsWith('need_') || step === 'rite' || step === 'join');
 }
 
@@ -165,7 +165,7 @@ function takeDetour(player: AutoPlayer, story: SegmentId): boolean {
   const { profile, recorder, state } = player;
   // Nothing calls him away from the landing while the boat is standing off.
   const quest = questToFollow(player);
-  if (story === 'dock' && quest && currentStepId(player.ctx, quest) === 'hold') return false;
+  if (story === 'dock' && quest && stepInHandOf(player, quest) === 'hold') return false;
   if (story !== 'act_one') recorder.setFocus('side:people');
   if (meetTheNearest(player)) return true;
   if (profile.searchesPlaces) {
@@ -242,20 +242,31 @@ function doFavours(player: AutoPlayer): boolean {
   return askAround(player);
 }
 
-/** Calls on the nearest person who may want something done, or have more of their own story to tell. */
+/** Whether someone is worth calling on for the sake of a favour. The interface says over their heads when they have one to ask. */
+function hasFavourToAsk(player: AutoPlayer, person: SurvivorState): boolean {
+  if (!mayTakeOnFavourOf(player, person)) return false;
+  return player.settings.calls === 'on_the_chance' || favourWaiting(player.ctx, person.id);
+}
+
+/** Whether someone is worth calling on for the sake of their own story. The interface says over their heads when they will tell him more. */
+function hasMoreToTell(player: AutoPlayer, person: SurvivorState): boolean {
+  return mayHaveMoreToSay(player, person) && (player.settings.calls === 'on_the_chance' || sceneWaiting(player.ctx, person.id)?.isTrusted === true);
+}
+
+/** Calls on the nearest person who wants something done, or has more of their own story to tell. */
 function askAround(player: AutoPlayer): boolean {
   const { clockMinutes, survivors } = player.state;
   const { walkForFavours, walkForStories } = player.profile;
   const person = survivors
     .filter((s) => player.knowledge.isWhereaboutsKnown(s) && player.knowledge.canReach(`person:${s.id}`) && clockMinutes >= (player.askAgainAt.get(s.id) ?? 0))
-    .filter((s) => (mayWantSomething(player, s) && player.distanceTo(s.tile) <= walkForFavours) || (mayHaveMoreToSay(player, s) && player.distanceTo(s.tile) <= walkForStories))
+    .filter((s) => (hasFavourToAsk(player, s) && player.distanceTo(s.tile) <= walkForFavours) || (hasMoreToTell(player, s) && player.distanceTo(s.tile) <= walkForStories))
     .sort((a, b) => player.distanceTo(a.tile) - player.distanceTo(b.tile))[0];
   if (!person) return false;
   player.askAgainAt.set(person.id, clockMinutes + ASK_AGAIN_MINUTES);
-  player.recorder.setFocus(mayWantSomething(player, person) ? 'side:people' : 'side:stories', `person:${person.id}`);
+  player.recorder.setFocus(mayTakeOnFavourOf(player, person) ? 'side:people' : 'side:stories', `person:${person.id}`);
   const before = whatHeHasHeard(player);
   const secondsBefore = player.recorder.estimatedSeconds;
-  callOn(player, person.id, mayWantSomething(player, person));
+  callOn(player, person.id, mayTakeOnFavourOf(player, person));
   player.calls.made++;
   if (whatHeHasHeard(player) === before) {
     player.calls.empty++;
