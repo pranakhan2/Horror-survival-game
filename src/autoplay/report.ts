@@ -170,6 +170,7 @@ const DIFFERENCES = [
   '- Told in words that a curio wants a certain hour or no lamp, he understands at once.',
   '- Once at a place where somebody is hiding, or where the last of some monsters are, he goes straight to them.',
   '- He leaves a box holding a piece of the seal alone until the story sends him to it, and keeps clear of the ritual site until then.',
+  '- When one step ends at a curio and a puzzle opens at the same one, he sets to work without looking at it again, and so misses what is to be seen there. The interface shows a person the scene.',
   '- He never forgets a box he has seen, never misreads an objective, and never puts the game down and has to pick up the thread.',
   '- Time spent looking about, reading maps and wandering is added to the estimate but does not move the island\'s clock. A person would see more nights go by than the days given here.',
   '- He trades only for a thing he has looked everywhere for. He does not take companions along except when a favour asks it, nor read the running log and the tutorials.',
