@@ -57,7 +57,7 @@ function sculptWeatherDeck(sculptor: Sculptor, plan: HullPlan, paint: number): v
   const from = -length / 2 + ROUNDED_LENGTH;
   const to = length / 2 - (isTorn ? TORN_BULKHEAD_INSET : ROUNDED_LENGTH);
   const [rows, columns] = [Math.max(1, Math.round((to - from) / 1.3)), Math.round(beam * 0.6)];
-  const plateColour = (): number => mixColours(DECK_PAINT, RUST, rng.chance(0.2) ? rng.range(0.3, 0.5) : rng.range(0.05, 0.22));
+  const plateColour = (): number => mixColours(DECK_PAINT, RUST, rng.chance(0.25) ? rng.range(0.24, 0.38) : rng.range(0.06, 0.2));
   const plate = (left: number, right: number, near: number, far: number): void =>
     sculptor.facet([[left, DECK, far], [right, DECK, far], [right, DECK, near], [left, DECK, near]], plateColour(), { mottle: 0.07 });
   for (let row = 0; row < rows; row++) {

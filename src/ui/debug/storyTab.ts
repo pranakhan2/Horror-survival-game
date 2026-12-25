@@ -1,9 +1,12 @@
 /** Debug: where the story stands, and pushing it along. */
 import type { OmenKind } from '../../sim/events';
+import type { ActionResult } from '../../sim/gameplay';
 import type { QuestState, SurvivorState } from '../../sim/types';
 import { element } from '../dom';
 import { button, slider } from '../widgets/button';
 import { PROFESSION_NAMES, STATUS_NAMES } from '../wording';
+import type { ChapterTellings } from '../../app/storyDebugPort';
+import { storySecrets } from './storySecrets';
 import { type DebugTab, buttonRow, dropDown, facts, group, toolButtons } from './debugControls';
 
 /** Trust that the per-person buttons set. */
@@ -14,14 +17,24 @@ export const storyTab: DebugTab = (ui, redraw) => {
   const { state } = ui.game;
   const tool = toolButtons(ui, redraw);
   const incidents = story.incidents();
+  const encounters = story.encounters();
   const checkpoints = story.checkpoints();
   const templates = story.questTemplates();
   let incident = incidents[0]?.id ?? '';
+  let encounter = encounters[0]?.id ?? '';
   let template = templates[0]?.id ?? '';
 
-  /** An omen is over in a moment, so the panel gets out of its way. */
-  const omenButton = (kind: OmenKind, label: string): HTMLElement =>
-    button({ label, onPress: () => { if (ui.attempt(omens.trigger(kind))) ui.panels.closeSheet(); } });
+  /** For what is to be seen in the game itself: the panel gets out of its way. */
+  const closingButton = (label: string, run: () => ActionResult): HTMLElement =>
+    button({ label, onPress: () => { if (ui.attempt(run())) ui.panels.closeSheet(); } });
+  const omenButton = (kind: OmenKind, label: string): HTMLElement => closingButton(label, () => omens.trigger(kind));
+
+  const chapterRow = ({ label, tellings, current, hasBegun }: ChapterTellings): HTMLElement => {
+    const list = dropDown(label, tellings, current, (chosen) => { ui.attempt(story.setTelling(chosen)); redraw(); });
+    list.disabled = hasBegun;
+    return element('li', { class: 'debug__entry' }, element('h4', { text: label }), list,
+      hasBegun && element('p', { class: 'hint', text: 'Already begun, so it can no longer be changed.' }));
+  };
 
   const questRow = (quest: QuestState): HTMLElement => element('li', { class: 'debug__entry' },
     element('h4', { text: quest.title }),
@@ -45,6 +58,10 @@ export const storyTab: DebugTab = (ui, redraw) => {
     group('Quests under way', element('ul', {}, ...state.quests.filter((quest) => quest.status === 'active').map(questRow))),
     incidents.length > 0 && group('Incidents',
       buttonRow(dropDown('Incident', incidents, incident, (chosen) => { incident = chosen; }), tool('Make it happen', () => story.triggerIncident(incident)))),
+    group('Encounters',
+      buttonRow(dropDown('Encounter', encounters, encounter, (chosen) => { encounter = chosen; }), closingButton('Meet it here', () => story.triggerEncounter(encounter)))),
+    group('How each chapter is told', element('ul', {}, ...story.chapters().map(chapterRow))),
+    storySecrets(story),
     group('Omens', facts(omens.status()),
       buttonRow(...omens.kinds().map(({ id, label }) => omenButton(id, label))),
       element('p', { class: 'hint', text: 'Each needs a fitting place: a road ahead, water, a lamp, a house. The panel closes so that it can be seen.' })),

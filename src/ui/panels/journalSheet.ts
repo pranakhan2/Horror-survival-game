@@ -3,7 +3,7 @@ import type { JournalEntry, QuestState, SurvivorState } from '../../sim/types';
 import { ITEMS } from '../../content/items';
 import { element, fillWith, paragraphs } from '../dom';
 import { icon } from '../icons';
-import type { StoryJournalEntry, StoryJournalTab } from '../storyPort';
+import type { JournalMark, StoryJournalEntry, StoryJournalTab } from '../storyPort';
 import type { UiContext } from '../uiContext';
 import { tabRow } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';
@@ -30,8 +30,14 @@ export function journalEntryKey(entry: JournalEntry): string {
 
 /** Whether anything in the journal has not been looked at. */
 export function hasUnreadEntries(ui: Pick<UiContext, 'game' | 'readingMarks' | 'story'>): boolean {
-  return ui.game.state.journal.some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)))
-    || ui.story.journalTabs().some((tab) => hasUnreadStoryEntries(ui, tab));
+  const storyTabs = ui.story.journalTabs();
+  return ui.game.state.journal.some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)) && !isReplaced(entry, storyTabs))
+    || storyTabs.some((tab) => hasUnreadStoryEntries(ui, tab));
+}
+
+/** Whether a tab of the story's own shows this entry better. */
+function isReplaced(entry: JournalEntry, storyTabs: Iterable<StoryJournalTab>): boolean {
+  return [...storyTabs].some(({ replacesEntryId }) => replacesEntryId === entry.id);
 }
 
 export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests', selectedKey?: string): Sheet {
@@ -42,7 +48,7 @@ export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests
   let tab = firstTab;
 
   const entriesFor = (which: Exclude<UsualTab, 'quests'>): JournalEntry[] =>
-    state.journal.filter((entry) => ENTRY_KINDS[which].includes(entry.kind)).reverse();
+    state.journal.filter((entry) => ENTRY_KINDS[which].includes(entry.kind) && !isReplaced(entry, storyTabs.values())).reverse();
   const hasNews = (which: Exclude<UsualTab, 'quests'>): boolean =>
     entriesFor(which).some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)));
 
@@ -105,9 +111,35 @@ function storyGroups(ui: UiContext, tab: StoryJournalTab): IndexGroup[] {
     entries: entries.map((entry) => ({
       key: storyEntryKey(tab, entry), title: entry.title, subtitle: entry.subtitle, isFaded: entry.isFaded,
       isUnread: ui.readingMarks.isUnread(storyEntryKey(tab, entry)),
-      createPage: () => element('div', { class: 'page' }, element('h2', { class: 'page__title', text: entry.title }), paragraphs(entry.text)),
+      createPage: () => storyPage(ui, entry),
     })),
   }));
+}
+
+/** Reading the page is reading its evidence, so each piece is flagged as new this once. */
+function storyPage(ui: UiContext, { title, subtitle, text, mark, evidence = [] }: StoryJournalEntry): HTMLElement {
+  const lines = evidence.map((piece) => {
+    const isNew = ui.readingMarks.isUnread(piece.key);
+    ui.readingMarks.markRead(piece.key);
+    return element('li', { class: `evidence${piece.mark ? ` evidence--${piece.mark.tone}` : ''}` },
+      element('h4', {}, element('span', { text: piece.title }), isNew && element('span', { class: 'news-tag', text: 'New' })),
+      element('p', { text: piece.text }),
+      piece.mark && markLine(piece.mark));
+  });
+  return element('div', { class: 'page' },
+    subtitle !== undefined && element('p', { class: 'page__question', text: subtitle }),
+    element('h2', { class: 'page__title', text: title }),
+    mark && markLine(mark),
+    text !== '' && paragraphs(text),
+    lines.length > 0 && element('h3', { class: 'page__heading', text: 'What this rests on' }),
+    lines.length > 0 && element('ul', { class: 'evidence-list' }, ...lines));
+}
+
+const MARK_ICONS = { confirmed: 'tick', disproved: 'close', open: null } as const;
+
+function markLine({ label, tone }: JournalMark): HTMLElement {
+  const picture = MARK_ICONS[tone];
+  return element('p', { class: `certainty certainty--${tone}` }, picture && icon(picture), element('span', { text: label }));
 }
 
 function entryPage(entry: JournalEntry): HTMLElement {

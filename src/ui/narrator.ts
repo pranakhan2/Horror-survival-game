@@ -10,8 +10,10 @@ import type { MessageLog } from './hud/messageLog';
 import { codeLockCard } from './panels/codeLockCard';
 import { createContainerSheet } from './panels/containerSheet';
 import { journalEntryKey } from './panels/journalSheet';
-import { incidentCard, noteCard, storyChoiceCard } from './panels/storyCards';
+import { decisionCard } from './panels/decisionCard';
+import { incidentCard, noteCard } from './panels/storyCards';
 import { isDoorRefusal } from './innerDoorWords';
+import { belongsTo, isAskingScene, isPassingScene } from './storyDecisions';
 import type { UiContext } from './uiContext';
 import type { Toasts } from './widgets/toasts';
 import { stackInWords } from './wording';
@@ -60,14 +62,19 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
     else banner.show(`${sites.length} places found`, 'place');
   });
 
-  /** The decisions last put before the player, so that the same ones are not pressed on him twice. */
-  let lastOffered = '';
-  const offerChoices = (): void => panels.queueCard((close) => {
-    const signature = ui.story.availableStoryChoices().map((choice) => choice.id).join();
-    if (signature === lastOffered) return null;
-    lastOffered = signature;
-    return storyChoiceCard(ui)(close);
-  });
+  /** Puts whatever is to be decided before the player, but does not press the same thing on him twice. */
+  const offerChoices = (): void => panels.queueCard((close) => (
+    ui.decisions.takeOffer(ui.story.availableStoryChoices()) ? decisionCard(ui)(close) : null));
+
+  /** A scene that asks something is told on the same card as its answers, or on a plain one if there is nothing to answer. */
+  const tellScene = (id: string, title: string, text: string): void => {
+    ui.decisions.remember({ id, title, text }, ui.story.availableStoryChoices());
+    panels.queueCard((close) => {
+      const choices = ui.story.availableStoryChoices();
+      if (!belongsTo(id, choices)) return isPassingScene(id) ? null : incidentCard(title, text)(close);
+      return ui.decisions.takeOffer(choices) ? decisionCard(ui)(close) : null;
+    }, INCIDENT_TAG);
+  };
 
   /** A plain line said this instant: if something was just being used, it is that thing's answer to the player. */
   let answer: string | null = null;
@@ -100,11 +107,12 @@ export function startNarrator({ ui, log, toasts, shake }: NarratorOptions): () =
     events.on('interactableUsed', () => {
       if (answer) toasts.show(answer);
       answer = null;
-      lastOffered = '';
+      ui.decisions.forgetOffers();
       offerChoices();
     }),
     events.on('incident', ({ id, title, text }) => {
       if (id === OPENING_INCIDENT) return;
+      if (isAskingScene(id)) return tellScene(id, title, text);
       panels.queueCard(id === REREAD_NOTE_INCIDENT ? noteCard(title, text) : incidentCard(title, text), INCIDENT_TAG);
       offerChoices();
     }),

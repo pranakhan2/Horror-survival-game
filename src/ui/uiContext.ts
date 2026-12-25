@@ -6,6 +6,7 @@ import type { Game } from '../game/game';
 import type { ActionResult } from '../sim/gameplay';
 import type { QuickUseChoices } from './quickUse';
 import type { ReadingMarks } from './readingMarks';
+import type { StoryDecisions } from './storyDecisions';
 import type { StoryPort } from './storyPort';
 import type { Banner } from './widgets/banner';
 import type { Curtain } from './widgets/curtain';
@@ -14,6 +15,7 @@ import type { PanelHost } from './widgets/panelHost';
 export interface UiContext {
   readonly game: Game;
   readonly story: StoryPort;
+  readonly decisions: StoryDecisions;
   readonly settings: SettingsStore;
   readonly debug: DebugMode;
   readonly panels: PanelHost;

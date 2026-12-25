@@ -214,7 +214,7 @@ export function poseChanged(rig: Rig, animation: AnimationName, time: number): v
     case 'run': {
       // Something of how it used to run comes back to it, all down one side
       const phase = (time / STAGGER_SECONDS) * Math.PI * 2;
-      poseBipedRun(rig, time, { cycleSeconds: STAGGER_SECONDS, legSwing: 0.6, armSwing: 0.25, lean: 0.34, flight: 0.03 });
+      poseBipedRun(rig, time, { cycleSeconds: STAGGER_SECONDS, legSwing: 0.6, armSwing: 0.25, lean: 0.16, flight: 0.03 });
       rig.turn('torso', Math.sin(phase * 2) * 0.05, 0, Math.sin(phase) * 0.22);
       rig.turn('head', 0.05, 0, Math.sin(phase - 0.8) * -0.36);
       for (const [side] of SIDES) {

@@ -2,11 +2,22 @@
 import type { SimContext } from '../sim/context';
 import type { ActionResult } from '../sim/gameplay';
 import {
-  debugBuildAll, debugCompleteObjective, debugCompleteQuest, debugFillStash, debugJumpTo, debugListCheckpoints, debugListIncidents,
-  debugListQuestTemplates, debugOfferQuest, debugRecruit, debugSetTension, debugSetTrust, debugStoryStatus, debugTriggerIncident,
+  type DebugStoryTruth, debugBuildAll, debugCompleteObjective, debugCompleteQuest, debugFillStash, debugJumpTo, debugListChapterVariants, debugListCheckpoints, debugListEncounters, debugListIncidents,
+  debugListQuestTemplates, debugOfferQuest, debugRecruit, debugSetChapterVariant, debugSetTension, debugSetTrust, debugStoryStatus, debugStoryTruth,
+  debugTriggerEncounter, debugTriggerIncident,
 } from '../sim/story';
+import { chapterQuest } from '../sim/story/chapters/progress';
 
 interface Named { id: string; label: string }
+type GroundId = DebugStoryTruth['chapters'][number]['ground'];
+
+/** One chapter: the ways it can be told, the one it was dealt, and whether it is too late to change that. */
+export interface ChapterTellings {
+  label: string;
+  tellings: readonly Named[];
+  current: string;
+  hasBegun: boolean;
+}
 
 export interface StoryDebugPort {
   /** What the story is up to, as pairs of name and value. */
@@ -17,6 +28,12 @@ export interface StoryDebugPort {
   completeQuest(questId: number): ActionResult;
   incidents(): readonly Named[];
   triggerIncident(id: string): ActionResult;
+  encounters(): readonly Named[];
+  triggerEncounter(id: string): ActionResult;
+  chapters(): readonly ChapterTellings[];
+  setTelling(variantId: string): ActionResult;
+  /** What this game was dealt. It gives the story away. */
+  truth(): DebugStoryTruth;
   questTemplates(): readonly Named[];
   /** Without a template the person asks for whatever they would have asked next. */
   offerQuest(options: { templateId?: string; survivorId?: number }): ActionResult;
@@ -36,6 +53,11 @@ export function createStoryDebugPort(context: SimContext): StoryDebugPort {
     completeQuest: (questId) => debugCompleteQuest(context, questId),
     incidents: debugListIncidents,
     triggerIncident: (id) => debugTriggerIncident(context, id),
+    encounters: debugListEncounters,
+    triggerEncounter: (id) => debugTriggerEncounter(context, id),
+    chapters: () => chapterTellings(context),
+    setTelling: (variantId) => debugSetChapterVariant(context, variantId),
+    truth: () => debugStoryTruth(context),
     questTemplates: debugListQuestTemplates,
     offerQuest: ({ templateId, survivorId }) => debugOfferQuest(context, templateId, survivorId),
     recruit: (survivorId) => debugRecruit(context, survivorId),
@@ -44,6 +66,15 @@ export function createStoryDebugPort(context: SimContext): StoryDebugPort {
     buildAll: () => debugBuildAll(context),
     fillStash: () => debugFillStash(context),
   };
+}
+
+const GROUND_NAMES: Record<GroundId, string> = { chapel: 'The chapel', light: 'The lighthouse', marsh: 'The marsh', wreck: 'The wreck', radio: 'The radio mast' };
+
+function chapterTellings(context: SimContext): ChapterTellings[] {
+  return debugStoryTruth(context).chapters.map(({ ground, variant }) => ({
+    label: GROUND_NAMES[ground], current: variant, hasBegun: chapterQuest(context, ground) !== undefined,
+    tellings: debugListChapterVariants().filter((candidate) => candidate.ground === ground),
+  }));
 }
 
 /** "nextIncident" becomes "Next incident". */

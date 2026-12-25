@@ -40,6 +40,14 @@ export interface HumanTimeModel {
   secondsPerCombatTurn: number;
   /** To pick one move or attack, and watch it happen. */
   secondsPerCombatAction: number;
+  /** To go back to the paper that has the answer and work out what it means, for each attempt at a puzzle. */
+  secondsPerPuzzleAttempt: number;
+  /** To set one part of a puzzle and see it move. */
+  secondsPerPuzzleMove: number;
+  /** To weigh what is offered on a card before deciding, beyond the reading of it. */
+  secondsPerStoryChoice: number;
+  /** To look an object over, beyond the reading of what is said about it. */
+  secondsPerCurio: number;
   /** To look round a place on first coming to it. */
   secondsPerNewSite: number;
   /** To look round a building on first going in. */
@@ -65,6 +73,10 @@ export const DEFAULT_HUMAN_TIME: Readonly<HumanTimeModel> = {
   secondsPerFight: 6,
   secondsPerCombatTurn: 4,
   secondsPerCombatAction: 2.5,
+  secondsPerPuzzleAttempt: 45,
+  secondsPerPuzzleMove: 2,
+  secondsPerStoryChoice: 8,
+  secondsPerCurio: 2,
   secondsPerNewSite: 25,
   secondsPerNewBuilding: 6,
   walkingInefficiency: 1.25,
@@ -74,7 +86,8 @@ export const DEFAULT_HUMAN_TIME: Readonly<HumanTimeModel> = {
 export const BRISK_HUMAN_TIME: Readonly<HumanTimeModel> = {
   readingWordsPerMinute: 280, secondsPerCard: 1, shareOfJournalRead: 0.25, secondsPerDialogueChoice: 1.2, secondsPerContainer: 1.5, secondsPerLockCode: 5,
   secondsPerInventoryAction: 1.5, secondsPerCraft: 3, secondsPerBuild: 6, secondsPerFortification: 2.5, secondsPerRest: 4, secondsPerPerk: 8,
-  secondsPerDestination: 3, secondsPerFight: 3, secondsPerCombatTurn: 2, secondsPerCombatAction: 1.5, secondsPerNewSite: 10, secondsPerNewBuilding: 3,
+  secondsPerDestination: 3, secondsPerFight: 3, secondsPerCombatTurn: 2, secondsPerCombatAction: 1.5, secondsPerPuzzleAttempt: 20,
+  secondsPerPuzzleMove: 1.5, secondsPerStoryChoice: 3, secondsPerCurio: 1, secondsPerNewSite: 10, secondsPerNewBuilding: 3,
   walkingInefficiency: 1.1,
 };
 
@@ -82,18 +95,19 @@ export const BRISK_HUMAN_TIME: Readonly<HumanTimeModel> = {
 export const UNHURRIED_HUMAN_TIME: Readonly<HumanTimeModel> = {
   readingWordsPerMinute: 150, secondsPerCard: 3, shareOfJournalRead: 1, secondsPerDialogueChoice: 4, secondsPerContainer: 6, secondsPerLockCode: 20,
   secondsPerInventoryAction: 5, secondsPerCraft: 12, secondsPerBuild: 30, secondsPerFortification: 8, secondsPerRest: 10, secondsPerPerk: 45,
-  secondsPerDestination: 15, secondsPerFight: 12, secondsPerCombatTurn: 8, secondsPerCombatAction: 5, secondsPerNewSite: 60, secondsPerNewBuilding: 15,
+  secondsPerDestination: 15, secondsPerFight: 12, secondsPerCombatTurn: 8, secondsPerCombatAction: 5, secondsPerPuzzleAttempt: 120,
+  secondsPerPuzzleMove: 4, secondsPerStoryChoice: 20, secondsPerCurio: 5, secondsPerNewSite: 60, secondsPerNewBuilding: 15,
   walkingInefficiency: 2,
 };
 
-export const OVERHEAD_CATEGORIES = ['reading', 'menus', 'fighting', 'looking', 'walking'] as const;
+export const OVERHEAD_CATEGORIES = ['reading', 'thinking', 'menus', 'fighting', 'looking', 'walking'] as const;
 /** What kind of thing the extra time goes on. */
 export type OverheadCategory = (typeof OVERHEAD_CATEGORIES)[number];
 /** Extra seconds by category. */
 export type OverheadTally = Record<OverheadCategory, number>;
 
 export function emptyOverhead(): OverheadTally {
-  return { reading: 0, menus: 0, fighting: 0, looking: 0, walking: 0 };
+  return { reading: 0, thinking: 0, menus: 0, fighting: 0, looking: 0, walking: 0 };
 }
 
 export function totalOverhead(tally: OverheadTally): number {

@@ -109,7 +109,7 @@ function lookBack(rig: Rig, time: number): void {
   const side = Math.floor(time / LOOK_BACK_SECONDS) % 2 === 0 ? 1 : -1;
   const look = pulse(moment, 1.1, 1.4, 2.05) * side;
   rig.turn('torso', 0, look * 0.4, 0);
-  rig.turn('head', Math.abs(look) * 0.1, look * 1.0, look * -0.1);
+  rig.turn('head', Math.abs(look) * 0.1, look * 1.25, look * -0.1);
 }
 
 /** Folds the legs so the hips sink by a natural amount; 0 stands, 1 is a deep crouch. */

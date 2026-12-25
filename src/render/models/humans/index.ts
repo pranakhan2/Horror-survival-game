@@ -23,7 +23,7 @@ import { sculptForearm, sculptHand, sculptShin, sculptShoe, sculptThigh, sculptU
 import { inventSurvivorLook, PLAYER_LOOK, type HumanLook } from './looks';
 import { poseHuman } from './motion';
 
-export { poseBipedWalk, poseCollapse, poseCrouch } from './motion';
+export { poseBipedRun, poseBipedWalk, poseCollapse, poseCrouch } from './motion';
 
 function sculptHuman(look: HumanLook, seed: number, hasLights: boolean): RigTemplate {
   const rig = new RigTemplate(new Rng(seed));

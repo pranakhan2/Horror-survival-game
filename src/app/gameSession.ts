@@ -25,7 +25,8 @@ import { createJournalSheet } from '../ui/panels/journalSheet';
 import { createMenuSheet } from '../ui/panels/menuSheet';
 import { createPackSheet } from '../ui/panels/packSheet';
 import { createShelterSheet } from '../ui/panels/shelterSheet';
-import { storyChoiceCard } from '../ui/panels/storyCards';
+import { decisionCard } from '../ui/panels/decisionCard';
+import { StoryDecisions } from '../ui/storyDecisions';
 import { QuickUseChoices } from '../ui/quickUse';
 import { ReadingMarks } from '../ui/readingMarks';
 import { ArrivalSequence } from '../ui/screens/arrival';
@@ -115,7 +116,7 @@ export class GameSession {
     this.hud = new Hud(this.ui, {
       openPanel: (panel) => this.openPanel(panel),
       openShelter: () => this.ui.panels.toggleSheet('shelter', () => createShelterSheet(this.ui)),
-      decide: () => this.ui.panels.showCardNext(storyChoiceCard(this.ui)),
+      decide: () => this.ui.panels.showCardNext(decisionCard(this.ui)),
       openDebug: () => this.openDebug(),
       turnCamera: (quarterTurns) => this.turnCamera(quarterTurns),
     });
@@ -329,7 +330,7 @@ export class GameSession {
   private createUiContext(): UiContext {
     const { game, settings } = this.options;
     return {
-      game, settings, story: createStoryPort(game),
+      game, settings, story: createStoryPort(game), decisions: new StoryDecisions(),
       debug: new DebugMode(game, settings, () => this.bringCameraToPlayer()),
       notify: (text) => this.toasts.show(text),
       loadGame: this.options.onLoad,

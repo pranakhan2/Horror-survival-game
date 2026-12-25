@@ -30,7 +30,7 @@ const TALLEST_WINDOW = 1.6;
 /** A slammed door may be this far from where the slam was heard, in tiles. */
 const SLAM_REACH = 10;
 /** Buildings whose windows always stay dark, and those where someone always keeps a lamp burning. */
-const UNLIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['lighthouse', 'crypt', 'ruin', 'shed', 'barn']);
+const UNLIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['lighthouse', 'crypt', 'ruin', 'shed', 'barn', 'ship_hull']);
 const ALWAYS_LIT_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['family_home', 'tavern', 'church', 'ferry_office']);
 
 /** What the model library calls the lighthouse's tower. */

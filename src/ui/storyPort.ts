@@ -8,7 +8,7 @@
  */
 import type { StructureKind } from '../content/ids';
 import type { BaseSummary, BuildOption, IntentResult, RestResult, StoryChoice } from '../sim/story';
-import type { DialogueView, QuestObjective, QuestState, SurvivorJob } from '../sim/types';
+import type { DialogueOption, DialogueView, QuestObjective, QuestState, SurvivorJob } from '../sim/types';
 
 /** A page of the journal that the story keeps, beside the usual ones: what the player believes, say. Written to be shown as it is. */
 export interface StoryJournalTab {
@@ -17,6 +17,14 @@ export interface StoryJournalTab {
   /** Shown when there are no entries. */
   emptyText: string;
   groups: readonly { heading?: string; entries: readonly StoryJournalEntry[] }[];
+  /** An ordinary entry of the journal that says the same less well, and is left out. */
+  replacesEntryId?: number;
+}
+
+/** How far a thing is to be trusted, in a few words. */
+export interface JournalMark {
+  label: string;
+  tone: 'confirmed' | 'disproved' | 'open';
 }
 
 export interface StoryJournalEntry {
@@ -27,6 +35,16 @@ export interface StoryJournalEntry {
   text: string;
   /** Settled, or no longer of use. */
   isFaded?: boolean;
+  mark?: JournalMark;
+  /** What it rests on. Each is flagged as new until it has been read. */
+  evidence?: readonly { key: string; title: string; text: string; mark?: JournalMark }[];
+}
+
+/** Something to be asked before an answer is given that cannot be taken back. */
+export interface Confirmation {
+  question: string;
+  detail: string;
+  confirmLabel: string;
 }
 
 export interface StoryPort {
@@ -34,6 +52,8 @@ export interface StoryPort {
   getDialogue(survivorId: number): DialogueView;
   /** Says something; null means the conversation is over. */
   chooseDialogueOption(survivorId: number, optionId: string): DialogueView | null;
+  /** What to ask before saying it; null for nearly everything. */
+  confirmationFor(survivorId: number, option: DialogueOption): Confirmation | null;
 
   /** The build menu. Show `option.cost`, which includes what perks save, rather than `option.def.cost`. */
   buildOptions(): BuildOption[];
@@ -48,9 +68,11 @@ export interface StoryPort {
   jobRefusal(survivorId: number, job: SurvivorJob): string | undefined;
   assignJob(survivorId: number, job: SurvivorJob): IntentResult;
 
-  /** Decisions open to the player beside the device they last used; usually empty. */
+  /** Decisions open to the player: about whoever or whatever he has met, or the device he last used. Usually empty. */
   availableStoryChoices(): StoryChoice[];
   chooseStoryChoice(id: string): IntentResult;
+  /** Looks again at the device last used, from the beginning: a puzzle half entered is cleared. */
+  examineAgain(): IntentResult;
 
   /** Further tabs for the journal, in order; none when the story has nothing of the kind. */
   journalTabs(): readonly StoryJournalTab[];
