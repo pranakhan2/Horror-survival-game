@@ -4,7 +4,8 @@
  * to go on can be read beside it without putting it away.
  */
 import { element, fillWith, paragraphs } from '../dom';
-import type { PuzzleAtHand, PuzzleSource } from '../puzzleAtHand';
+import type { PuzzleAtHand, PuzzleSource } from '../../sim/story';
+import { type IconName, icon } from '../icons';
 import type { UiContext } from '../uiContext';
 import { button } from '../widgets/button';
 import type { CardFactory } from '../widgets/panelHost';
@@ -12,9 +13,11 @@ import { hintBox } from './puzzleHints';
 import { puzzleReplyCard } from './puzzleReplyCard';
 
 const PLACES = ['First', 'Second', 'Third', 'Fourth', 'Fifth'] as const;
-const NOT_FOUND: Record<number, string> = {
-  0: 'Nothing I have read is about this. There may be a paper somewhere that is.',
-  1: 'Nobody has told me anything about this yet.',
+/** How each kind of source is labelled, and what stands in its place until the player has come by it. */
+const SOURCE_KINDS: Record<PuzzleSource['kind'], { label: string; icon: IconName; notFound: string }> = {
+  written: { label: 'Written', icon: 'page', notFound: 'Nothing I have read is about this. There may be a paper somewhere that is.' },
+  seen: { label: 'Seen', icon: 'seen', notFound: 'I have seen nothing here that helps.' },
+  heard: { label: 'Heard', icon: 'heard', notFound: 'Nobody has told me anything about this yet.' },
 };
 
 /** The puzzle under the player's hand; no card if there is none any more. */
@@ -110,9 +113,10 @@ function slotButton(at: number, label: string | null, onTakeBack: () => void): H
   return node;
 }
 
-function sourcePage({ heading, title, text }: PuzzleSource, position: number): HTMLElement {
+function sourcePage({ kind, heading, title, text }: PuzzleSource): HTMLElement {
+  const { label, icon: picture, notFound } = SOURCE_KINDS[kind];
   return element('section', { class: 'puzzle__source' },
-    element('h3', { text: heading }),
-    title !== undefined && element('h4', { text: title }),
-    text === null ? element('p', { class: 'hint', text: NOT_FOUND[position]! }) : paragraphs(text));
+    element('h3', {}, icon(picture), label),
+    element('h4', { text: title ?? heading }),
+    text === null ? element('p', { class: 'hint', text: notFound }) : paragraphs(text));
 }

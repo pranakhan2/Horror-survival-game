@@ -7,10 +7,8 @@
  * Refusals carry a `reason` written to be shown to the player.
  */
 import type { StructureKind } from '../content/ids';
-import type { BaseSummary, BuildOption, IntentResult, RestResult, StoryChoice } from '../sim/story';
+import type { BaseSummary, BuildOption, IntentResult, OpenStep, PuzzleAtHand, PuzzleReply, RestResult, StoryChoice } from '../sim/story';
 import type { DialogueOption, DialogueView, QuestObjective, QuestState, SurvivorJob } from '../sim/types';
-import type { OpenStep } from './openSteps';
-import type { PuzzleAtHand, PuzzleReply } from './puzzleAtHand';
 
 /** A page of the journal that the story keeps, beside the usual ones: what the player believes, say. Written to be shown as it is. */
 export interface StoryJournalTab {

@@ -9,6 +9,9 @@
 .reading__title { display: block; font: 600 17.5px/1.25 var(--display); }
 .reading__subtitle { display: block; margin-top: 2px; font-size: 14.5px; color: var(--text-soft); line-height: 1.35; }
 .reading__page { padding: 24px 34px 34px; }
+/* There is more to read than fits: the page fades out at its foot, and says so. */
+.more-below { position: sticky; bottom: -34px; z-index: 1; display: flex; justify-content: center; align-items: flex-end; height: 88px; margin: -88px -34px 0; padding-bottom: 2px; background: linear-gradient(transparent, #dccfa9 68%); pointer-events: none; }
+.more-below__button { min-height: 44px; color: var(--accent); font-weight: 600; pointer-events: auto; }
 .reading__back { display: none; margin: -10px 0 8px -14px; }
 .reading__empty { margin: auto; max-width: 24em; text-align: center; font: italic 19px/1.5 var(--display); }
 
@@ -65,6 +68,7 @@
 @media (max-width: 700px) {
   .reading { grid-template-columns: 1fr; margin: -14px; }
   .reading__page { display: none; padding: 18px 20px 30px; }
+  .more-below { bottom: -30px; margin: -88px -20px 0; }
   .reading__back { display: inline-flex; }
   .reading__index { border: 0; }
   .reading.is-page-open .reading__index { display: none; }

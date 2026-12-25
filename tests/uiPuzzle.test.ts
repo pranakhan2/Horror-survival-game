@@ -3,13 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { VARIANTS } from '../src/content/story/chapters/index';
 import type { ChapterVariant } from '../src/content/story/chapters/variantTypes';
 import { NUDGE_TITLE } from '../src/content/text/chapterText';
-import { debugJumpTo, debugSetChapterVariant } from '../src/sim/story/index';
+import { debugJumpTo, debugSetChapterVariant, enterAnswer, puzzleAtHand } from '../src/sim/story/index';
 import { openClaim, solutionOf } from '../src/sim/story/chapters/examine';
 import { chapterQuest } from '../src/sim/story/chapters/progress';
 import { asWritten, puzzlesOf, versionOf } from '../src/sim/story/chapters/puzzles';
 import { openStep } from '../src/sim/story/quests/engine';
 import type { CurioClaim } from '../src/sim/story/chapters/curioClaims';
-import { enterAnswer, puzzleAtHand } from '../src/ui/puzzleAtHand';
 import { costInWords } from '../src/ui/panels/puzzleReplyCard';
 import type { DeviceSpot } from '../src/world/types';
 import { type StoryGame, enterHome, makeStoryIsland, startStoryGameOn, useThing } from './helpers/storyIsland';
@@ -48,7 +47,7 @@ describe('a puzzle in the hand', () => {
   }, 60000);
 
   it('keeps the reply to a wrong try, and says what it cost and which hint has been reached', () => {
-    const [variant, stepId] = PUZZLED.find(([{ steps }, id]) => steps.some((step) => step.id === id && step.do === 'examine' && step.puzzle?.penalty !== undefined))!;
+    const [variant, stepId] = PUZZLED[0]!;
     const { game, claim } = goTo(variant, stepId);
     const solution = solutionOf(game.ctx, claim);
     const trap = trapOf(game, variant, claim, solution);
@@ -80,7 +79,8 @@ describe('a puzzle in the hand', () => {
   });
 
   it('has its cost told plainly', () => {
-    expect(costInWords({ minutesLost: 10, sanityLost: 3 })).toBe('It cost you 10 minutes and a little sanity.');
+    expect(costInWords({ minutesLost: 10, sanityLost: 2 })).toBe('It cost you 10 minutes and 2 sanity.');
+    expect(costInWords({ minutesLost: 10, sanityLost: 0.4 })).toBe('It cost you 10 minutes and a little sanity.');
     expect(costInWords({ minutesLost: 10, sanityLost: 0 })).toBe('It cost you 10 minutes.');
   });
 });

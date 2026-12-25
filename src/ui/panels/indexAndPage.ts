@@ -4,6 +4,7 @@
  */
 import { element, fillWith } from '../dom';
 import { button } from '../widgets/button';
+import { fillWithCue } from '../widgets/moreBelow';
 
 export interface IndexEntry {
   key: string;
@@ -34,13 +35,15 @@ export function indexAndPage({ groups, emptyText, selectedKey, onRead }: IndexAn
 
   const index = element('nav', { class: 'reading__index scroll' });
   const page = element('article', { class: 'reading__page scroll' });
+  const written = element('div');
+  fillWithCue(page, written);
   const container = element('div', { class: 'reading' }, index, page);
   const read = new Set<string>();
 
   const open = (entry: IndexEntry, isChosenByPlayer: boolean): void => {
     read.add(entry.key);
     onRead(entry.key);
-    fillWith(page, button({ label: 'All entries', icon: 'back', kind: 'quiet', class: 'reading__back', onPress: () => container.classList.remove('is-page-open') }), entry.createPage());
+    fillWith(written, button({ label: 'All entries', icon: 'back', kind: 'quiet', class: 'reading__back', onPress: () => container.classList.remove('is-page-open') }), entry.createPage());
     page.scrollTop = 0;
     if (isChosenByPlayer) container.classList.add('is-page-open');
     drawIndex(entry.key);

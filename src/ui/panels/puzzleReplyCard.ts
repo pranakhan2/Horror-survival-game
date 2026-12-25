@@ -1,6 +1,6 @@
 /** What came of a wrong try at a puzzle. It is a clue as often as not, so it stays until it is put away. */
 import { element, paragraphs } from '../dom';
-import type { PuzzleReply } from '../puzzleAtHand';
+import type { PuzzleReply } from '../../sim/story';
 import type { UiContext } from '../uiContext';
 import { button } from '../widgets/button';
 import type { CardFactory } from '../widgets/panelHost';
@@ -35,8 +35,8 @@ export function puzzleReplyCard(ui: UiContext, reply: WrongReply, reopen: (areSo
   };
 }
 
-/** The cost, plainly said. */
+/** What this try really cost, plainly said. */
 export function costInWords({ minutesLost, sanityLost }: Pick<WrongReply, 'minutesLost' | 'sanityLost'>): string {
-  const costs = [minutesLost > 0 && `${minutesLost} minutes`, sanityLost > 0 && 'a little sanity'].filter((cost) => cost !== false);
+  const costs = [minutesLost > 0 && `${minutesLost} minutes`, sanityLost > 0 && (sanityLost < 1 ? 'a little sanity' : `${Math.round(sanityLost)} sanity`)].filter((cost) => cost !== false);
   return costs.length === 0 ? 'It cost you nothing.' : `It cost you ${costs.join(' and ')}.`;
 }

@@ -4,7 +4,7 @@ import type { GridPoint } from '../../core/grid';
 import { Game } from '../../game/game';
 import type { Site } from '../../world/types';
 import { element, fillWith } from '../dom';
-import type { OpenStep } from '../openSteps';
+import type { OpenStep } from '../../sim/story';
 import type { UiContext } from '../uiContext';
 import { button } from '../widgets/button';
 import type { Sheet } from '../widgets/panelHost';

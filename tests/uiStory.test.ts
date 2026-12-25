@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '../src/game/game';
 import { createStoryPort } from '../src/game/storyPortAdapter';
-import { availableStoryChoices, debugCompleteObjective, debugJumpTo, debugTriggerEncounter } from '../src/sim/story';
+import { availableStoryChoices, openStepsOf, debugCompleteObjective, debugJumpTo, debugTriggerEncounter } from '../src/sim/story';
 import { ENCOUNTERS } from '../src/content/story/encounters/index';
 import { BELIEF_PAGE_TITLE } from '../src/content/story/truthText';
 import { dealOf } from '../src/sim/story/deal';
@@ -10,7 +10,7 @@ import { setMark } from '../src/sim/story/scenes/marks';
 import { evidenceById, noteEvidence } from '../src/sim/story/truth/evidence';
 import { createBeliefsTab } from '../src/ui/beliefsTab';
 import { morningLine } from '../src/ui/oldChoices';
-import { openStepsOf, stepToShow } from '../src/ui/openSteps';
+import { stepToShow } from '../src/ui/openSteps';
 import { waitingToSay } from '../src/ui/waiting';
 import { pendingScene } from '../src/ui/pendingScene';
 import { isLongQuest, knownMovements } from '../src/ui/questMovements';

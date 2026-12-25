@@ -2,12 +2,10 @@
 import { findSurvivor } from '../sim/queries';
 import {
   assignJob, availableStoryChoices, baseSummary, buildOptions, buildStructure, chooseDialogueOption, chooseStoryChoice,
-  currentObjective, getDialogue, jobRefusal, repairStructure, rest,
+  currentObjective, enterAnswer, getDialogue, jobRefusal, openStepsOf, puzzleAtHand, repairStructure, rest,
 } from '../sim/story';
 import { hasMark } from '../sim/story/scenes/marks';
 import { createBeliefsTab } from '../ui/beliefsTab';
-import { openStepsOf } from '../ui/openSteps';
-import { enterAnswer, puzzleAtHand } from '../ui/puzzleAtHand';
 import { waitingToSay } from '../ui/waiting';
 import type { Confirmation, StoryPort } from '../ui/storyPort';
 import type { SimContext } from '../sim/context';
