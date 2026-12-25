@@ -8,6 +8,7 @@ import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import { spawnMonster } from '../gameplay/monsters';
 import { showCard } from './cards';
+import { isAftermathUnderWay } from './chapters/progress';
 import { dealOf } from './deal';
 import { announce, changeSanity, countOwned, takeFromPackAndStash } from './effects';
 import { FLAGS, flagNumber, flagSet } from './flags';
@@ -25,10 +26,10 @@ import { learnNext } from './truth/evidence';
 import { isLineKnown, startLineQuest } from './trueLine';
 import { APPROACH_GUARDS, FRAGMENTS_NEEDED, GUARDIAN_DISTANCE, PAGES_NEEDED, SANITY, WARDS_FOR_THE_GATE } from './tuning';
 
-/** Notices when all four pieces are in hand, and opens the last act. */
+/** Notices when all four pieces are in hand, and the last chapter is over, and opens the last act. */
 export function checkFragments(ctx: SimContext): void {
   const { storyteller } = ctx.state;
-  if (storyteller.mainStoryStage !== 'gathering' || !hasAllFragments(ctx)) return;
+  if (storyteller.mainStoryStage !== 'gathering' || !hasAllFragments(ctx) || isAftermathUnderWay(ctx)) return;
   storyteller.mainStoryStage = 'the_choice';
   writeJournal(ctx, 'event', ALL_PIECES.title, fill(ALL_PIECES.text, worldSlots(ctx)));
   showCard(ctx, 'all_pieces', ALL_PIECES);

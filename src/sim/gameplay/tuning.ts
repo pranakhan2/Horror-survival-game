@@ -257,6 +257,8 @@ export const ATTACK_CONDITIONS: Record<string, { condition: CombatCondition | 's
   'Raking claws': { condition: 'shoved', chance: 0.35 },
   'Ghoul\'s bite': { condition: 'bleeding', chance: 0.12 },
 };
+/** These stand where they are, whoever comes, until the player chooses to face them; there may be other things to say to them. */
+export const KINDS_THAT_WAIT_TO_BE_FACED: readonly MonsterKind[] = ['unraveled'];
 /** Too large, or too little here, to be knocked off balance. */
 export const KINDS_NEVER_STAGGERED: readonly MonsterKind[] = ['tide_horror', 'unraveled', 'whisperer'];
 /** Nothing in them that runs. */

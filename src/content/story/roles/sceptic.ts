@@ -30,6 +30,23 @@ export const SCEPTIC: RoleArc = {
       ],
     },
     {
+      id: 'the_control', opening: "Ask {him} what else could be measured", trust: 33,
+      says: "I want a control. That's what's been the matter. If the ring is wrong, then I've got to have something that's right, to hold it up against. So I thought of the lighthouse. It's eighty steps. It's always been eighty, it's in the guide book. Count them for me, would you, going up? And then count them again as you come down. That's all. It's very dull.",
+      answers: [
+        { id: 'go', label: "I will count the steps", then: "Start with your left foot. Don't talk to anyone. And if you should meet somebody on the stairs, I don't want to hear about it. I only want the two numbers.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'both', label: "And if it's wrong as well?", then: "Then I shall go to bed. I've thought about it. I'll put the notebook in the stove, and go to bed for a week, and get up and keep hens. But it's eighty. You'll see.", effects: [{ does: 'trust', who: 'self', by: 7 }] },
+      ],
+      errand: { go: 'lighthouse', task: "Count the steps at {lighthouse}, up and then down", title: "A control", description: "{first} would like to be sure of something. The lighthouse at {lighthouse} has eighty steps. I am to count them going up, and count them again coming down.", found: "It's eighty. You do it very carefully, with your hand on the rail. It's eighty going up. You have a look at the view, and come down, and it's eighty again; and you're so pleased about it that you sit down on the bottom step and laugh out loud. Then you see that someone has written on the wall there, at the height of a person sitting. It's quite old. 'Eighty! Thank God.' Underneath it there's another, in a different hand, and another. It goes up the wall as far as you can see." },
+    },
+    {
+      id: 'eighty', opening: "Tell {him} that it was eighty", trust: 36,
+      says: "Eighty. Both ways? Oh, that's lovely. I don't mind telling you I haven't slept. You see what it means, don't you? It isn't everything. It's only some things. There's a line somewhere, and on this side of it a step's a step. One could find out where that is. One could go round with a tape, and put in pegs, so that people would know.",
+      answers: [
+        { id: 'pegs', label: "I would help you with the pegs", then: "Would you? We'll paint them white. White on the safe side. I never in my life wanted to find out where a thing stopped. I've only ever wanted to know what it was.", effects: [{ does: 'trust', who: 'self', by: 9 }, { does: 'mark', mark: 'white_pegs' }] },
+        { id: 'others', label: "Somebody has counted them before", then: "Have they? A whole wall of them? I had no idea. You always think that you're the only sensible person on the staircase. I should like to go and put my name.", effects: [{ does: 'trust', who: 'self', by: 8 }, { does: 'sanity', by: 2 }] },
+      ],
+    },
+    {
       id: 'the_paper', opening: "Ask what the notebook is for now", trust: 40, when: [{ is: 'pieces', atLeast: 2 }],
       says: "I've crossed out marsh gas. I've crossed out rye. All I've got left is the measurements, and they're good measurements. I could send them to a journal. They'd have forty men out here by the summer, with drills. Or there's the stove. I've been sitting here looking from one to the other.",
       answers: [

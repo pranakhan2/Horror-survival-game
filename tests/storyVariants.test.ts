@@ -7,7 +7,7 @@ import {
   availableStoryChoices, chooseStoryChoice, currentObjective, debugCompleteObjective, debugJumpTo, debugSetChapterVariant,
 } from '../src/sim/story/index';
 import { chapterLayouts, radioGround } from '../src/sim/story/chapters/layout';
-import { claimedCurios } from '../src/sim/story/chapters/curioClaims';
+import { chapterClaims } from '../src/sim/story/chapters/curioClaims';
 import { openClaim, solutionOf } from '../src/sim/story/chapters/examine';
 import { asTold } from '../src/sim/story/chapters/puzzles';
 import { chapterQuest } from '../src/sim/story/chapters/progress';
@@ -61,8 +61,8 @@ describe('every telling', () => {
   it.each(VARIANTS.map((variant) => [variant.id, variant] as const))('%s finds a curio of its own for every step that wants one', (_, variant) => {
     for (const seed of ['rooms-1', 'rooms-2', 'rooms-3']) {
       const { game } = begin(variant, islandFor(seed), seed);
-      const claims = [...claimedCurios(game.ctx).values()].filter(({ ground }) => ground === variant.chapter);
-      expect(claims.map(({ step }) => step.id)).toEqual(variant.steps.filter((step) => step.do === 'examine').map(({ id }) => id));
+      const claims = chapterClaims(game.ctx).filter(({ ground }) => ground === variant.chapter);
+      expect(claims.map(({ step }) => step.id).sort()).toEqual(variant.steps.filter((step) => step.do === 'examine').map(({ id }) => id).sort());
       expect(claims.filter(({ step, curio }) => !step.looks.includes(curio.look!)).length, `${variant.id} on ${seed}: things that do not suit`).toBeLessThanOrEqual(1);
     }
   });
@@ -75,7 +75,7 @@ describe('every puzzle', () => {
     for (let i = 0; i < 3; i++) {
       const seed = `${variant.id}-puzzle-${i}`;
       const { game, quest } = begin(variant, makeStoryIsland(seed), seed);
-      for (let turn = 0; turn < 40 && currentStepId(game.ctx, quest) !== stepId; turn++) debugCompleteObjective(game.ctx, quest.id);
+      for (let turn = 0; turn < 60 && currentStepId(game.ctx, quest) !== stepId; turn++) debugCompleteObjective(game.ctx, quest.id);
       const curio = game.ctx.island.interactables[currentObjective(quest)!.targetId!] as DeviceSpot;
       const claim = openClaim(game.ctx, curio)!;
       arrange(game, claim.step.when);

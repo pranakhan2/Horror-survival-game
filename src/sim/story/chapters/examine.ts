@@ -13,13 +13,14 @@ import { IntentResult, OK, refuse } from '../effects';
 import { flagNumber, flagText } from '../flags';
 import { writeJournal } from '../journal';
 import { Slots, capitalise, fill, listInProse, numberWord } from '../phrases';
-import { currentStepId } from '../quests/engine';
+import { currentObjective, currentStepId, questTrack, setStepProgress } from '../quests/engine';
 import { StoryChoice, answerChoices, giveAnswer } from '../scenes/choosing';
 import { allHold } from '../scenes/conditions';
 import { carryOut } from '../scenes/effects';
 import { setMark } from '../scenes/marks';
 import { WRONG_TRIES_BEFORE_NUDGE } from '../tuning';
-import { CurioClaim, claimedCurios } from './curioClaims';
+import { CurioClaim, chapterClaims } from './curioClaims';
+import { openEarnedDoors } from './doors';
 import { Ground, chapterLayouts, radioGround } from './layout';
 import { chapterQuest } from './progress';
 import { answerTo, asTold } from './puzzles';
@@ -34,10 +35,13 @@ const flagsOf = ({ ground, step }: CurioClaim) => ({
 
 /** The claim on this curio, if its chapter has come to it and it is still to be done. */
 export function openClaim(ctx: SimContext, curio: DeviceSpot): CurioClaim | null {
-  const claim = claimedCurios(ctx).get(curio.id);
-  const quest = claim && chapterQuest(ctx, claim.ground);
-  if (!claim || quest?.status !== 'active' || isActivated(ctx, curio)) return null;
-  return currentStepId(ctx, quest) === claim.step.id ? claim : null;
+  if (isActivated(ctx, curio)) return null;
+  const claim = chapterClaims(ctx).find(({ ground, step }) => {
+    const quest = chapterQuest(ctx, ground);
+    // What the journal says is what counts: a chapter begun in an older version may have settled on another curio.
+    return quest?.status === 'active' && currentStepId(ctx, quest) === step.id && currentObjective(quest)?.targetId === curio.id;
+  });
+  return claim ? { ...claim, curio } : null;
 }
 
 /** The player has put his hand on a curio that his chapter was waiting for. */
@@ -49,7 +53,8 @@ export function examineForChapter(ctx: SimContext, claim: CurioClaim): void {
     ctx.events.emit('log', { text: fill(step.notYet ?? '', slots), tone: 'neutral' });
     return;
   }
-  showCard(ctx, `examine:${claim.ground}:${step.id}`, step.scene, slots);
+  const further = (step.also ?? []).filter(({ when }) => allHold(ctx, when)).map(({ text }) => text);
+  showCard(ctx, `examine:${claim.ground}:${step.id}`, { title: step.scene.title, text: [step.scene.text, ...further].join('\n\n') }, slots);
   if (!step.puzzle && !step.answers) finish(ctx, claim);
 }
 
@@ -123,7 +128,19 @@ function finish(ctx: SimContext, claim: CurioClaim): void {
     writeJournal(ctx, 'event', fill(step.done.title, slots), fill(step.done.text, slots));
   }
   carryOut(ctx, step.effects);
-  activate(ctx, curio);
+  const quest = chapterQuest(ctx, claim.ground);
+  // Where another step waits for the same thing, it has not done its work yet.
+  const isWantedAgain = chapterClaims(ctx).some((other) => !(other.ground === claim.ground && other.step.id === step.id) && other.curio.id === curio.id && !isDone(ctx, other));
+  if (!isWantedAgain) activate(ctx, curio);
+  else if (quest) setStepProgress(ctx, quest, step.id, 1);
+  if (quest?.status === 'active') openEarnedDoors(ctx, groundOf(ctx, claim), quest);
+}
+
+function isDone(ctx: SimContext, { ground, step }: CurioClaim): boolean {
+  const quest = chapterQuest(ctx, ground);
+  if (!quest) return false;
+  const index = questTrack(ctx, quest).findIndex(({ id }) => id === step.id);
+  return quest.status !== 'active' || quest.objectives[index]?.done === true;
 }
 
 function slotsFor(ctx: SimContext, claim: CurioClaim): Slots {

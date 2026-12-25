@@ -72,6 +72,7 @@ function isGuardianDue(ctx: SimContext): boolean {
 }
 
 function isMeetable(ctx: SimContext, encounter: Encounter): boolean {
+  if (encounter.follows !== undefined && !flagSet(ctx.state, metFlag(encounter.follows))) return false;
   return !flagSet(ctx.state, metFlag(encounter.id)) && isHere(ctx, encounter.where) && allHold(ctx, encounter.when) && isEverybodyAbout(ctx, encounter);
 }
 

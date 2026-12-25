@@ -32,6 +32,23 @@ export const WITNESS: RoleArc = {
       errand: { fetch: 'lamp_oil', count: 1, task: "Bring {first} lamp oil", title: "Something to burn", description: "Somebody has left a lantern on {first}'s doorstep, wet from the sea, with a new wick. {He} means to keep a light in all night, and has nothing to burn.", found: "You brought it. I'd half thought that you wouldn't, and I had a candle ready. Listen, I've made up my mind. Give me tonight, and then come back and ask me straight out." },
     },
     {
+      id: 'the_count_at_the_marsh', opening: "Ask if the counting has stopped", trust: 36,
+      says: "It's got worse. I've been doing people. There were two hundred went up that hill, and I make it a hundred and eighty-one that came down. So that's nineteen, and I've found eighteen. Eleven dead, and seven changed. I know all of them. I can't find the last one. I think that somebody went off sideways, through the marsh. There's a stile there by the shrine. Everyone leaves something on a stile.",
+      answers: [
+        { id: 'go', label: "I will look at the stile", then: "Don't tell me that it doesn't matter. I know it's only one. But it's only ever one, isn't it? That's how you get to nineteen.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'count', label: "Did you count yourself?", then: "I was behind the wall. I wasn't one of them. No. Wait. I counted everyone who came down the road, and I came down the road. Oh, that's no good. It's still one out. It's only out the other way.", effects: [{ does: 'trust', who: 'self', by: 8 }] },
+      ],
+      errand: { go: 'marsh_shrine', task: "Look at the stile by the nearest shrine in the marsh", title: "Nineteen", description: "Two hundred people went up the hill, by {first}'s count, and one of them has never been accounted for. {He} thinks that whoever it was went off through the marsh, by the stile.", found: "There's a sea-green thread caught on the top bar, and a print in the mud beyond it, a small one, going away. After about ten yards there's another beside it, coming back. She'd stood there. You can see where she had stood, for a long time, with her feet together. Then she had taken off her robe, and folded it on the step with her hymn book on top, and gone home across the fields in her petticoat. She's written inside the cover, 'I don't believe I shall.'" },
+    },
+    {
+      id: 'one_walked_home', opening: "Tell {him} about the nineteenth", trust: 40,
+      says: "She walked home. In her petticoat. In October! Two hundred of them, and one got as far as the top and thought, I don't believe I shall. I never had a number for that. I had the dead, and the changed, and the ones who won't talk. I'll need another column. I wonder who she is. She must think that she's the only one.",
+      answers: [
+        { id: 'find', label: "You could look for her", then: "I might know her already. I might say good morning to her every day. I'll tell you what I'll do. I'll leave the hymn book on the wall by the shop, shut, where she'll see it. If it's gone in the morning, that's two of us.", effects: [{ does: 'trust', who: 'self', by: 8 }, { does: 'mark', mark: 'nineteenth_walked_home' }] },
+        { id: 'leave', label: "Let her keep it to herself", then: "You're right. She'll have her reasons. I shall write down 'one', and I shan't write who. It's a good number, one. I don't think I've ever liked it before.", effects: [{ does: 'trust', who: 'self', by: 6 }, { does: 'sanity', by: 2 }] },
+      ],
+    },
+    {
       id: 'name', opening: "Ask {him} whose hand it was", trust: 45, when: [{ is: 'pieces', atLeast: 2 }],
       says: "It was {betrayer}. There, I've said it. {betrayer} came down that hill with your uncle's lamp, crying, and holding it well away, like something that might go off. I hid behind a wall and counted my own fingers. What do you want me to do with it?",
       answers: [

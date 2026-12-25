@@ -67,13 +67,13 @@ function beliefPage(ctx: SimContext): string {
       const { title, shows } = evidenceWords(ctx, piece);
       return `- ${title}: ${shows}.`;
     });
-    return [`${TOPIC_HEADINGS[topic].heading.toUpperCase()}\n${statement(ctx, topic)}\n${rests.join('\n')}`];
+    return [`${TOPIC_HEADINGS[topic].heading.toUpperCase()}\n${beliefStatement(ctx, topic)}\n${rests.join('\n')}`];
   });
   return [BELIEF_PAGE_OPENING, ...parts].join('\n\n');
 }
 
-/** What is believed on a subject, in a sentence or two. */
-function statement(ctx: SimContext, topic: TruthTopic): string {
+/** What the player would say he believes on a subject, in a sentence or two; or that he is not sure. */
+export function beliefStatement(ctx: SimContext, topic: TruthTopic): string {
   const belief = beliefOn(ctx, topic);
   const slots = evidenceSlots(ctx);
   if (belief === null || belief === 'rumour') {

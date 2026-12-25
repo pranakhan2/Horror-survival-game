@@ -30,6 +30,23 @@ export const ORDER_CHILD: RoleArc = {
       ],
     },
     {
+      id: 'dads_boat', opening: "Ask {him} about the boats {his} father built", trust: 32,
+      says: "Dad built the last one for me. He never said so. He'd leave the shed door open, so I would have to go past it. I went on the ferry. I didn't even look in. Someone told me that it's out by the wreck now, that they took it there the night they changed. You'd know it. He always put a little wooden bird on the front. I'd like to know if it was ever in the water.",
+      answers: [
+        { id: 'go', label: "I will look for the bird", then: "It's a wren. He'd do it with a penknife while the glue dried. If the paint's gone under the water line, then somebody used it. I don't mind who.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'ask', label: "Did you ever tell him why you went?", then: "I left a note. It said that there was some soup. I'd been going to write a good deal more than that. You stand there with the pencil, and in the end you tell them about the soup.", effects: [{ does: 'trust', who: 'self', by: 8 }] },
+      ],
+      errand: { go: 'shipwreck', task: "Look for the boat with a wren on it, by the wreck", title: "A little wooden bird", description: "{first}'s father built a last boat, with a wren carved on the front, and never said who it was for. It is thought to be somewhere by the wreck.", found: "It's drawn up above the weed, with a tarpaulin tied over it, and every knot is right. There's the wren. The paint below the water line is quite perfect. It has never been in. But the seat's worn. There's a dip in it, on the one side, and on the other a second one, not so deep, and between them on the boards there's fifteen years of crumbs. They'd come out here and sat in it of an evening. They have cut {first}'s name on the back, and they've left the end of the paint pot, for the date." },
+    },
+    {
+      id: 'never_launched', opening: "Tell {him} about the boat", trust: 36,
+      says: "They sat in it? On dry land? Mum would have brought a flask. She gets sick in the bath. Fifteen years. I was in a room over a shop, being glad that nobody knew where I was. And there they were, out there in the dark, in a boat, facing the way that I'd gone. I don't know what I'm meant to do about that. What does one do about that?",
+      answers: [
+        { id: 'launch', label: "You could put it in the water", then: "I can't row. I never told him that either. But I might sit in it. I could bring the flask. There'd be room, if they came, and nobody would have to say anything. We'd all be facing the same way.", effects: [{ does: 'trust', who: 'self', by: 9 }, { does: 'mark', mark: 'sat_in_the_wren' }] },
+        { id: 'nothing', label: "Nothing. You know it now", then: "I do. I shan't be able to not know it. I'd got them all worked out, you see. I'd got them so that they'd fit in a box. I'll have to go and buy a bigger one.", effects: [{ does: 'trust', who: 'self', by: 7 }] },
+      ],
+    },
+    {
       id: 'the_door', opening: "Ask {him} what {he} has decided", trust: 45, when: [{ is: 'pieces', atLeast: 2 }, { is: 'built', structure: 'campfire' }],
       says: "Tonight. The wall's going to be the last time, I can tell. They stay a bit shorter every night. They're forgetting. Last night Mum had the cardigan on herself, back to front, and I don't think she knew why she'd brought it. So it's now, or I leave it. Tell me what to do. I'll do it.",
       answers: [

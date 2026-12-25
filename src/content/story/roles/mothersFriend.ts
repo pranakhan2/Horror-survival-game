@@ -30,6 +30,23 @@ export const MOTHERS_FRIEND: RoleArc = {
       ],
     },
     {
+      id: 'the_vestry_window', opening: "Ask about you and my mother at school", trust: 38,
+      says: "We used to get out of chapel. There was a window in the vestry that didn't shut. She'd go first, and I would hand her the hats. We'd scratched our names under the sill, so there'd be something that wasn't a hymn. I went to look once, after she had gone, and somebody was coming, and I ran. I was fifty. Would you see whether we're still there?",
+      answers: [
+        { id: 'go', label: "I will look under the sill", then: "You'll have to lie down on the floor. She'd put hers in capitals. Mine's the one that is trying to look as if it had got there by accident.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'where', label: "Where did you go, the two of you?", then: "Nowhere. That was the point of it. We'd sit on the wall in our good hats and eat an apple. I've been to Boston, and to Paris once. I never got anywhere as far away as that wall.", effects: [{ does: 'trust', who: 'self', by: 8 }] },
+      ],
+      errand: { go: 'church', task: "Look under the vestry window at {church}", title: "Something that wasn't a hymn", description: "{first} and my mother used to climb out of the vestry window at {church}, when they were girls, and had scratched their names under the sill. {first} would like to know if they're still there.", found: "You lie down on the floor. There's your mother, in capitals, very deep. There's {first}, a good deal smaller. And below them there's a third thing, that must be later, as the wood is paler, and it's got the date on it: June 1954. She had come back here by herself, then, the week that she went. It's a list. BOAT. MILK. HIS OTHER SHOES. And then, underlined twice, so hard that the nail has gone through: 'TELL {first}'. It hasn't been crossed off." },
+    },
+    {
+      id: 'tell_her', opening: "Tell {him} what I found under the sill", trust: 42,
+      says: "She was going to tell me. I've thought for twenty-four years that she'd clean forgotten. She'd got as far as the shoes. Do you know, I met her that week? She was outside the shop, with a bag. She said, 'I've got something to tell you,' and then the verger came by. She said, 'It'll keep.' That's the last thing that she ever said to me. It'll keep. Well, it has.",
+      answers: [
+        { id: 'now', label: "She would have wanted you to come too", then: "On the boat? I couldn't have. I'd got a cake in the oven. Oh, that's a silly thing to say. I'd have left it to burn. I would have been down that slip like a hare, and she knew it, and that's why she couldn't.", effects: [{ does: 'trust', who: 'self', by: 9 }, { does: 'sanity', by: 2 }] },
+        { id: 'told', label: "I have told you now", then: "So you have. That's all of the list done, then. You were the milk and the shoes, I suppose. I'll go up there with a nail, when this is over, and cross myself off.", effects: [{ does: 'trust', who: 'self', by: 10 }] },
+      ],
+    },
+    {
       id: 'keep_or_burn', opening: "Ask what {he} will do with the box", trust: 45, when: [{ is: 'pieces', atLeast: 2 }],
       says: "I don't know what they are, now. They're not hers. They're twenty-three letters from somebody who minded whether I was all right. I can't put them back on the shelf, and I can't put them on the fire. You've as much right as I have. You say.",
       answers: [

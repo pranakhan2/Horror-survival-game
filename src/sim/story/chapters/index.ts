@@ -3,9 +3,10 @@
  * and coming upon another's ground opens that one too. Each ends with a piece of the
  * seal in hand, and gives up one sign of the stone circle on the way.
  */
-import { CHAPTER_IDS, ChapterId, EARLY_PIECE, PERSON_JOURNAL, PLANK_LINES } from '../../../content/text/chapterText';
+import { CHAPTER_IDS, ChapterId, EARLY_PIECE, NOBODY_LEFT_TO_ASK, PERSON_JOURNAL, PLANK_LINES } from '../../../content/text/chapterText';
 import type { SimContext } from '../../context';
 import { countItem } from '../../inventory';
+import { findSurvivor } from '../../queries';
 import type { QuestState } from '../../types';
 import { showCard } from '../cards';
 import { changeTrust, countOwned, revealSite, takeFromPack, takeFromPackAndStash } from '../effects';
@@ -13,10 +14,11 @@ import { flagFor, flagNumber, flagSet } from '../flags';
 import { writeJournal } from '../journal';
 import { capitalise, fill } from '../phrases';
 import { isAtSite } from '../places';
-import { changeQuestLines, currentObjective, currentStepId, questTrack, settleQuest, startQuest } from '../quests/engine';
+import { changeQuestLines, currentObjective, currentStepId, questTrack, setStepProgress, settleQuest, startQuest } from '../quests/engine';
 import { storyQuest } from '../quests/storyQuest';
 import { learnRuneClue } from '../runes';
 import { carryOut } from '../scenes/effects';
+import { putHalvesTogether } from '../truth/splitEvidence';
 import { COMPANY_TRUST, PLANK_WOOD } from '../tuning';
 import { openEarnedDoors } from './doors';
 import { meetGuardian } from './guardians';
@@ -58,7 +60,7 @@ export function beginOnGround(ctx: SimContext, ground: Ground): void {
   const slots = chapterSlots(ctx, ground);
   startQuest(ctx, {
     ...storyQuest(chapterTemplate(ground.id), {
-      title: capitalise(fill(telling.title, slots)), description: fill(telling.description, slots), done: fill(telling.done, slots),
+      title: capitalise(fill(telling.title, slots)), description: fill(telling.description, slots), done: fill(telling.closed, slots),
       steps: chapterSteps(ctx, ground),
     }),
     begin: (context, quest) => { if (telling.guardian) context.state.flags[flagFor.guardianAwaited(quest.id)] = true; },
@@ -81,6 +83,7 @@ export function tendChapters(ctx: SimContext): void {
     if (isAtSite(ctx, layout.place.id) || isAtSite(ctx, layout.pieceSite.id)) startChapter(ctx, layout.id);
     const quest = chapterQuest(ctx, layout.id);
     if (quest?.status !== 'active') continue;
+    passOverTheLost(ctx, quest);
     settleAccounts(ctx, quest);
     openEarnedDoors(ctx, layout, quest);
     noteCompany(ctx, layout);
@@ -88,7 +91,22 @@ export function tendChapters(ctx: SimContext): void {
   }
   const mast = radioGround(ctx.island);
   const quest = chapterQuest(ctx, mast.id);
-  if (quest?.status === 'active') openEarnedDoors(ctx, mast, quest);
+  if (quest?.status === 'active') {
+    passOverTheLost(ctx, quest);
+    openEarnedDoors(ctx, mast, quest);
+  }
+  if (!ctx.state.combat) putHalvesTogether(ctx);
+}
+
+/** Whoever was to be asked may have left the island, or worse, since the chapter began. It goes on without them. */
+function passOverTheLost(ctx: SimContext, quest: QuestState): void {
+  const step = currentObjective(quest);
+  const stepId = currentStepId(ctx, quest);
+  if (step?.kind !== 'talk_to' || !stepId) return;
+  const person = findSurvivor(ctx.state, step.targetId ?? -1);
+  if (person && person.status !== 'dead' && person.tile.x >= 0) return;
+  ctx.events.emit('log', { text: NOBODY_LEFT_TO_ASK, tone: 'eerie' });
+  setStepProgress(ctx, quest, stepId, step.count);
 }
 
 /** The person the chapter belongs to has something to say if the player brings them to the place. */
@@ -132,7 +150,9 @@ export function hearTestimony(ctx: SimContext, survivorId: number): string | nul
     const quest = chapterQuest(ctx, layout.id);
     const step = quest?.status === 'active' ? currentObjective(quest) : undefined;
     if (!quest || step?.kind !== 'talk_to' || step.targetId !== survivorId) continue;
-    const spoken = fill(tellingOf(ctx, layout.id).spoken, chapterSlots(ctx, layout));
+    const telling = tellingOf(ctx, layout.id);
+    const asked = telling.steps.find(({ id }) => id === currentStepId(ctx, quest));
+    const spoken = fill((asked?.do === 'ask' ? asked.spoken : undefined) ?? telling.spoken, chapterSlots(ctx, layout));
     const name = ctx.state.survivors.find((s) => s.id === survivorId)!.name;
     writeJournal(ctx, 'lore', quest.title, fill(PERSON_JOURNAL, { name, spoken }));
     told.push(spoken);
@@ -147,7 +167,11 @@ export function onPieceUncovered(ctx: SimContext, interactableId: number): void 
   // However the piece was come by, the sign belonging to the place must not be lost with it.
   learnRuneClue(ctx, RING_CLUE[layout.id]);
   const quest = chapterQuest(ctx, layout.id);
-  if (quest?.status !== 'active' || currentStepId(ctx, quest) === 'piece') return;
+  if (quest?.status !== 'active') return;
+  if (currentStepId(ctx, quest) === 'piece') {
+    writeJournal(ctx, 'quest', quest.title, fill(tellingOf(ctx, layout.id).done, chapterSlots(ctx, layout)));
+    return;
+  }
   changeQuestLines(ctx, quest, { done: fill(EARLY_PIECE, chapterSlots(ctx, layout)) });
   settleQuest(ctx, quest);
 }

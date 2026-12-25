@@ -13,7 +13,7 @@ import { Rng } from '../../../core/rng';
 import type { DeviceSpot, NoteSpot } from '../../../world/types';
 import type { SimContext } from '../../context';
 import type { SurvivorProfession, SurvivorState } from '../../types';
-import { claimedCurios } from '../chapters/curioClaims';
+import { isClaimed } from '../chapters/curioClaims';
 import { IslandTruth, PlacedEvidence, StoryDeal, rememberDeal } from '../deal';
 import { FLAGS, flagNumber } from '../flags';
 import { spareNotes } from '../papers';
@@ -45,12 +45,20 @@ export function dealStory(ctx: SimContext): void {
   const cast = dealParts(rng.fork('cast'), people, truth, flagNumber(ctx.state, FLAGS.noticeSender, -1));
   const deal: StoryDeal = {
     truth, cast, chapters: dealChapters(rng.fork('chapters')),
-    encounters: rng.fork('encounters').shuffled(ENCOUNTERS.filter((encounter) => couldHappen(encounter, truth, cast))).slice(0, ENCOUNTERS_DEALT).map(({ id }) => id),
+    encounters: dealEncounters(rng.fork('encounters'), truth, cast),
     evidence: [],
   };
   // The chapters choose their things first; the evidence is laid among what is left.
   rememberDeal(ctx, deal);
   rememberDeal(ctx, { ...deal, evidence: layEvidence(ctx, rng.fork('evidence'), truth) });
+}
+
+/** Some of the deck, with whatever may come of each laid on top, so that it is not kept waiting by something new. */
+function dealEncounters(rng: Rng, truth: IslandTruth, cast: StoryDeal['cast']): string[] {
+  const possible = ENCOUNTERS.filter((encounter) => couldHappen(encounter, truth, cast));
+  const dealt = rng.shuffled(possible.filter(({ follows }) => follows === undefined)).slice(0, ENCOUNTERS_DEALT);
+  const later = possible.filter(({ follows }) => dealt.some(({ id }) => id === follows));
+  return [...later, ...dealt].map(({ id }) => id);
 }
 
 function dealTruth(ctx: SimContext, rng: Rng, people: readonly SurvivorState[]): IslandTruth {
@@ -106,8 +114,7 @@ export function belongsToTruth(truth: IslandTruth, { topic, value }: Evidence): 
 function layEvidence(ctx: SimContext, rng: Rng, truth: IslandTruth): PlacedEvidence[] {
   const pieces = EVIDENCE.filter((piece) => belongsToTruth(truth, piece));
   const papers = rng.shuffled(spareNotes(ctx.island).filter((note) => isStoryReachable(ctx.island, note)));
-  const claimed = claimedCurios(ctx);
-  const curios = rng.shuffled(devicesOfKind(ctx, 'curio').filter((curio) => !claimed.has(curio.id) && isStoryReachable(ctx.island, curio)));
+  const curios = rng.shuffled(devicesOfKind(ctx, 'curio').filter((curio) => !isClaimed(ctx, curio.id) && isStoryReachable(ctx.island, curio)));
   const told = new Map<number, number>();
   return pieces.flatMap((piece): PlacedEvidence[] => {
     const at = piece.by === 'note' ? takePaper(papers, piece) : piece.by === 'curio' ? takeCurio(curios, piece) : chooseTeller(ctx, rng, truth, piece, told);

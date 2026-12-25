@@ -1,11 +1,12 @@
 /** What a game is dealt: the truth of the island, the parts, the evidence, and how much of it can be found out. */
 import { describe, expect, it } from 'vitest';
 import { VARIANTS } from '../src/content/story/chapters/index';
+import { PLAIN_TELLINGS } from '../src/content/story/chapters/index';
 import { ENCOUNTERS } from '../src/content/story/encounters/index';
 import { TRUTH_TOPICS } from '../src/content/story/sceneTypes';
 import { EVIDENCE, FATE_IDS, HERRING_IDS, HOPE_IDS, MOTIVE_IDS, SPOILING_IDS, WANT_IDS } from '../src/content/story/truthText';
 import { chooseDialogueOption, getDialogue } from '../src/sim/story/index';
-import { claimedCurios } from '../src/sim/story/chapters/curioClaims';
+import { isClaimed } from '../src/sim/story/chapters/curioClaims';
 import { dealOf } from '../src/sim/story/deal';
 import { isStoryReachable } from '../src/sim/story/rooms';
 import { hasMark } from '../src/sim/story/scenes/marks';
@@ -39,7 +40,7 @@ function expectSoundDeal(game: StoryGame): void {
   expect(new Set(things).size, 'one piece to a place').toBe(things.length);
   for (const at of things) {
     expect(isStoryReachable(game.ctx.island, game.ctx.island.interactables[at]!)).toBe(true);
-    expect(claimedCurios(game.ctx).has(at), 'a chapter wants that for itself').toBe(false);
+    expect(isClaimed(game.ctx, at), 'a chapter wants that for itself').toBe(false);
   }
 }
 
@@ -47,7 +48,11 @@ describe('the deal', () => {
   it('has a big enough deck, with nothing in it twice', () => {
     expect(ENCOUNTERS.length).toBeGreaterThanOrEqual(40);
     for (const deck of [ENCOUNTERS, EVIDENCE, VARIANTS]) expect(new Set(deck.map(({ id }) => id)).size).toBe(deck.length);
-    for (const ground of ['light', 'chapel', 'wreck', 'marsh', 'radio']) expect(VARIANTS.filter(({ chapter }) => chapter === ground)).toHaveLength(3);
+    for (const ground of ['light', 'chapel', 'wreck', 'marsh', 'radio']) {
+      expect(PLAIN_TELLINGS.filter(({ chapter }) => chapter === ground)).toHaveLength(3);
+      // Every telling but those of the mast comes with two of three further threads.
+      expect(VARIANTS.filter(({ chapter }) => chapter === ground)).toHaveLength(ground === 'radio' ? 3 : 9);
+    }
   });
 
   it('is sound on every seed, the same for the same seed, and turns up every fact in the end', () => {

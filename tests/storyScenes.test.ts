@@ -213,6 +213,8 @@ describe('the last act', () => {
         else for (let i = 0; i < 4; i++) learnNext(ctx, 'hope');
       });
       give(game, { item: 'salt_ward', quantity: 1 });
+      // Four chapters teach enough, on some islands, for him to be told who he is; that comes before the gate.
+      chooseStoryChoice(game.ctx, 'name_it');
       expect(chooseStoryChoice(game.ctx, `gate:${gate}`)).toEqual({ ok: true });
       expect(game.state.ending).toBe('ritual_undone');
       lastPages.add(game.state.journal.at(-1)!.text);

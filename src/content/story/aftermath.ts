@@ -55,6 +55,15 @@ export const FATE_AFTERWARDS: Record<FateId, string> = {
 };
 export const FATE_UNKNOWN = "There was a robe on the hill, green, with grass on it. You never learned what had become of the man. People have stopped using that road after dark, without anybody's having said why.";
 
+/** What came of telling the thing in the gate his name, for a player who did so. It follows what became of the man himself. */
+export const NAMED_AFTERWARDS: Record<FateId, string> = {
+  gate: "Nobody fought anybody on the hill that night. You'd gone up there with a sentence ready, and it was about the other end of a weight. People ask you what you said to it. You tell them that it wasn't the words. It was that he'd got to four hundred thousand, and nobody had ever come.",
+  drowned: "You kept the robe that it had folded for you. It's folded all wrong, sleeves outward, and you have never put it right. It was the first kind thing that it had ever tried to do, as far as you know, and it had only a dead man to learn from.",
+  walking: "You had told a shadow where to find its owner. There's a thing the children do now in that lane, on a bright evening: they look to see if the old man has got his with him. He always has. It goes a little ahead of him, whichever way the sun is, as though it knew the road.",
+  cellar: "They took him up some paper, in the end, and he told them what it was that his eyes had seen, all the while they were up there without him. It came to a page and a half. The last line is about you. It says that somebody walked up the hill with nothing in their hands, and spoke civilly.",
+  sea: "You think sometimes about the half that he left. It had been frightened, and it had held the door regardless, for eleven days, for a man who had gone swimming. You'd told it to go home. In the wet spring there was a light in his old room at the chapel. You let it be known that nobody was to knock.",
+};
+
 /** What the uncle had hoped for, for a player who had worked it out. */
 export const HOPE_AFTERWARDS: Record<HopeId, string> = {
   finish: "He'd have wanted to know how it went. You told him, up at the cemetery, out loud, leaving out nothing: which stone, which way up, and that you'd worn the gloves.",
@@ -76,18 +85,22 @@ export const NOBODY_CAME_DOWN = {
   close: "It isn't dark. You'd like somebody to know that. It's more like the inside of an eyelid, on a sunny day. You've got your back against it, and it holds. There's a man here who has been counting, and you have offered to do the evens. Now and then, from the other side, you can hear gulls.",
 } as const;
 
-/** Things done on the way that come back at the end, the most telling first. Only a few are used. */
-export const REMEMBERED: readonly { mark: string; text: string }[] = [
+/** Things done on the way that come back at the end, the most telling first. Only a few are used, and none that a later mark (`unless`) has overtaken. */
+export const REMEMBERED: readonly { mark: string; unless?: string; text: string }[] = [
+  { mark: 'told_his_mother', text: "Your mother never wrote about a telephone call. You looked, afterwards, through everything she'd left. There was only the back of a receipt, with the date of the boat on it, and in pencil: 'Nice man on the line. Says he'll be all right.'" },
+  { mark: 'deserter_came_back', text: "The boy in the scarf did the lifting. In the spring he went round to five houses, with his cap off, one house a week, and at the last of them they asked him in. He's learning to play the organ. It isn't going well." },
+  { mark: 'minded_the_baby', text: "There's a yellow knitted hat on the gatepost, most Fridays. It means that he's been brought to see you, and that you were out. It's a bigger size every time." },
   { mark: 'spoken_for', text: "You have never found out who it was that had spoken for you. You think it may have been she who kept a room. On your birthday there is always a wet footprint on the step, just one, a left." },
   { mark: 'answered_farrow', text: "The Navy wrote. A signal had been logged at Kingsport, in a format that had not been used since the war. They'd be obliged to know who had told Lieutenant Farrow that they were people. You wrote back that you had." },
   { mark: 'sheltered_the_changed', text: "The one that you'd let in out of the rain comes back when there's a storm. It never knocks. It stands under the porch with its hat in its hands, and in the morning it has swept the path." },
   { mark: 'gave_up_hierophant', text: "Someone leaves an empty soup bowl in the middle of the road on the first of every month. It's always clean. People walk round it." },
   { mark: 'has_goldfish', text: "The goldfish is on the kitchen window sill. It's grown. It watches the sea with a good deal of interest, but it has never asked to be put back." },
   { mark: 'knows_pratt', text: "Pratt came over in the spring, on his boat, to see who he'd been talking to. The bilge pump had gone again. He'd brought a cake. He called out the island's number on the way in, from habit, and you called back." },
-  { mark: 'mother_rang', text: "They took the telephone wires down that winter. You kept the receiver. It's never made a sound, but you wouldn't care to say that there was nobody on it." },
+  { mark: 'mother_rang', unless: 'told_his_mother', text: "They took the telephone wires down that winter. You kept the receiver. It's never made a sound, but you wouldn't care to say that there was nobody on it." },
+  { mark: 'organ_went_on', text: "The organ at the chapel has been heard to get past the seventh bar. The people who live near say it's a very ordinary tune, once you know how it ends." },
   { mark: 'danced_with_bride', text: "One of your collars has a mark on it, white, like the ring that a wet glass leaves. It doesn't wash out. You wear it to weddings." },
   { mark: 'rested_the_dog', text: "The dog turned up on the third day and lay down across the door. It has twelve sheep now, real ones, and counts them every night, and then it comes and counts you." },
-  { mark: 'let_deserter_go', text: "A scarf came back, in the post, from Ohio. There was no letter in with it. It had been washed and ironed, and someone had mended the end." },
+  { mark: 'let_deserter_go', unless: 'scarf_returned', text: "A scarf came back, in the post, from Ohio. There was no letter in with it. It had been washed and ironed, and someone had mended the end." },
   { mark: 'saved_the_cow', text: "The cow had a calf in April. It has perfectly ordinary eyes. People walked for miles to see it." },
   { mark: 'peach_thief', text: "You leave a tin out, on the last Friday of the month. Peaches. The shells go along the pantry shelf, in order of size, and there are getting to be a great many." },
   { mark: 'answered_the_child', text: "There was no barley sugar left at the grave after that. In the summer there was a drawing, under a stone, of three people holding hands, and one was quite small, and none of them was cold." },

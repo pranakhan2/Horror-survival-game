@@ -3,13 +3,13 @@
  * holds and what the player has already done. A step whose means are missing is left out, never faked.
  */
 import type { ChapterVariant, VariantStep } from '../../../content/story/chapters/variantTypes';
-import { ANOTHER_NUMBER_TASK } from '../../../content/text/chapterText';
+import { ANOTHER_NUMBER_TASK, NOBODY_TO_ASK } from '../../../content/text/chapterText';
 import type { ItemId } from '../../../content/ids';
 import type { Building, DeviceSpot, NoteSpot } from '../../../world/types';
 import type { SimContext } from '../../context';
 import type { QuestObjective, SurvivorState } from '../../types';
 import { flagFor, flagText } from '../flags';
-import { Slots, fill, siteName } from '../phrases';
+import { Slots, fill, firstName, siteName } from '../phrases';
 import { allContainers, devicesOfKind, siteById } from '../places';
 import { objective } from '../quests/engine';
 import type { StoryStep } from '../quests/storyQuest';
@@ -17,9 +17,10 @@ import { isBehindKeyedDoor } from '../rooms';
 import { sceneSlots } from '../scenes/sceneSlots';
 import { livesAtHouse } from '../survivors';
 import { curioForStep } from './curioClaims';
-import { Ground, chapterLayouts } from './layout';
+import { Ground, NOTES_AT_THE_PLACE, chapterLayouts } from './layout';
 import { puzzleSlots } from './puzzles';
-import { nameToAsk, personFor, tellingOf } from './telling';
+import { asksOf, nameToAsk, otherPersonFor, personFor, tellingOf } from './telling';
+import { splitSlots } from '../truth/splitEvidence';
 
 /** Where to find someone: the house, or wherever they are hiding. */
 export function siteOfPerson(ctx: SimContext, person: SurvivorState): number {
@@ -45,8 +46,19 @@ export function chapterSlots(ctx: SimContext, ground: Ground): Slots {
   return {
     ...sceneSlots(ctx), place: siteName(ground.place), pieceSite: siteName(ground.pieceSite),
     person: nameToAsk(ctx, ground), personSite: person ? siteName(siteById(ctx, siteOfPerson(ctx, person))) : siteName(ground.place),
-    order: orderOfShrines(ctx, ground), ...puzzleSlots(ctx.island.seed, tellingOf(ctx, ground.id)),
+    order: orderOfShrines(ctx, ground), ...othersAsked(ctx, ground), ...splitSlots(ctx), ...puzzleSlots(ctx.island.seed, tellingOf(ctx, ground.id)),
   };
+}
+
+/** For a step called `bearer`: {bearer}, and {bearerSite} where they are to be found. */
+function othersAsked(ctx: SimContext, ground: Ground): Slots {
+  const slots: Slots = {};
+  for (const step of asksOf(ctx, ground.id)) {
+    const person = otherPersonFor(ctx, ground, step);
+    slots[step.id] = person ? firstName(person) : NOBODY_TO_ASK;
+    slots[`${step.id}Site`] = person ? siteName(siteById(ctx, siteOfPerson(ctx, person))) : siteName(ground.place);
+  }
+  return slots;
 }
 
 function orderOfShrines(ctx: SimContext, ground: Ground): string {
@@ -78,10 +90,10 @@ class StepBuilder {
     const home = ctx.island.landmarks.familyHome;
     switch (step.do) {
       case 'ask': {
-        const person = personFor(ctx, ground);
+        const person = step.of ? otherPersonFor(ctx, ground, step) : personFor(ctx, ground);
         return person ? [this.step(step, siteOfPerson(ctx, person), objective('talk_to', '', { targetId: person.id }))] : [];
       }
-      case 'read': return this.paper(step, ground.notes[step.paper]);
+      case 'read': return this.paper(step, this.noteFor(step.paper));
       case 'key': return this.key(step, step.to === 'place' ? ground.place.id : ground.pieceSite.id);
       // A ward already spent on the last shrine has done what it was wanted for.
       case 'bring': return [this.step(step, null, objective('acquire_item', '', { item: step.item, count: step.count, targetId: step.item === 'salt_ward' ? ground.shrines.at(-1)?.id : undefined }))];
@@ -94,7 +106,10 @@ class StepBuilder {
       case 'power': return this.device(step, this.deviceHere('generator'));
       case 'lamp': return this.device(step, this.deviceHere('lighthouse_lamp'));
       case 'transmitter': return this.device(step, devicesOfKind(ctx, 'radio_transmitter')[0]);
-      case 'examine': return this.device(step, curioForStep(ctx, ground.id, step.id));
+      case 'examine': {
+        const curio = curioForStep(ctx, ground.id, step.id);
+        return this.device(step, curio, curio ? { at: siteName(siteById(ctx, curio.siteId)) } : {});
+      }
       case 'plank': return [this.step(step, home, objective('reach_site', '', { targetId: home }))];
       case 'board': return [this.step(step, ground.place.id, objective('reach_site', '', { targetId: ground.place.id, item: 'rope' }))];
       case 'shrines': return ground.shrines.flatMap((shrine) => this.device(step, shrine, { next: siteName(siteById(ctx, shrine.siteId)) }));
@@ -119,6 +134,13 @@ class StepBuilder {
       return keySite === null ? [] : [this.step(index === 0 ? step : { ...step, id: `${step.id}_room` }, keySite,
         objective('acquire_item', '', { item: keyItem, targetId }), { keySite: siteName(siteById(ctx, keySite)) })];
     });
+  }
+
+  /** The paper that carries one of the telling's texts. */
+  private noteFor(paper: number): NoteSpot | undefined {
+    const { id, notes, farNotes } = this.ground;
+    const near = id === 'radio' ? 1 : NOTES_AT_THE_PLACE;
+    return paper < near ? notes[paper] : farNotes[paper - near];
   }
 
   private paper(step: Pick<VariantStep, 'id' | 'task'>, note: NoteSpot | undefined): StoryStep[] {

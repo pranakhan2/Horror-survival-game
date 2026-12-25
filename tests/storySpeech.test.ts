@@ -80,7 +80,8 @@ describe('what people say', () => {
   });
 
   it('keeps to them in the lines these few people did not happen to say', () => {
-    const spoken = VARIANTS.map((variant) => variant.spoken);
+    const spoken = VARIANTS.flatMap((variant) => [variant.spoken, ...variant.steps.flatMap((step) => (step.do === 'ask' && step.spoken ? [step.spoken] : []))]);
+    expect(spoken.filter(unclearOpenings)).toEqual([]);
     const testimony = EVIDENCE.filter((piece) => piece.by === 'person').map((piece) => piece.text);
     const scenes = Object.values(ROLE_ARCS).flatMap(({ scenes: played }) => played.flatMap(({ says, answers }) => [says, ...answers.map(({ then }) => then)]));
     const accusing = [Object.values(CONFESSIONS), Object.values(DENIALS), [...JUDGEMENTS, ...WRONGED_ANSWERS].map(({ then }) => then)];

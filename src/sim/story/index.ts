@@ -38,6 +38,11 @@ export type { DebugCheckpoint, DebugStoryStatus } from './debugTools';
 export { debugStoryTruth, debugListChapterVariants, debugSetChapterVariant, debugListEncounters, debugTriggerEncounter } from './debugTruth';
 export type { DebugStoryTruth } from './debugTruth';
 
+// What the player knows, and what waits for him
+export { beliefStatement } from './truth/beliefs';
+export { isCurioLookedAt } from './curios';
+export { sceneWaiting } from './scenes/roleScenes';
+
 // Reading
 export { currentObjective } from './quests/engine';
 export { isWoman } from './phrases';

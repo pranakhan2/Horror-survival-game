@@ -31,6 +31,23 @@ export const SEA_BOUND: RoleArc = {
       errand: { fetch: 'canned_food', count: 3, task: "Bring {first} three tins with their labels on", title: "What we have up here", description: "{first} is going to write to the people under the sea about ordinary things. {He} wants three tins, with their labels on, to put in with the letter, so that they can see what is eaten up here.", found: "Beans, look, and peaches. That's a lovely label. They'll think that somebody painted it specially. You didn't once tell me not to be silly. I did notice that." },
     },
     {
+      id: 'practice', opening: "Ask {him} how long {he} can do now", trust: 34,
+      says: "Two minutes and forty. But I've been thinking about manners. You can't just turn up. The old families had a place, by the shrine in the marsh, where you would leave your card and wait to be asked. Nobody's used it for years. I've done some cards. I've put 'Upholstery'. Would you leave one for me? You needn't say anything. You turn down the corner, I believe.",
+      answers: [
+        { id: 'go', label: "I will leave your card", then: "The left-hand corner. That's if you come yourself. The right is if you've sent somebody. No, wait. Oh, turn down both, they'll see that we meant well.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'why', label: "Why do you want it so much?", then: "They're so interested. Haven't you noticed that? Nobody up here has ever asked me one question about a chaise longue. I know it's silly. I'd have liked to be from somewhere, that's all.", effects: [{ does: 'trust', who: 'self', by: 8 }] },
+      ],
+      errand: { go: 'marsh_shrine', task: "Leave {first}'s card at the nearest shrine in the marsh", title: "'Upholstery'", description: "{first} has had some visiting cards written out, for the people under the sea, and would like one to be left at the shrine, where the old families used to leave theirs.", found: "There's a dish for them, under the bowl, and it's full to the brim. They go back a hundred years. You put {first}'s on the top, with both corners turned down. It looks very white. You've gone only a few steps when you hear a sort of plop; and there, beside it, is another, on a slip of bone, with the ink still wet. There's no name on it. It says, 'At Home. Thursdays.' And below, after what must have been some thought: 'We have a sofa.'" },
+    },
+    {
+      id: 'thursdays', opening: "Give {him} the card from the shrine", trust: 36,
+      says: "'We have a sofa.' Oh, I say. What sort of a sofa, do you suppose? It'll be horsehair, off some wreck. It will have gone at the seams. They've been sitting on it like that for years and nobody's known how to tell them. I could put that right in a week. I'd only need a curved needle. Isn't it dreadful? I've never been so happy, and I can't get there.",
+      answers: [
+        { id: 'pattern', label: "Send them the needle, and show them how", then: "By post! A bit at a time, like a correspondence course. 'Lesson One. Do not be afraid of the webbing.' They could do it on Thursdays. I'd have pupils. You are clever. You've no idea how clever that is.", effects: [{ does: 'trust', who: 'self', by: 10 }, { does: 'mark', mark: 'correspondence_course' }, { does: 'morale', by: 2 }] },
+        { id: 'sorry', label: "I am sorry that you can't", then: "So am I. But I've been asked, haven't I? You can be asked, and not go. People do it all the time. I'm going to put it on the mantelpiece, where I'd put any other one.", effects: [{ does: 'trust', who: 'self', by: 7 }] },
+      ],
+    },
+    {
       id: 'last_word', opening: "Ask {him} what {he} has decided", trust: 40, when: [{ is: 'pieces', atLeast: 2 }],
       says: "I've had another. They want to know about snow. They've never seen it from on top. And they say there's a room, if I should ever be passing, with air in it, that somebody had made for a guest once. It might last me a month. A whole month. What would you do?",
       answers: [

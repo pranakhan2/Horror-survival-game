@@ -101,8 +101,17 @@ the seed chooses which pieces this island gets and binds them to its people and 
   twist for the same location. Four chapters with three variants each is 81 combinations before casting.
 - **Chapter locations are places to explore**: several rooms behind inner doors (`IslandData.innerDoors`),
   with curios (`DeviceSpot.kind === 'curio'`) that the story gives meaning to per seed.
-- **One-off encounters** are drawn from a deck and never repeat within a game.
+- **Each telling has three movements**: finding out elsewhere on the island what is wrong; the place itself; and what
+  comes of it at the house. Two of three further strands (`chapters/strands.ts`, `moreStrands.ts`) are woven through it,
+  so a chapter has nine possible shapes. The last act waits until the aftermath has been lived through.
+- **Some facts are split between two chapters** (`splitEvidence.ts`), so the order the player takes them in matters.
+- **One-off encounters** are drawn from a deck and never repeat within a game; the better ones have a sequel later,
+  which depends on what was done the first time.
 - A chapter aims at about two hours for a typical player: an approach that needs preparing for at the
   base, three to five rooms, two or three puzzles, a person's scene, a guardian, an aftermath.
 
 Every round is checked with the automated player before it is called done.
+
+After this round (20 typical games on Wanderer): 12.7 hours in all (11.2 to 14.0), each chapter's own steps about 65 minutes
+(41 to 110, by telling and by order), the mast 10 to 20. Thorough games take about 17 hours. A chapter's length should be
+added to, if at all, with things to work out or decide; never with larger counts, distances or timers.

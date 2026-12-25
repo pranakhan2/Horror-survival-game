@@ -14,7 +14,7 @@ import { dealOf } from './deal';
 import { activate, hierophantBars, isActivated, isHierophantAlive } from './deviceState';
 import { IntentResult, OK, changeSanity, giveItems, refuse, takeFromPack } from './effects';
 import { chooseAtEncounter, encounterChoices } from './encounters';
-import { endAsEscape, endAsSeal, endAsSea } from './endings';
+import { NAMED_THE_HIEROPHANT, endAsEscape, endAsSeal, endAsSea } from './endings';
 import { FLAGS, flagFor, flagNumber, flagSet } from './flags';
 import { writeJournal } from './journal';
 import { showCard } from './cards';
@@ -127,7 +127,7 @@ function nameIt(ctx: SimContext): IntentResult {
   if (!isBelieved(ctx, 'fate')) return refuse(CHOICE_REFUSALS.notHere);
   return attempt(ctx, 'face_hierophant', 'ritual_altar', () => {
     showCard(ctx, 'named', { title: NAMED_TITLE, text: NAMED[dealOf(ctx).truth.fate] }, sceneSlots(ctx));
-    setMark(ctx, 'named_the_hierophant');
+    setMark(ctx, NAMED_THE_HIEROPHANT);
     for (const monster of livingMonsters(ctx.state)) {
       if (monster.kind === 'unraveled' && !monster.isHallucination) vanishQuietly(ctx, monster);
     }

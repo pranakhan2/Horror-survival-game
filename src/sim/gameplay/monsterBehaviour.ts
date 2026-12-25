@@ -24,6 +24,7 @@ import { isWithinShyDistance, keepDistance } from './shyMonsters';
 import { barricadeBetween, hasOpenLine, hasWindowLine } from './sightLines';
 import {
   BATTERING_MEMORY_DRAIN, BATTER_INTERVAL_SECONDS, BLOCKED_MEMORY_PENALTY_SECONDS, ENGAGE_RANGE_TILES, FAR_MEMORY_DRAIN, HALLUCINATION_TOUCH_SANITY,
+  KINDS_THAT_WAIT_TO_BE_FACED,
   LOSE_INTEREST_RANGE_TILES, ROAM_RADIUS_TILES, ROAM_THINK_MAX_SECONDS, ROAM_THINK_MIN_SECONDS,
   SIMULATION_RANGE_TILES, STALK_MEMORY_SECONDS, STALK_SPEED_MULTIPLIER, WITHDRAW_SECONDS,
 } from './tuning';
@@ -171,11 +172,11 @@ function giveUp(context: SimContext, monster: MonsterState): void {
   monster.path = findMonsterPath(context, monster.tile, monster.home, 0) ?? [];
 }
 
-/** Walks home paying the player no attention, then goes back to wandering. */
+/** Walks home paying the player no attention, then goes back to wandering, or to its post. */
 function withdraw(context: SimContext, monster: MonsterState, seconds: number): void {
   advanceAlongPath(context, monster, seconds, MONSTERS[monster.kind].roamSpeed);
   monster.thinkTimer -= seconds;
-  if (monster.thinkTimer <= 0) monster.mood = 'roaming';
+  if (monster.thinkTimer <= 0) monster.mood = KINDS_THAT_WAIT_TO_BE_FACED.includes(monster.kind) ? 'dormant' : 'roaming';
 }
 
 /** A figment closes in, and is gone on arrival or when its time runs out. */

@@ -118,6 +118,24 @@ player-facing may state one of them as true in every game.
   mast is still sending his question. **Pratt**, at Kingsport, has been calling the island with no orders to.
 - **The ferry** came once before, on the twentieth, for a crowd who waved, and did not land. Her master
   will come in only to a dock that has been kept clear for an hour.
+- **What the choir left behind.** Two hundred went up the hill. One woman thought better of it at the top, folded
+  her robe on the marsh stile and walked home. **Tom Pell** pulled free of the penitent's grip and rowed away.
+  **Mrs. Coe** did the Hierophant's washing for forty years, and has not forgiven herself the collar he went out in.
+- **The families by the wreck.** The **Gilmans** went aboard with the rest. Their boy **Sam** (eleven) told his dog
+  **Mister** to stay; their grandmother would not go at all.
+- **Dorothy**, one of the chapel's children, went out in a boat and can be found again. **Alma**, the light keeper's
+  wife, changed in 1967; the island was told that she was at her sister's, and most of her letters from there are not hers.
+  **Ada Thaxter**, nineteen in 1931, was one of the drowned haven's people, and comes up the marsh road to the house.
+- **Mr. Reed** came out of the marsh in the spring after a commercial traveller, **Thomas Reed**, was drowned there in 1948.
+  He has the same face and suit. He copies his neighbours, wishes them well, and is not certain what he is.
+- **The heir's aunt Bel** went down to the sea a little at a time, over a week, and came back once for her lipstick.
+- **What the changed are like.** They remain people with habits: they send cards, mind children, pay for peaches with
+  shells, and return what they were lent. They are frightening because they are courteous, not because they are cruel.
+- **The player's mother**, in the week she left, scratched a list under the vestry window: BOAT. MILK. HIS OTHER SHOES.
+  TELL her friend. The last was never crossed off.
+- **A fact in two halves.** How the rite was spoiled, what the Hierophant wanted, what became of him and why the uncle was
+  betrayed are each divided between two chapters. Either half alone suggests something reasonable and wrong. New halves go
+  in `src/content/story/splitEvidence.ts`, and must keep to that.
 - **One old key** fits both the chapel crypt and the locked room at the uncle's house: the same locksmith
   fitted both.
 

@@ -7,6 +7,7 @@ import type { SimContext } from '../context';
 import { difficultyOf } from '../difficulty';
 import { livingMonsters } from '../queries';
 import { isDebugOptionOn } from './debugOptions';
+import { isWaitingToBeFaced } from './monsterSenses';
 import { isOpeningGrace, isSettlingIn } from './pacing';
 import { NOISE_MEMORY_SECONDS, SETTLING_IN_AWARENESS } from './tuning';
 
@@ -20,7 +21,7 @@ export function makeNoise(context: SimContext, source: GridPoint, radius: number
   const settlingIn = isSettlingIn(context.state) ? SETTLING_IN_AWARENESS : 1;
   const hearingRange = radius * difficultyOf(context.state).monsterAwareness * settlingIn;
   for (const monster of livingMonsters(context.state)) {
-    if (monster.isHallucination || MONSTERS[monster.kind].ambusher) continue;
+    if (monster.isHallucination || MONSTERS[monster.kind].ambusher || isWaitingToBeFaced(monster)) continue;
     if (monster.mood === 'fleeing' || distance(monster.tile, source) > hearingRange) continue;
     monster.mood = 'stalking';
     monster.thinkTimer = Math.max(monster.thinkTimer, memorySeconds);

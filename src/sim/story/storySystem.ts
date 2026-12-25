@@ -174,6 +174,7 @@ function listenToQuestsAndHousehold(ctx: SimContext): void {
   events.on('questAdvanced', ({ questId }) => onQuestAdvanced(ctx, questId));
   events.on('questCompleted', ({ questId }) => {
     onQuestCompleted(ctx, questId);
+    checkFragments(ctx);
     chooseLeadingQuest(ctx);
   });
   events.on('questFailed', ({ questId }) => onQuestFailed(ctx, questId));

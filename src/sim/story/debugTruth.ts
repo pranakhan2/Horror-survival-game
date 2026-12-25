@@ -3,7 +3,8 @@
  * the chapters and the evidence still to be found; and the means of dealing something else.
  */
 import { ENCOUNTERS } from '../../content/story/encounters/index';
-import { VARIANTS } from '../../content/story/chapters/index';
+import { VARIANTS, variantById } from '../../content/story/chapters/index';
+import { isNameOf } from '../../content/story/chapters/strands';
 import { ROLE_IDS, RoleId, TRUTH_TOPICS, TruthTopic } from '../../content/story/sceneTypes';
 import type { SimContext } from '../context';
 import { markDebugUsed } from '../gameplay/debugOptions';
@@ -44,7 +45,7 @@ export function debugStoryTruth(ctx: SimContext): DebugStoryTruth {
       return person ? [{ role, name: person.name, scenesPlayed: flagNumber(ctx.state, `roleScene:${role}`), outcome: outcomeOf(ctx, role) }] : [];
     }),
     chapters: (Object.entries(chapters) as [GroundId, string][])
-      .map(([ground, variant]) => ({ ground, variant, title: VARIANTS.find(({ id }) => id === variant)!.title })),
+      .map(([ground, variant]) => ({ ground, variant, title: variantById(variant).title })),
     encounters: encounters.map((id) => ({ id, met: flagSet(ctx.state, `encounterMet:${id}`) })),
     beliefs: Object.fromEntries(TRUTH_TOPICS.map((topic) => [topic, beliefOn(ctx, topic)])) as DebugStoryTruth['beliefs'],
     unresolved: unresolvedEvidence(ctx).map(({ id, by, at }) => ({ id, topic: evidenceById(id).topic, where: by === 'person' ? nameOf(at) : placeOf(ctx, by, at) })),
@@ -58,12 +59,12 @@ function placeOf(ctx: SimContext, by: string, interactableId: number): string {
 }
 
 export function debugListChapterVariants(): readonly { id: string; ground: GroundId; label: string }[] {
-  return VARIANTS.map(({ id, chapter, title }) => ({ id, ground: chapter, label: title }));
+  return VARIANTS.map(({ id, chapter, title, strand }) => ({ id, ground: chapter, label: strand ? `${title}, with ${strand}` : title }));
 }
 
 /** Has a chapter told in another way. It must not have been begun, since the telling settles its steps. */
 export function debugSetChapterVariant(ctx: SimContext, variantId: string): IntentResult {
-  const variant = VARIANTS.find(({ id }) => id === variantId);
+  const variant = VARIANTS.find((candidate) => isNameOf(variantId, candidate));
   if (!variant) return refuse('There is no such telling.');
   if (chapterQuest(ctx, variant.chapter)) return refuse('That chapter has already begun.');
   markDebugUsed(ctx.state);

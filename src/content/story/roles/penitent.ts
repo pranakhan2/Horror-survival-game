@@ -22,6 +22,23 @@ export const PENITENT: RoleArc = {
       errand: { go: 'church', task: "Take the robe back to {church}", title: "A peg with a herring on it", description: "{first} sang with the Third Oath on the night of the nineteenth, and cannot get rid of the robe. It has to go back to its peg at {church}.", found: "There are two hundred pegs, each with a picture over it, for the ones too young to read. You find the herring. When you hang the robe there it shivers, like a horse, and is still. All the others are there too. All of them are damp, and swinging very slightly, as though a door had just been shut on a large crowd." },
     },
     {
+      id: 'the_second_bell', opening: "Ask {him} about the others in the choir", trust: 28,
+      says: "There were four of us in that row. Mercer's dead. Ruth Gorham is down on the shingle, she's got no eyelids. And there's Tom Pell, who ran. He got as far as the wreck, somebody told me. I'd stood next to Tom for eleven years. I knew that he was going to run. I could feel it in his sleeve. I might have run as well, and I held on to him. Would you look if he's there?",
+      answers: [
+        { id: 'go', label: "I will look for Tom", then: "He's a big man, with a cough. If he's alive don't say that I sent you. If he's not, then would you look at his left sleeve? I had hold of it for a long time.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'held', label: "You held on to him?", then: "I told him to stand still and sing. I thought I was helping. That's what I'd say, if anybody asked. It isn't true, though. I just didn't want to be the only one left in the row.", effects: [{ does: 'trust', who: 'self', by: 8 }] },
+      ],
+      errand: { go: 'shipwreck', task: "Look for Tom Pell by the wreck", title: "The left sleeve", description: "{first} stood in the choir next to a man called Tom Pell, and held him by the sleeve when he would have run. He is supposed to have got as far as the wreck.", found: "He'd made a bed under an upturned boat. He isn't in it. There's a robe there with its left sleeve torn off at the shoulder, all the stitches gone, and it can't have been him that did it. He has used the rest of it for a pillow. There's a tin with a few crumbs, and a tide table with a ring round Thursday, and a note on the back of a hymn sheet. 'Gone with the Hallett boy, he's got a skiff. {first}, if it's you that comes: you'd got a good grip. I'm not sorry that I pulled.'" },
+    },
+    {
+      id: 'the_sleeve', opening: "Give {him} Tom Pell's note", trust: 30,
+      says: "I've got the sleeve. I never told you that. I found that I still had it in my hand when I got home, and I put it in a drawer. So he got away. He pulled, and he got away, and I had only to let go. I could have gone with him! It never crossed my mind that you could just go down the hill. There wasn't anybody stopping us. There was only me.",
+      answers: [
+        { id: 'send', label: "Send him his sleeve", then: "In the post? With what? 'Dear Tom, please find enclosed.' Yes. All right. I will. He'd laugh at that. He had a terrible laugh, you could hear it in the Amen.", effects: [{ does: 'trust', who: 'self', by: 8 }, { does: 'sanity', by: 2 }] },
+        { id: 'letgo', label: "You can let go now", then: "I'm trying. You wouldn't think that it'd be so hard, would you? It's only opening your hand.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+      ],
+    },
+    {
       id: 'trial', opening: "Ask {him} what {he} wants from me", trust: 35, when: [{ is: 'pieces', atLeast: 2 }, { is: 'household', atLeast: 2 }],
       says: "I want a trial. I'm not joking. I've been let off by everybody. They say, 'Well, it was a bad time,' and pass the salt. Nobody has ever sat me on a chair, and asked me what I did, and then told me what I owe. Would you? There's enough of you at the house.",
       answers: [

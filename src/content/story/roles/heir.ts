@@ -30,6 +30,23 @@ export const HEIR: RoleArc = {
       ],
     },
     {
+      id: 'someone_who_went', opening: "Ask about the aunt who went early", trust: 42,
+      says: "Aunt Bel. She was twenty-two. She'd been a stewardess on that old steamer. She always told us that when it was her time she'd go off the end of it, in her uniform, with her hat on. My mother said it was a wicked lie. If you should be out at the wreck, would you see whether there's anything of hers? I'd like to know whether she was frightened. It's the only thing that I'd like to know.",
+      answers: [
+        { id: 'go', label: "I will look for her at the wreck", then: "She had red hair. She'd have written her name on something. She wrote it on everything, she had it inside her shoes.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'you', label: "Are you frightened?", then: "Every day until about four o'clock. Then it goes off, and I'm hungry. I shouldn't think that Bel was any different. But she'd have made it into a story, and I can't.", effects: [{ does: 'trust', who: 'self', by: 8 }] },
+      ],
+      errand: { go: 'shipwreck', task: "Look for something of Aunt Bel's by the wreck", title: "Stewardess, one", description: "{first}'s aunt went down to the sea at twenty-two, off the end of the old steamer, in her hat. {first} wants to know whether she was frightened.", found: "There's a locker washed up under the bows, with BEL inside the lid, and a pressed uniform. There's a row of pencil marks as well, and dates. She'd gone in on the Monday, up to the knee, and written 'Cold!' On Tuesday, up to the waist: 'Better.' On Wednesday she's put, 'Swam. Came back for lipstick.' Then there's only one, on the Sunday, and it's got a drawing next to it of a hat, floating. 'Don't wait supper,' it says. 'I've been silly to fuss.'" },
+    },
+    {
+      id: 'up_to_the_knee', opening: "Tell {him} what Bel wrote", trust: 45,
+      says: "She came back for lipstick. That's her exactly. So she didn't jump. She went in a bit at a time, like you do on a cold day at the beach, and came out again to tell somebody. I'd always thought it would be one step, and a door shutting. Would you come down to the slip with me? I only want to put my feet in.",
+      answers: [
+        { id: 'feet', label: "I will put mine in too", then: "It's freezing! Nobody said. All those hymns, and not one of them says that it's freezing. Look at us. We've got the same feet, have you noticed that? Look at the second toe. All right. That's enough for today. I want my tea.", effects: [{ does: 'trust', who: 'self', by: 10 }, { does: 'sanity', by: 3 }] },
+        { id: 'hold', label: "I will hold your coat", then: "You're very wise. There. It's just water. I kept thinking it would know who I was. Perhaps it did, and it was only being polite. You can give me the coat now.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+      ],
+    },
+    {
       id: 'gills', opening: "Ask to see what {he} is hiding", trust: 50, when: [{ is: 'pieces', atLeast: 3 }],
       says: "It's started. Here, under the collar. Give me your hand, you can feel it. It isn't sore. That's the worst of it, it feels like taking off a tight shoe. So it's decided itself, while I was buying a coat. I've got a week, perhaps. How shall I spend it?",
       answers: [

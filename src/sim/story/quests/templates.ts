@@ -49,8 +49,8 @@ interface QuestTemplate {
 /** What an ordinary person might reasonably be asked to put down. */
 const HUNTABLE: readonly MonsterKind[] = ['fogwalker', 'thrall', 'gaunt_hound', 'mire_lurker'];
 const MATERIALS_WANTED: readonly ItemStack[] = [
-  { item: 'scrap_wood', quantity: 6 }, { item: 'cloth', quantity: 4 }, { item: 'nails', quantity: 8 },
-  { item: 'salt', quantity: 3 }, { item: 'candle', quantity: 3 }, { item: 'lamp_oil', quantity: 2 },
+  { item: 'scrap_wood', quantity: 4 }, { item: 'cloth', quantity: 3 }, { item: 'nails', quantity: 6 },
+  { item: 'salt', quantity: 2 }, { item: 'candle', quantity: 2 }, { item: 'lamp_oil', quantity: 1 },
 ];
 const STRUCTURES_WANTED: readonly StructureKind[] = ['campfire', 'barricades', 'storage', 'bunks', 'rain_collector', 'watch_lamp', 'ward_circle'];
 

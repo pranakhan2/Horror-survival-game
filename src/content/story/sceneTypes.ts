@@ -117,6 +117,8 @@ export interface RoleArc {
 /** A small scene met by chance, used at most once in a game. */
 export interface Encounter {
   id: string;
+  /** The encounter this comes of. It is dealt with that one, never by itself. */
+  follows?: string;
   where: 'road' | 'house' | 'house_at_night' | readonly SiteKind[];
   when?: readonly Condition[];
   title: string;

@@ -12,7 +12,7 @@ import { isSettlingIn } from './pacing';
 import { hasOpenLine, hasWindowLine } from './sightLines';
 import { noticeMultiplier } from './talents';
 import {
-  AMBUSH_RANGE_TILES, DARK_SIGHT_MULTIPLIER, DAY_SIGHT_MULTIPLIER, DORMANT_SIGHT_MULTIPLIER, LIT_SIGHT_MULTIPLIER,
+  AMBUSH_RANGE_TILES, DARK_SIGHT_MULTIPLIER, DAY_SIGHT_MULTIPLIER, DORMANT_SIGHT_MULTIPLIER, KINDS_THAT_WAIT_TO_BE_FACED, LIT_SIGHT_MULTIPLIER,
   MONSTER_PATH_EXPANSIONS, SETTLING_IN_AWARENESS, WINDOW_SIGHT_MULTIPLIER,
 } from './tuning';
 
@@ -54,7 +54,13 @@ function seesThroughWindow(context: SimContext, monster: MonsterState): boolean 
   return distance(monster.tile, tile) <= range && hasWindowLine(context, monster.tile, tile);
 }
 
+/** Whether it is standing at its post, and will not stir from it until it is challenged. */
+export function isWaitingToBeFaced(monster: MonsterState): boolean {
+  return monster.mood === 'dormant' && KINDS_THAT_WAIT_TO_BE_FACED.includes(monster.kind);
+}
+
 export function noticesPlayer(context: SimContext, monster: MonsterState): boolean {
+  if (isWaitingToBeFaced(monster)) return false;
   return distance(monster.tile, context.state.player.tile) <= noticeRange(context, monster)
     && hasClearViewOfPlayer(context, monster);
 }

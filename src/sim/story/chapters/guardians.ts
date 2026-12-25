@@ -8,7 +8,7 @@ import { spawnMonster } from '../../gameplay/monsters';
 import type { QuestState } from '../../types';
 import { showCard } from '../cards';
 import { IntentResult, OK, refuse } from '../effects';
-import { flagFor, flagSet, flagText } from '../flags';
+import { FLAGS, flagFor, flagSet, flagText } from '../flags';
 import { writeJournal } from '../journal';
 import { fill } from '../phrases';
 import { FACING_FLAG } from '../pending';
@@ -27,6 +27,8 @@ const FIGHT = 'fight';
 
 /** Shows the guardian if the chapter has come to that point and the player is at the place. */
 export function meetGuardian(ctx: SimContext, ground: Ground, quest: QuestState): void {
+  // It is not to come out while the debug tools are holding back the card that says what it is.
+  if (flagSet(ctx.state, FLAGS.cardsHeld)) return;
   const { guardian } = tellingOf(ctx, ground.id);
   if (!guardian || !flagSet(ctx.state, flagFor.guardianAwaited(quest.id)) || currentStepId(ctx, quest) !== 'guardian') return;
   if (ctx.state.combat || flagText(ctx.state, FACING_FLAG) === ground.id || !isAtSite(ctx, guardianSite(ground))) return;

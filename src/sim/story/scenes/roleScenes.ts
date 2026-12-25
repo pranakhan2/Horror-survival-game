@@ -53,6 +53,14 @@ export function sceneOption(ctx: SimContext, person: SurvivorState): DialogueOpt
   return person.trust < scene.trust ? { id: 'scene', label, disabledReason: NEEDS_TRUST_FOR_SCENE } : { id: 'scene', label };
 }
 
+/** The next scene of somebody's own story, if there is one to be had now: what the player would say to begin it, and whether they trust him enough yet. */
+export function sceneWaiting(ctx: SimContext, survivorId: number): { sceneId: string; opening: string; isTrusted: boolean } | null {
+  const person = findSurvivor(ctx.state, survivorId);
+  const scene = isAbout(person) ? nextScene(ctx, person) : null;
+  if (!scene || !person) return null;
+  return { sceneId: scene.id, opening: fill(scene.opening, sceneSlots(ctx, person)), isTrusted: person.trust >= scene.trust };
+}
+
 /** The scene as it opens: what is said, and what can be said back. */
 export function openScene(ctx: SimContext, person: SurvivorState): { text: string; options: DialogueOption[] } | null {
   const scene = nextScene(ctx, person);

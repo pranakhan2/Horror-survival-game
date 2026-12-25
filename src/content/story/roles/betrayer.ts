@@ -32,6 +32,23 @@ export const BETRAYER: RoleArc = {
         { id: 'wood', label: "I would sooner have the firewood", then: "Bless you. You don't know what you've said, but bless you. It's no use to me, mind. It's kind, but it's no use. I'll bring you some more on Friday.", effects: [{ does: 'trust', who: 'self', by: 10 }, { does: 'mark', mark: 'sooner_the_firewood' }] },
       ],
     },
+    {
+      id: 'his_lamp', opening: "Ask {him} about my uncle's lamp", trust: 40, when: [{ is: 'unmarked', mark: 'betrayer_confronted' }, { is: 'pieces', atLeast: 2 }],
+      says: "His lamp? What about it? It's gone, I expect. No. No, I'll tell you that much. I know where it is. Someone picked it up off the grass that night. They couldn't leave it, and they couldn't have it in the house. I believe it was hung up in the chapel, with the others, so that it would look like one more. You might want it. It was a good lamp.",
+      answers: [
+        { id: 'go', label: "I will go and fetch it", then: "It's got a dent, on the side. That was from before. I mean to say that he'd told me so. You'll have to give it a good clean. I'd have cleaned it myself, only every time I started on it I could see my face.", effects: [{ does: 'trust', who: 'self', by: 5 }] },
+        { id: 'who', label: "Who was it that picked it up?", then: "I didn't see. It was dark. There were a lot of people, all running. Whoever it was, they'd have been crying, I should think. You'd cry. Anyone would. It doesn't have to mean something.", effects: [{ does: 'trust', who: 'self', by: 2 }, { does: 'learn', topic: 'betrayer' }] },
+      ],
+      errand: { go: 'church', task: "Look for my uncle's lamp among the lanterns at {church}", title: "One more lantern", description: "My uncle's lamp was picked up on the hill, that night, by somebody. {first} seems to know that it was hung with the chapel's own, at {church}.", found: "There are twelve on the hooks in the porch, all alike, and a thirteenth. It's got the dent. The brass has been polished down one side, very hard, right through the lacquer, and then it stops, in the middle of a stroke. There's a tag tied to the handle, as if for lost property. 'Belongs to a friend,' somebody has put. The word 'friend' has been crossed out, and written in again, and crossed out." },
+    },
+    {
+      id: 'half_polished', opening: "Show {him} the lamp", trust: 42, when: [{ is: 'unmarked', mark: 'betrayer_confronted' }],
+      says: "Yes. That's the one. Would you mind turning it round the other way? Thank you. Do you know what he said about that lamp? He said that a light's no good to the man who is carrying it, he's always looking at the dark part. It's for whoever's coming behind. I was always coming behind. I've got a tin of polish in my pocket. Isn't that ridiculous? I've had it there for a fortnight.",
+      answers: [
+        { id: 'together', label: "Then let us finish it", then: "You do that side. I'll... no, give me the dull side. That's right. You're rubbing too hard. He'd have liked this. I'm sorry. It's the polish, it always gets in my eyes.", effects: [{ does: 'trust', who: 'self', by: 10 }, { does: 'mark', mark: 'polished_the_lamp' }] },
+        { id: 'look', label: "Is there something you want to tell me?", then: "There's nothing that I want to tell you. That's the truth. I've never wanted anything less. If you should find that you've got to ask me something, then ask me it. I won't tell you a lie. I don't think I've got one left.", effects: [{ does: 'trust', who: 'self', by: 3 }, { does: 'learn', topic: 'betrayer' }] },
+      ],
+    },
   ],
   endings: {
     forgiven: "You never told the others. {first} went on bringing the wood on Fridays. {He} stacked it with the big logs at the back, and never came further in than the mat, though {he} was always asked.",

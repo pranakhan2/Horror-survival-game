@@ -139,7 +139,7 @@ function furnish(island: IslandData): void {
 
   const themes: readonly NoteSpot['theme'][] = ['villager', 'cult', 'uncle', 'official', 'warning'];
   const papersAt: readonly SiteKind[] = ['church', 'farm', 'lighthouse', 'shipwreck', 'marsh_shrine', 'radio_tower'];
-  for (let i = 0; i < 60; i++) note(papersAt[i % papersAt.length]!, themes[i % themes.length]!, -5 + Math.floor(i / 6), 6);
+  for (let i = 0; i < 84; i++) note(papersAt[i % papersAt.length]!, themes[i % themes.length]!, -5 + Math.floor(i / 6), 6);
 }
 
 /** How many people live on the fixture island. */

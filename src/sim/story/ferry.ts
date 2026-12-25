@@ -9,7 +9,7 @@ import {
 import type { SimContext } from '../context';
 import { DAWN_MINUTE, DUSK_MINUTE, MINUTES_PER_DAY } from '../types';
 import { showCard } from './cards';
-import { claimedCurios } from './chapters/curioClaims';
+import { curioForStep } from './chapters/curioClaims';
 import { beginOnGround } from './chapters/index';
 import { radioGround } from './chapters/layout';
 import { changeSanity } from './effects';
@@ -58,7 +58,7 @@ export function callMainland(ctx: SimContext): void {
   state.flags[FLAGS.ferryArrivesAt] = inDaylight(Math.floor(state.clockMinutes) + FERRY_WAIT_MINUTES);
   changeSanity(ctx, SANITY.radio);
   // Where there was no dial to turn, the voice has not been heard yet.
-  if (![...claimedCurios(ctx).values()].some((claim) => claim.ground === 'radio')) showCard(ctx, 'radio_contact', RADIO_CONTACT);
+  if (!curioForStep(ctx, 'radio', 'tuning')) showCard(ctx, 'radio_contact', RADIO_CONTACT);
   const ramp = devicesOfKind(ctx, 'ferry_ramp')[0];
   if (!ramp) return;
   const slots = worldSlots(ctx);

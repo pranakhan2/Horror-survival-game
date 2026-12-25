@@ -2,7 +2,7 @@
 import { DEATH_ENTRY, EPILOGUES, EPILOGUE_TIME, EPILOGUE_DEAD, EPILOGUE_DEEDS, EPILOGUE_UNCLE, LOST_MIND_ENTRY } from '../../content/text/epilogueText';
 import type { GateChoice } from '../../content/story/actThree';
 import {
-  ACROSS_THE_WATER, FATE_AFTERWARDS, FATE_UNKNOWN, HOPE_AFTERWARDS, HOPE_ESCAPED, MOST_REMEMBERED, NOBODY_CAME_DOWN, REMEMBERED,
+  ACROSS_THE_WATER, FATE_AFTERWARDS, FATE_UNKNOWN, HOPE_AFTERWARDS, HOPE_ESCAPED, MOST_REMEMBERED, NAMED_AFTERWARDS, NOBODY_CAME_DOWN, REMEMBERED,
 } from '../../content/story/aftermath';
 import { ROLE_IDS, RoleId } from '../../content/story/sceneTypes';
 import type { SimContext } from '../context';
@@ -83,6 +83,8 @@ function writeEpilogue(ctx: SimContext, ending: ChosenEnding, residents: Survivo
   return written.join('\n\n');
 }
 
+/** Set where the player told the thing in the gate what became of the man whose robe it wears. */
+export const NAMED_THE_HIEROPHANT = 'named_the_hierophant';
 const STAYED_BEHIND = 'stayed_in_the_gate';
 
 /** People with a part in things whom the player came to know. */
@@ -110,13 +112,14 @@ function whatWasTrue(ctx: SimContext, ending: ChosenEnding): string[] {
   const { fate, hope } = dealOf(ctx).truth;
   const slots = sceneSlots(ctx);
   const paragraphs = [isBelieved(ctx, 'fate') ? FATE_AFTERWARDS[fate] : FATE_UNKNOWN];
+  if (ending !== 'escaped' && hasMark(ctx, NAMED_THE_HIEROPHANT)) paragraphs.push(NAMED_AFTERWARDS[fate]);
   if (isBelieved(ctx, 'hope')) paragraphs.push((ending === 'escaped' ? HOPE_ESCAPED : HOPE_AFTERWARDS)[hope]);
   return paragraphs.map((paragraph) => fill(paragraph, slots));
 }
 
 /** A few of the small things done on the way. */
 function whatComesBack(ctx: SimContext): string[] {
-  return REMEMBERED.filter(({ mark }) => hasMark(ctx, mark)).slice(0, MOST_REMEMBERED).map(({ text }) => fill(text, sceneSlots(ctx)));
+  return REMEMBERED.filter(({ mark, unless }) => hasMark(ctx, mark) && !(unless && hasMark(ctx, unless))).slice(0, MOST_REMEMBERED).map(({ text }) => fill(text, sceneSlots(ctx)));
 }
 
 /** "14 hours and 5 minutes" of real play. */

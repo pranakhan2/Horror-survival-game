@@ -1,6 +1,6 @@
 /** Which telling of each chapter this game was dealt, and who the player is sent to ask. */
 import { variantById } from '../../../content/story/chapters/index';
-import type { ChapterVariant } from '../../../content/story/chapters/variantTypes';
+import type { ChapterVariant, VariantStep } from '../../../content/story/chapters/variantTypes';
 import { NOBODY_TO_ASK } from '../../../content/text/chapterText';
 import { distance } from '../../../core/grid';
 import type { SimContext } from '../../context';
@@ -18,6 +18,8 @@ const TRADES_TO_ASK: Record<GroundId, readonly SurvivorProfession[]> = {
   wreck: ['fisher', 'lighthouse_keeper', 'mechanic', 'drifter'], marsh: ['ex_cultist', 'farmer', 'doctor', 'teacher'],
   radio: ['mechanic', 'constable', 'teacher'],
 };
+
+type AskStep = Extract<VariantStep, { do: 'ask' }>;
 
 const personFlag = (id: GroundId): string => `chapterPerson:${id}`;
 
@@ -41,9 +43,31 @@ export function personFor(ctx: SimContext, ground: Ground): SurvivorState | unde
   return [...present].sort((a, b) => distance(a.tile, ground.place.centre) - distance(b.tile, ground.place.centre))[0];
 }
 
+const askedFlag = (id: GroundId, stepId: string): string => `chapterAsked:${id}:${stepId}`;
+
+/** Fixes who is to be asked at each step, so that nobody's coming or going changes it afterwards. */
 export function settlePerson(ctx: SimContext, ground: Ground): void {
   const person = personFor(ctx, ground);
   if (person) ctx.state.flags[personFlag(ground.id)] = person.id;
+  for (const step of asksOf(ctx, ground.id)) {
+    const other = otherPersonFor(ctx, ground, step);
+    if (other) ctx.state.flags[askedFlag(ground.id, step.id)] = other.id;
+  }
+}
+
+/** The steps of a telling that send the player to somebody besides the chapter's own person. */
+export function asksOf(ctx: SimContext, id: GroundId): AskStep[] {
+  return tellingOf(ctx, id).steps.filter((step): step is AskStep => step.do === 'ask' && step.of !== undefined);
+}
+
+/** Who is asked at a step that wants somebody else: the holder of a fitting part, or whoever is nearest and not yet spoken for. */
+export function otherPersonFor(ctx: SimContext, ground: Ground, step: AskStep): SurvivorState | undefined {
+  const settled = findSurvivor(ctx.state, flagNumber(ctx.state, askedFlag(ground.id, step.id), -1));
+  if (settled) return settled;
+  const spokenFor = [personFor(ctx, ground)?.id, ...asksOf(ctx, ground.id).filter(({ id }) => id !== step.id).map(({ id }) => flagNumber(ctx.state, askedFlag(ground.id, id), -1))];
+  const free = ctx.state.survivors.filter((survivor) => isAbout(survivor) && !spokenFor.includes(survivor.id));
+  const holder = (step.of ?? []).map((role) => holderOf(ctx, role)).find((candidate) => free.some((survivor) => survivor === candidate));
+  return holder ?? [...free].sort((a, b) => distance(a.tile, ground.place.centre) - distance(b.tile, ground.place.centre))[0];
 }
 
 export function nameToAsk(ctx: SimContext, ground: Ground): string {

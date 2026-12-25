@@ -39,6 +39,7 @@ import { lookThroughDesk } from './scenes/roleScenes';
 import { assembleSeal, assemblyRefusal, prepareRite, riteRefusal } from './seal';
 import { INCIDENTS } from './storyteller';
 import { household, joinHousehold, livesAtHouse, meetSurvivor } from './survivors';
+import { putPagesAway, takeUpPages } from './trueLine';
 import { FRAGMENTS_NEEDED, PAGES_NEEDED } from './tuning';
 
 // ---------------------------------------------------------------------------
@@ -131,6 +132,7 @@ export function debugJumpTo(ctx: SimContext, checkpoint: string): IntentResult {
     found.reach(ctx);
     goHome(ctx);
     refreshAllQuests(ctx);
+    if (checkpoint === 'seal_assembled' && !flagSet(ctx.state, FLAGS.sealAssembled)) return refuse(`The seal could not be joined. ${assemblyRefusal(ctx) ?? ''}`.trim());
     return OK;
   });
 }
@@ -234,7 +236,7 @@ function prepareTheRite(ctx: SimContext): void {
 // ---------------------------------------------------------------------------
 
 /** No quest is this long; a step that will not finish must not hang the game. */
-const MOST_STEPS = 40;
+const MOST_STEPS = 80;
 
 /** Does whatever the quest's current step asks. */
 export function debugCompleteObjective(ctx: SimContext, questId: number): IntentResult {
@@ -311,7 +313,13 @@ function finishUncountedStep(ctx: SimContext, quest: QuestState): void {
 
 function findPages(ctx: SimContext): void {
   const missing = PAGES_NEEDED - flagNumber(ctx.state, FLAGS.pagesFound);
-  if (missing > 0) giveItems(ctx, [{ item: 'journal_page', quantity: missing }]);
+  if (missing <= 0) return;
+  giveItems(ctx, [{ item: 'journal_page', quantity: missing }]);
+  // Any that would not go into the pack were sent up to the house unread.
+  const unread = PAGES_NEEDED - flagNumber(ctx.state, FLAGS.pagesFound);
+  if (unread <= 0) return;
+  takeUpPages(ctx, unread, undefined);
+  putPagesAway(ctx, unread, 'stash');
 }
 
 function provide(ctx: SimContext, item: ItemId, count: number): void {

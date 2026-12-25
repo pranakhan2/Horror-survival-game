@@ -25,6 +25,9 @@ export const PUZZLE_SO_FAR = "{soFar}. So far, nothing has objected.";
 /** A working-out in the journal after several failures. {title} */
 export const NUDGE_TITLE = "{title}: I think I have it";
 
+/** Said when the person a chapter would send the player to has gone for good. */
+export const NOBODY_LEFT_TO_ASK = "You had meant to ask somebody about it. They aren't here to be asked. You will have to go on without.";
+
 /** The journal's introduction when there is nobody left alive to ask. */
 export const NOBODY_TO_ASK = "an islander";
 

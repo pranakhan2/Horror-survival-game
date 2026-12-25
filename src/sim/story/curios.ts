@@ -7,7 +7,7 @@ import { Rng } from '../../core/rng';
 import type { DeviceSpot } from '../../world/types';
 import type { SimContext } from '../context';
 import { showCard } from './cards';
-import { claimedCurios } from './chapters/curioClaims';
+import { isClaimed } from './chapters/curioClaims';
 import { examineForChapter, openClaim } from './chapters/examine';
 import { activate, isActivated } from './deviceState';
 import { announce } from './effects';
@@ -17,6 +17,11 @@ import { carryOut } from './scenes/effects';
 import { evidenceAt, evidenceWords, noteEvidence } from './truth/evidence';
 
 const lookedAtFlag = (curio: DeviceSpot): string => `curioSeen:${curio.id}`;
+
+/** Whether the player has already had a look at this curio, and it has nothing new to show unless the story brings him back. */
+export function isCurioLookedAt(ctx: SimContext, curio: DeviceSpot): boolean {
+  return ctx.state.flags[lookedAtFlag(curio)] === true || isActivated(ctx, curio);
+}
 
 export function examineCurio(ctx: SimContext, curio: DeviceSpot): void {
   const claim = openClaim(ctx, curio);
@@ -34,7 +39,7 @@ export function examineCurio(ctx: SimContext, curio: DeviceSpot): void {
 
 /** Says what there is to be seen, and once only gives whatever is to be had. */
 function remarkOn(ctx: SimContext, curio: DeviceSpot): void {
-  const isAgain = ctx.state.flags[lookedAtFlag(curio)] === true || isActivated(ctx, curio);
+  const isAgain = isCurioLookedAt(ctx, curio);
   const remark = isAgain ? null : remarkFor(ctx, curio);
   if (!remark) {
     ctx.events.emit('log', { text: isAgain ? CURIO_AGAIN : NOTHING_MORE_TO_IT, tone: 'neutral' });
@@ -45,7 +50,7 @@ function remarkOn(ctx: SimContext, curio: DeviceSpot): void {
   showCard(ctx, 'curio', { title: CURIO_NAMES[curio.look!], text: remark.text });
   carryOut(ctx, remark.effects);
   // One that a chapter will want later must not be marked as having done its work.
-  if (!claimedCurios(ctx).has(curio.id)) activate(ctx, curio);
+  if (!isClaimed(ctx, curio.id)) activate(ctx, curio);
 }
 
 /** Each remark goes to one curio of its kind, by the seed; when they run out there is none. */

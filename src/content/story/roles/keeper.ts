@@ -30,6 +30,23 @@ export const KEEPER: RoleArc = {
       ],
     },
     {
+      id: 'the_light_reaches', opening: "Ask {him} what Robin says about the light", trust: 38,
+      says: "Now, that's a funny thing. Robin won't sit facing the window. It's the lighthouse, I think. When that beam goes over the house Robin stops talking, right in the middle of a word, and then goes on again after. I've counted. Nine seconds of Robin, and then one of nobody. Would you go up there, and look back at my kitchen? I want to know what it looks like from outside.",
+      answers: [
+        { id: 'go', label: "I will look from the lighthouse", then: "About nine o'clock is best. I'll have the lamp on. I'll be on the left, as you look at it. Robin has always had the right.", effects: [{ does: 'trust', who: 'self', by: 5 }] },
+        { id: 'sure', label: "Are you sure you want to know?", then: "No. I'm sure that I don't. But I've started leaving a gap after everything I say, about a second long. I do it with other people now. So I had better find out what I'm waiting for.", effects: [{ does: 'trust', who: 'self', by: 7 }] },
+      ],
+      errand: { go: 'lighthouse', task: "Look back at {first}'s window from {lighthouse}", title: "Nine seconds of Robin", description: "{first} would like somebody to go up to {lighthouse} and look back at the kitchen window, to see who is at the table.", found: "You find the window easily. It's the only one with a cloth on the table. {first} is on the left, talking, with both hands round a cup, and laughing at something. On the right there's a chair, pulled out, with a cushion on it. That's all. You stay for some time. Every so often {first} leans across and pours a little more tea into a cup that is already full, and it runs over the table, and {he} goes on pouring." },
+    },
+    {
+      id: 'left_and_right', opening: "Tell {him} what I saw in the window", trust: 40,
+      says: "I wondered why the cloth was wet. Every morning I wring it out. I thought that it was the fog. So there's a chair with a cushion on it. And I was laughing, you say. Did I look all right? I don't mean mad. I mean, was I nice to look at? Nobody's seen me laugh in seven years. I'd forgotten that it could be seen.",
+      answers: [
+        { id: 'yes', label: "You looked happy", then: "There you are, then. Whatever else it is, it did that. I shall remember that you said so. I'll put a towel down.", effects: [{ does: 'trust', who: 'self', by: 6 }] },
+        { id: 'come', label: "Come and laugh at our table", then: "What, with people? They'd interrupt. Robin never interrupts, now I come to think of it. Robin used to, all the time. We'd both talk at once for hours. That's what's been wrong with it.", effects: [{ does: 'trust', who: 'self', by: 8 }, { does: 'morale', by: 2 }] },
+      ],
+    },
+    {
       id: 'last_evening', opening: "Ask {him} to let Robin go", trust: 45, when: [{ is: 'pieces', atLeast: 3 }],
       says: "I've been thinking what I could do to stop you. You leave that study window on the latch, did you know? I could have had one of those stones out of there and into the sea any night this week. I stood there. I had my hand on it. I'm telling you, so that you can say whatever you've got to say.",
       answers: [
