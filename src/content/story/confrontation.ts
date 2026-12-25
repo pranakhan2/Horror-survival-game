@@ -6,6 +6,8 @@ import type { Answer } from './sceneTypes';
 import type { HerringId, MotiveId } from './truthText';
 
 export const ACCUSE_OPENING = "Ask if {he} told the chapel about my uncle";
+/** When it has all been said, and nothing has been done about it. */
+export const JUDGE_OPENING = "Say what is to be done about my uncle";
 
 /** The truth, when it is asked for. {uncle} */
 export const CONFESSIONS: Record<MotiveId, string> = {

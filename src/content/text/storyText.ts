@@ -67,7 +67,7 @@ export const THE_STUDY: StoryCard = {
 export const STUDY_JOURNALS: readonly StoryCard[] = [
   {
     title: "What my uncle was doing",
-    text: "My uncle was not one of the chapel people. He was trying to stop them. In 1928 some families of the Esoteric Order of Dagon escaped from Innsmouth, settled here, and called themselves the Third Oath. Their leader, {hierophant}, wanted to join this island to Y'ha-nthlei, the city under the sea. On October 19th he tried to open a gate at {ritual}. My uncle hid among the congregation and sang one line differently, and the gate jammed half open. He was dead by morning. I find that I am proud of him.",
+    text: "My uncle was not one of the chapel people. He was trying to stop them. In 1928 some families of the Esoteric Order of Dagon escaped from Innsmouth, settled here, and called themselves the Third Oath. Their leader, {hierophant}, wanted to join this island to Y'ha-nthlei, the city under the sea. On October 19th he tried to open a gate at {ritual}. My uncle hid among the congregation. He had done something to the ceremony beforehand, and he does not say here what it was, but the gate jammed half open. He was dead by morning. I find that I am proud of him.",
   },
   {
     title: "The seal",
@@ -167,7 +167,7 @@ export const GRAVE_QUEST = {
 export const FERRY_QUEST = {
   title: "Meet the ferry",
   description: "The ferry is on its way to {dock}. She has to feel her way through the fog, so I cannot say exactly when she will be here. I can wait for her, or finish what I came to do.",
-  objectives: ["Wait for the ferry to arrive", "Go to the ferry ramp at {dock}"],
+  objectives: ["Wait until the ferry is due", "Keep the dock at {dock} for an hour, until she comes in", "Go to the ferry ramp at {dock}"],
   done: "I have stood on the ramp with the boat in.",
 } as const;
 
@@ -197,7 +197,7 @@ export const EXTRA_PAGE = {
 
 export const ALL_PIECES: StoryCard = {
   title: "All four pieces",
-  text: "You have all four pieces of the seal. Your uncle's letter says that three things are needed to join them: the four pieces, the true line from his three diary pages, and the protection of the stone circle. When you have all three, go to his desk. If you would rather leave, the ferry can still be called.",
+  text: "You have all four pieces of the seal. To join them you need the true line, from your uncle's three diary pages, and the protection of the stone circle. And whatever he did to spoil the ceremony has to be undone first, or it will spoil yours. When you have all that, go to his desk. If you would rather leave, the ferry can still be called.",
 };
 export const SEAL_QUEST = {
   title: "Shut the gate",
@@ -205,6 +205,8 @@ export const SEAL_QUEST = {
   objectives: [
     "Find your uncle's three diary pages",
     "Wake the stone circle at {stones}",
+    "Find {need}, to put right what your uncle did to the ceremony",
+    "Undo what your uncle did to the ceremony, at the desk in his study",
     "Join the four pieces at the desk in your uncle's study",
     "Have two Elder Sign wards ready",
     "Go to {ritual}",
@@ -247,6 +249,7 @@ export const DEVICE_LINES = {
   generatorRunning: "The generator is running well.",
   noPower: "There is no power. Start the generator first.",
   lampLitAlready: "The lamp is turning. It is good to have it behind you.",
+  radioOnlyMusic: "The needle moves, but on every channel there is the same slow dance tune, and somebody breathing. The gate is drowning everything else. With two pieces of the seal in your hands, a voice might get through.",
   radioNeedsPart: "There is power, but one component is burned out. It needs a radio part.",
   radioNeedsSet: "The transmitter is working, but there is nothing here to speak into. You need a radio set at the house to talk through it.",
   radioAgain: "The channel is open. You can hear somebody breathing, or it is the sea.",
@@ -256,6 +259,7 @@ export const DEVICE_LINES = {
   shrineQuiet: "The shrine is shut down. The marsh is quiet here.",
   ferryGone: "The ferry has gone, and nobody will send it back unless they are called. The radio mast could reach the mainland.",
   ferryComing: "The ferry is on its way, but it is not here yet.",
+  ferryStandsOff: "She is lying off in the fog, sounding her horn. She will not come in until the dock has been kept clear for an hour. Stay here.",
   deskAgain: "You have read all your uncle's papers. The four pieces of the seal can be joined here.",
   altarDormant: "A slab of bare rock. You do not know enough to do anything here yet.",
   shrineWrongOrder: "The bowl fills up again by itself. The shrines have to be shut down in the right order. {next} comes next.",
@@ -272,6 +276,15 @@ export const TRANSMITTER_WORKS: StoryCard = {
 export const RADIO_CONTACT: StoryCard = {
   title: "A voice from Kingsport",
   text: "A man answers. He says that nobody should be on this channel. You tell him where you are. He goes away, and comes back, and says the ferry will come as soon as she can find a way through. The island is not where it ought to be on the chart. After he has gone, you remember that he wished you luck by name. You had not told him your name.",
+};
+/** The ferry is within hail, and her master wants to see who is on the dock before he brings her in. */
+export const FERRY_STANDS_OFF: StoryCard = {
+  title: "She will not come in",
+  text: "A horn, a long way out. The ferry is lying off {dock} with her engines turning over. She came in once before, on the twentieth, for a crowd who waved from the dock, and her master had got the ramp half down before he saw their hands. He'll bring her in to a dock that has been kept, and kept clear, for an hour. Go down there and stay.",
+};
+export const DOCK_WATCH_BEGINS: StoryCard = {
+  title: "Keeping the dock",
+  text: "You stand on the ramp and show a light. Out in the fog the horn answers once. Then you hear the others, coming along the shingle and up the weedy steps. They have heard it too. They have brought their suitcases.",
 };
 export const FERRY_ARRIVES: StoryCard = {
   title: "The ferry is here",
@@ -326,6 +339,7 @@ export const CHOICE_REFUSALS = {
   hierophant: "The Unravelled stands in the way. Bring an Elder Sign ward, or fight him.",
   tooSane: "You still know better.",
   noFerry: "There is no ferry here.",
+  rite: "The pieces will not lie together. What your uncle did to the ceremony has to be undone first, here at his desk. For that you need {riteNeeds}.",
   noResidents: "Nobody lives at the house.",
   cleanse: "You need an Elder Sign ward, or salt and a candle.",
   alreadyDone: "That has been done.",
@@ -333,6 +347,7 @@ export const CHOICE_REFUSALS = {
 
 export const CHOICE_LABELS = {
   assemble_seal: { label: "Join the four pieces", description: "Uses the four pieces and makes the whole seal, ready for the altar. Creatures will gather to guard the gate." },
+  prepare_rite: { label: "Undo what your uncle did", description: "Uses up what you have brought for it. Then the pieces can be joined." },
   perform_ritual: { label: "Lay the seal and shut the gate", description: "Ends the game. The gate closes and the fog goes. People who have already changed stay changed." },
   face_hierophant: { label: "Fight the Unravelled", description: "Starts a hard fight. When he is dead, you can lay the seal without a ward." },
   accept_fog: { label: "Finish the hymn", description: "Ends the game. The gate opens all the way, and you go down to the sea. We are so glad." },

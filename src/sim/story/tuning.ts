@@ -210,5 +210,7 @@ export const PIECES_BEFORE_THE_MAST = 2;
 export const DOCK_WATCH_MINUTES = 60;
 /** Trust a person must have before they will say what they saw of somebody else. */
 export const TRUST_FOR_TESTIMONY = 30;
+/** Trust lost by accusing somebody of a thing they did not do. */
+export const WRONGLY_ACCUSED_TRUST = -15;
 /** Least time between two chance encounters, in game minutes. */
 export const ENCOUNTER_GAP_MINUTES = 5 * MINUTES_PER_HOUR;

@@ -13,6 +13,7 @@ import { addItem, countItem, removeItem, removeItems } from '../inventory';
 import { baseResidents } from '../queries';
 import type { SurvivorState } from '../types';
 import { FLAGS, flagFor, flagSet, flagText } from './flags';
+import { noteCardShown } from './pending';
 
 /** What every intent that can be refused answers. */
 export type IntentResult = { ok: true } | { ok: false; reason: string };
@@ -128,6 +129,7 @@ export function killSurvivor(ctx: SimContext, survivor: SurvivorState): void {
 /** Shows the player a card, unless a debug jump is rushing past it. */
 export function announce(ctx: SimContext, id: string, title: string, text: string): void {
   if (flagSet(ctx.state, FLAGS.cardsHeld)) return;
+  noteCardShown(ctx.state);
   ctx.events.emit('incident', { id, title, text });
 }
 

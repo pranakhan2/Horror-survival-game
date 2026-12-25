@@ -8,10 +8,17 @@ import { QUEST_TEMPLATE_IDS, QuestTemplateId } from '../../../content/text/quest
 import type { SimContext } from '../../context';
 import type { QuestState, SurvivorState } from '../../types';
 import { flagFor, flagNumber, flagText } from '../flags';
+import { livesAtHouse } from '../survivors';
 import { MAX_ACTIVE_FAVOURS, OFFER_COOLDOWN_MINUTES } from '../tuning';
 import { QuestDraft, activeQuests, startQuest } from './engine';
 import { markPersonal, personalStage } from './personal';
-import { OfferLines, chooseTemplate, draftQuest } from './templates';
+import { OfferLines, draftQuest } from './templates';
+
+/** Requests that arise from the state of the house, most pressing first. */
+const PRACTICAL_NEEDS: readonly QuestTemplateId[] = [
+  'boards_for_windows', 'raise_structure', 'gather_materials', 'hunt_creatures', 'boarded_house',
+  'constables_revolver', 'light_in_window',
+];
 
 export interface QuestOffer {
   templateId: QuestTemplateId;
@@ -24,7 +31,7 @@ export interface QuestOffer {
 /** Whether this person may be asked for a new favour just now. Nobody asks anything of a man with no roof of his own. */
 export function mayOfferQuest(ctx: SimContext, survivor: SurvivorState): boolean {
   const favours = activeQuests(ctx).filter((quest) => quest.giverSurvivorId !== null);
-  return ctx.state.base.established && favours.length < MAX_ACTIVE_FAVOURS
+  return ctx.state.base.established && hasAnythingToAsk(ctx, survivor) && favours.length < MAX_ACTIVE_FAVOURS
     && !favours.some((quest) => quest.giverSurvivorId === survivor.id)
     && ctx.state.clockMinutes >= flagNumber(ctx.state, flagFor.offerCooldown(survivor.id));
 }
@@ -52,12 +59,27 @@ export function makeOffer(ctx: SimContext, survivor: SurvivorState, only?: Quest
   const seedFor = (): Rng => new Rng(seed);
   const stage = only ? null : personalStage(ctx, survivor);
   const personal = stage?.templates.find((id) => draftQuest(ctx, id, survivor, seedFor()) !== null);
-  const templateId = only ?? personal ?? chooseTemplate(ctx, survivor, ctx.rng, seedFor);
+  const templateId = only ?? personal ?? practicalNeed(ctx, survivor, seedFor);
   const drafted = templateId ? draftQuest(ctx, templateId, survivor, new Rng(seed)) : null;
   if (!templateId || !drafted) return null;
   // Whatever is asked while the story is unfinished carries it on, even if the island could not support the fitting favour.
   ctx.state.flags[flagFor.offer(survivor.id)] = `${templateId}|${seed}${stage ? '|personal' : ''}`;
   return stage ? withLeadIn(ctx, survivor, { templateId, ...drafted }) : { templateId, ...drafted };
+}
+
+/**
+ * Something the household really is short of. Nobody makes up work: each need is raised once by
+ * anybody until it has been seen to, and not again.
+ */
+function practicalNeed(ctx: SimContext, survivor: SurvivorState, seedFor: () => Rng): QuestTemplateId | null {
+  if (!livesAtHouse(survivor)) return null;
+  return PRACTICAL_NEEDS.find((id) => !ctx.state.quests.some((quest) => quest.templateId === id) && draftQuest(ctx, id, survivor, seedFor()) !== null) ?? null;
+}
+
+/** Whether this person has anything to ask at all. Those who play a part in the story ask in its scenes instead. */
+function hasAnythingToAsk(ctx: SimContext, survivor: SurvivorState): boolean {
+  if (hasStandingOffer(ctx, survivor)) return true;
+  return personalStage(ctx, survivor) !== null || practicalNeed(ctx, survivor, () => new Rng(1)) !== null;
 }
 
 /** Puts the thread of someone's own story before the request. */

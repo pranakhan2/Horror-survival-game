@@ -20,8 +20,9 @@ import { writeJournal } from '../journal';
 import { capitalise, fill, firstName, personSlots, siteName, worldSlots } from '../phrases';
 import { siteById, whereabouts } from '../places';
 import { isNoticeSender, isOfTheBlood, knewUncle, livesAtHouse } from '../survivors';
+import { evidenceWords, noteEvidence, untoldTestimony } from '../truth/evidence';
 import {
-  SANITY, TRUST_FOR_FRAGMENT_LEAD, TRUST_FOR_HYMN_ORDER, TRUST_PER_NEW_TOPIC, TRUST_TO_CONFESS_NOTICE,
+  SANITY, TRUST_FOR_FRAGMENT_LEAD, TRUST_FOR_TESTIMONY, TRUST_FOR_HYMN_ORDER, TRUST_PER_NEW_TOPIC, TRUST_TO_CONFESS_NOTICE,
 } from '../tuning';
 
 interface Topic {
@@ -73,6 +74,13 @@ export const TOPICS: readonly Topic[] = [
     },
   },
   { id: 'cult', label: 'Ask about the chapel and the Third Oath', once: false, available: (_, s) => !s.toldTopics.includes('cult:done'), answer: tellOfTheOath },
+  {
+    // Everybody saw something. Each piece is told once, and the page of beliefs keeps what it comes to.
+    id: 'testimony', label: 'Ask what {he} saw of it all', once: false,
+    available: (ctx, survivor) => ctx.state.base.established && untoldTestimony(ctx, survivor.id) !== null,
+    blocked: (_, survivor) => (survivor.trust < TRUST_FOR_TESTIMONY ? NEEDS_TRUST : undefined),
+    answer: tellWhatTheySaw,
+  },
   {
     id: 'fragments', label: 'Ask about the green stone pieces', once: true,
     available: (ctx) => ['the_study', 'gathering'].includes(ctx.state.storyteller.mainStoryStage),
@@ -177,6 +185,15 @@ function tellOfTheOath(ctx: SimContext, survivor: SurvivorState, rng: Rng): stri
   writeJournal(ctx, 'lore', next.title, fill(next.journal, slots));
   changeSanity(ctx, SANITY.loreHeard);
   return fill(next.spoken, slots);
+}
+
+/** The next thing this person knows that bears on what happened, true or not. */
+function tellWhatTheySaw(ctx: SimContext, survivor: SurvivorState): string {
+  const piece = untoldTestimony(ctx, survivor.id)!;
+  const { title, text } = evidenceWords(ctx, piece);
+  writeJournal(ctx, 'lore', title, `${survivor.name}: "${text}"`);
+  noteEvidence(ctx, piece);
+  return text;
 }
 
 function askAboutNotice(ctx: SimContext, survivor: SurvivorState, rng: Rng): string {

@@ -93,7 +93,8 @@ export class Interactables {
   setState(id: number, change: InteractableState): void {
     const item = this.drawn.get(id);
     if (!item) return;
-    if (change.activated && !item.state.activated) item.bellStruckFor = 0;
+    // A bell rung in an earlier sitting, or out of sight, hangs still; it does not strike again when a game is restored.
+    if (change.activated && !item.state.activated && item.root.visible) item.bellStruckFor = 0;
     Object.assign(item.state, change);
     // Searched containers without a lid simply look darker and emptier.
     const looksSpent = item.state.opened && !item.lid && item.spot.type !== 'device';
@@ -147,6 +148,7 @@ export class Interactables {
     // Indoors everything stands in shade; a shadow for each cupboard would double what a furnished house costs.
     if (spot.buildingId !== null) root.traverse((part) => { part.castShadow = false; });
     root.updateMatrixWorld(true);
+    root.visible = false; // Until the first update decides whether it can be seen.
     this.group.add(root);
 
     const bounds = new THREE.Box3().setFromObject(root);

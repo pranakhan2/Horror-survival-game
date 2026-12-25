@@ -13,7 +13,6 @@ import { Rng } from '../../../core/rng';
 import type { DeviceSpot, NoteSpot } from '../../../world/types';
 import type { SimContext } from '../../context';
 import type { SurvivorProfession, SurvivorState } from '../../types';
-import { chapterLayouts } from '../chapters/layout';
 import { claimedCurios } from '../chapters/curioClaims';
 import { IslandTruth, PlacedEvidence, StoryDeal, rememberDeal } from '../deal';
 import { FLAGS, flagNumber } from '../flags';

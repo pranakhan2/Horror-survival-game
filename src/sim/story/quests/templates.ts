@@ -10,7 +10,7 @@ import type { ItemId, MonsterKind, StructureKind } from '../../../content/ids';
 import { ITEMS } from '../../../content/items';
 import { STRUCTURES } from '../../../content/structures';
 import {
-  CREATURE_NOTES, CREATURE_PLURALS, OBJECTIVE_TEXT, QUEST_TEMPLATE_IDS, QUEST_TEXT, QuestTemplateId, SPOKEN_GOODS, WANTED_GOODS,
+  CREATURE_NOTES, CREATURE_PLURALS, OBJECTIVE_TEXT, QUEST_TEXT, QuestTemplateId, SPOKEN_GOODS, WANTED_GOODS,
 } from '../../../content/text/questText';
 import { GridPoint, distance, rectCentre, rectContains } from '../../../core/grid';
 import type { Building, ContainerSpot } from '../../../world/types';
@@ -42,8 +42,6 @@ interface Plan {
 }
 
 interface QuestTemplate {
-  /** Relative likelihood of being offered. */
-  weight: number;
   /** Works out the quest for this giver, or null when the island cannot support it. */
   plan: (ctx: SimContext, giver: SurvivorState, rng: Rng) => Plan | null;
 }
@@ -58,7 +56,6 @@ const STRUCTURES_WANTED: readonly StructureKind[] = ['campfire', 'barricades', '
 
 const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
   fetch_medicine: {
-    weight: 6,
     plan(ctx, giver, rng) {
       // The sick do not ask for themselves in conversation, but the household may start this on their behalf.
       const patient = isIll(ctx, giver) ? giver : rng.shuffled(ctx.state.survivors.filter((s) => isPresent(s) && isIll(ctx, s)))[0];
@@ -67,7 +64,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   missing_alive: {
-    weight: 4,
     plan(ctx, giver, rng) {
       if (!hasRoomForAnother(ctx)) return null;
       const siteId = pickSite(ctx, rng, (id) => id !== giver.homeSiteId && standingTileAt(ctx, id) !== null);
@@ -86,7 +82,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   missing_dead: {
-    weight: 4,
     plan(ctx, giver, rng) {
       const corpse = pickContainer(ctx, rng, (c) => c.kind === 'corpse');
       if (!corpse) return null;
@@ -99,7 +94,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   clear_site: {
-    weight: 4,
     plan(ctx, giver, rng) {
       const haunted = ctx.island.sites.filter((site) => site.id !== ctx.island.landmarks.ritualSite && huntableAt(ctx, site.id).length > 0);
       if (haunted.length === 0) return null;
@@ -119,7 +113,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   old_home_keepsake: {
-    weight: 4,
     plan(ctx, giver, rng) {
       const spot = pickContainer(ctx, rng, (c) => c.buildingId !== null && ['cupboard', 'chest', 'desk'].includes(c.kind) && c.siteId !== ctx.island.landmarks.familyHome);
       if (!spot) return null;
@@ -131,7 +124,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   sealed_letter: {
-    weight: 4,
     plan(ctx, giver, rng) {
       const others = ctx.state.survivors.filter((s) => s.id !== giver.id && isPresent(s) && s.homeSiteId !== giver.homeSiteId && !livesAtHouse(s));
       if (others.length === 0 || !hasPackSpace(ctx) || countItem(ctx.state.player.inventory, 'sealed_letter') > 0) return null;
@@ -146,7 +138,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   scout_site: {
-    weight: 4,
     plan(ctx, giver, rng) {
       const siteId = pickSite(ctx, rng, (id) => !ctx.state.discoveredSites.includes(id) && id !== giver.homeSiteId);
       if (siteId === null) return null;
@@ -157,7 +148,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   gather_materials: {
-    weight: 3,
     plan(ctx, giver, rng) {
       const wanted = rng.pick(MATERIALS_WANTED);
       const { name, amount } = WANTED_GOODS[wanted.item]!;
@@ -173,7 +163,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   cleanse_shrine: {
-    weight: 4,
     plan(ctx, giver, rng) {
       // Shrines that belong to the marsh chapter have to be taken in their order.
       const inOrder = chapterLayouts(ctx.island).find((layout) => layout.id === 'marsh')?.shrines ?? [];
@@ -193,7 +182,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   escort: {
-    weight: 3,
     plan(ctx, giver, rng) {
       if (ctx.state.player.followerId !== null || livesAtHouse(giver) || !hasCampfire(ctx)) return null;
       const { church, cemetery, village, ferryDock } = ctx.island.landmarks;
@@ -217,7 +205,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   constables_revolver: {
-    weight: 2,
     plan(ctx, giver, rng) {
       if (hasHappened(ctx, 'constables_revolver')) return null;
       const drawer = pickContainer(ctx, rng, (c) => ['desk', 'locker', 'cupboard'].includes(c.kind) && c.buildingId !== null);
@@ -230,7 +217,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   light_in_window: {
-    weight: 3,
     plan(ctx, giver, rng) {
       if (hasHappened(ctx, 'light_in_window')) return null;
       const siteId = pickSite(ctx, rng, (id) => id !== giver.homeSiteId && id !== ctx.island.landmarks.familyHome
@@ -243,7 +229,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   raise_structure: {
-    weight: 3,
     plan(ctx, giver, rng) {
       if (!livesAtHouse(giver)) return null;
       const built = ctx.state.base.structures.map((s) => s.kind);
@@ -260,7 +245,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   hunt_creatures: {
-    weight: 3,
     plan(ctx, giver, rng) {
       const kinds = HUNTABLE.filter((kind) => livingMonsters(ctx.state).filter((m) => m.kind === kind && !m.isHallucination).length >= 3);
       if (kinds.length === 0) return null;
@@ -274,7 +258,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   sit_up: {
-    weight: 2,
     plan(ctx, giver) {
       if (hasHappened(ctx, 'sit_up', giver.id)) return null;
       const now = ctx.state.clockMinutes;
@@ -288,7 +271,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   boarded_house: {
-    weight: 4,
     plan(ctx, giver, rng) {
       if (!hasRoomForAnother(ctx) || hasHappened(ctx, 'boarded_house')) return null;
       const house = rng.shuffled(ctx.island.buildings.filter((b) => mayHideSomeone(ctx, b, giver)))[0];
@@ -309,7 +291,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   boards_for_windows: {
-    weight: 4,
     plan(ctx, giver) {
       const siteId = siteOf(ctx, giver);
       const house = houseOf(ctx, giver);
@@ -321,7 +302,6 @@ const TEMPLATES: Record<QuestTemplateId, QuestTemplate> = {
     },
   },
   visit_grave: {
-    weight: 3,
     plan(ctx, giver) {
       const grave = devicesOfKind(ctx, 'grave')[0];
       if (!grave || ctx.state.interactables[grave.id]?.activated || hasHappened(ctx, 'visit_grave')) return null;
@@ -390,14 +370,6 @@ export function describeDeadline(ctx: SimContext, deadlineMinute: number | undef
   if (deadlineMinute === undefined) return 'as soon as you can';
   const days = Math.max(1, Math.floor((deadlineMinute - ctx.state.clockMinutes) / MINUTES_PER_DAY + 0.01));
   return days === 1 ? 'within a day' : `within ${numberWord(days)} days`;
-}
-
-/** Picks something this person could plausibly ask for now, favouring what has not been asked before. */
-export function chooseTemplate(ctx: SimContext, giver: SurvivorState, rng: Rng, seedFor: (id: QuestTemplateId) => Rng): QuestTemplateId | null {
-  const possible = QUEST_TEMPLATE_IDS.filter((id) => draftQuest(ctx, id, giver, seedFor(id)) !== null);
-  if (possible.length === 0) return null;
-  const timesAsked = (id: QuestTemplateId): number => ctx.state.quests.filter((q) => q.templateId === id).length;
-  return rng.pickWeighted(possible, (id) => TEMPLATES[id].weight * 0.3 ** timesAsked(id));
 }
 
 /** The quest that follows when someone falls ill, or null if there is nowhere medicine could be. */

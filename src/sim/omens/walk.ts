@@ -14,7 +14,7 @@ import {
 import { Repertoire, performOneOf } from './perform';
 import {
   AT_HOUSE_TILES, FIRST_STRETCH_TILES, HOUSE_PEACE_SECONDS, LEAST_QUIET_SECONDS, LEAST_QUIET_TILES, LEAST_SECONDS_BETWEEN_SHARP,
-  LEAST_TILES_BETWEEN_SHARP, MOST_OF_ONE_FAINT_KIND, MOST_OMENS_BEFORE_FIRST_FIGHT, MOST_SHARP_OMENS_BEFORE_FIRST_FIGHT, QUIET_TILES,
+  LEAST_TILES_BETWEEN_SHARP, MOST_OF_ONE_KIND, MOST_OMENS_BEFORE_FIRST_FIGHT, MOST_SHARP_OMENS_BEFORE_FIRST_FIGHT, QUIET_TILES,
   SECONDS_BETWEEN_HOUSE_BEATS, SILENT_TILES_BEFORE_HOUSE, WALK,
 } from './tuning';
 
@@ -26,8 +26,8 @@ const DOUBTFUL: Repertoire = [
 const LISTENING: Repertoire = [
   ['footsteps_behind', 8], ['figure_in_fog', 5], ['lamps_flicker', 3], ['birds_rise', 2], ['shape_in_water', 3], ['distant_cry', 1],
 ];
-/** Things that cannot have been nothing. */
-const SHARP: Repertoire = [['crossing', 6], ['door_slams', 3], ['watcher_at_window', 3]];
+/** Things that cannot have been nothing. Something runs across again only where there are no houses to do better. */
+const SHARP: Repertoire = [['crossing', 1], ['door_slams', 5], ['watcher_at_window', 5]];
 /** The first of them, if the road allows: what the quiet has been keeping back. */
 const CROSSING: Repertoire = [['crossing', 1]];
 
@@ -48,7 +48,7 @@ const sharp = (from: number, repertoire = SHARP): Beat => ({ from, until: silenc
 /** Eight or nine at the most; someone who hurries passes some of them by. */
 export const WALK_BEATS: readonly Beat[] = [
   doubt(doubtBegins), doubt(0.2), doubt(0.28), doubt(0.36),
-  sharp(sharpBegins, CROSSING), listening(0.58), sharp(0.65), listening(0.7), sharp(0.74),
+  sharp(sharpBegins, CROSSING), listening(0.58), sharp(0.65), listening(0.74), sharp(0.76),
 ];
 
 export const HOUSE_BEATS: readonly Repertoire[] = [[['bell_tolls', 1]], [['footsteps_behind', 1]]];
@@ -88,11 +88,10 @@ function isSharpAllowed({ state }: SimContext): boolean {
     && recall(state, 'tilesWalked') - recall(state, 'lastSharpTiles') >= LEAST_TILES_BETWEEN_SHARP;
 }
 
-/** Each sharp thing happens once; a faint one may come back, though not at once. */
-function withoutRepeats({ state }: SimContext, { intensity, repertoire }: Beat): Repertoire {
+/** A thing may come back once, though not straight away. */
+function withoutRepeats({ state }: SimContext, { repertoire }: Beat): Repertoire {
   const past = kindsSoFar(state);
-  const most = intensity === 'sharp' ? 1 : MOST_OF_ONE_FAINT_KIND;
-  return repertoire.filter(([kind]) => past.at(-1) !== kind && past.filter((each) => each === kind).length < most);
+  return repertoire.filter(([kind]) => past.at(-1) !== kind && past.filter((each) => each === kind).length < MOST_OF_ONE_KIND);
 }
 
 /** The house is his, and quiet. One stroke of a bell; and then he is not quite alone in the yard. */

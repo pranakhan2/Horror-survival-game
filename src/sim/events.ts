@@ -17,6 +17,8 @@ export interface Omen {
   towards: GridPoint | null;
   /** 'sharp' omens are meant to startle (a stab of sound); 'faint' ones should be easy to doubt. */
   intensity: 'faint' | 'sharp';
+  /** True when it is only in the player's mind (low sanity): presentation may make it subtly wrong, such as the dead uncle standing in the road. */
+  unreal?: boolean;
 }
 
 export type OmenKind =

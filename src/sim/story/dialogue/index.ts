@@ -17,16 +17,20 @@ import { BACKGROUND_KINSHIP } from '../../../content/text/backgroundText';
 import { FIRST_ADVICE } from '../../../content/text/shelterText';
 import type { SimContext } from '../../context';
 import { findSurvivor } from '../../queries';
-import type { DialogueView, QuestState, SurvivorState } from '../../types';
+import type { DialogueOption, DialogueView, QuestState, SurvivorState } from '../../types';
 import { JOBS, assignJob } from '../base/jobs';
 import { hearTestimony } from '../chapters/index';
 import { changeTrust, describeStack, takeFromPack } from '../effects';
 import { FLAGS, flagSet } from '../flags';
 import { cureIllness } from '../illness';
 import { fill, personSlots, siteName, worldSlots } from '../phrases';
+import { noteTalking } from '../pending';
 import { siteById } from '../places';
 import { activeQuests, deliver, noteTalk, questLines, questsAwaitingTalk } from '../quests/engine';
 import { acceptOffer, declineOffer, offerFrom } from '../quests/offers';
+import { answerInScene, openScene } from '../scenes/roleScenes';
+import { isAbout } from '../scenes/sceneSlots';
+import { accuse, judge } from '../truth/confronting';
 import { isIll, joinHousehold, livesAtHouse, meetSurvivor } from '../survivors';
 import { GIFT_TRUST, KINSHIP_TRUST, TRUST_PER_TRADE } from '../tuning';
 import {
@@ -43,6 +47,7 @@ export function getDialogue(ctx: SimContext, survivorId: number): DialogueView {
   if (!survivor || survivor.status === 'dead' || survivor.status === 'missing') {
     return { survivorId, speakerName: survivor?.name ?? 'No one', text: CLOSED_DOOR, options: [GOODBYE] };
   }
+  noteTalking(ctx.state);
   const rng = conversationRng(ctx, survivor, 'greeting');
   const wasLost = questsAwaitingTalk(ctx, survivorId).some((quest) => quest.templateId.startsWith('missing') && quest.giverSurvivorId !== survivorId);
   const isStranger = !survivor.toldTopics.includes('greeted');
@@ -102,10 +107,15 @@ export function chooseDialogueOption(ctx: SimContext, survivorId: number, option
     ctx.events.emit('log', { text: `${survivor.name}: "${farewell(conversationRng(ctx, survivor, 'bye'), survivor)}"`, tone: 'neutral' });
     return null;
   }
+  noteTalking(ctx.state);
   const rng = conversationRng(ctx, survivor, optionId);
   const [action, argument = ''] = splitOnce(optionId);
   switch (action) {
     case 'ask': return askAbout(ctx, survivor, argument);
+    case 'scene': return showScene(ctx, survivor, openScene(ctx, survivor));
+    case 'say': return view(ctx, survivor, answerInScene(ctx, survivor, argument) ?? rng.pick(NOTHING_NEEDED), optionsUnlessGone(ctx, survivor));
+    case 'accuse': return showScene(ctx, survivor, accuse(ctx, survivor));
+    case 'judge': return view(ctx, survivor, judge(ctx, survivor, argument) ?? rng.pick(NOTHING_NEEDED), optionsUnlessGone(ctx, survivor));
     case 'need': return askWhatTheyNeed(ctx, survivor);
     case 'accept': {
       const accepted = acceptOffer(ctx, survivor);
@@ -144,6 +154,16 @@ function view(ctx: SimContext, survivor: SurvivorState, text: string, options = 
 // ---------------------------------------------------------------------------
 // What comes of saying it
 // ---------------------------------------------------------------------------
+
+/** A scene has the floor: only its own answers are offered, so that none is given by accident. */
+function showScene(ctx: SimContext, survivor: SurvivorState, scene: { text: string; options: DialogueOption[] } | null): DialogueView {
+  return scene ? view(ctx, survivor, scene.text, scene.options) : view(ctx, survivor, conversationRng(ctx, survivor, 'need').pick(NOTHING_NEEDED));
+}
+
+/** Somebody who has just gone for good, or worse, can only be seen off. */
+function optionsUnlessGone(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {
+  return isAbout(survivor) ? mainOptions(ctx, survivor) : [GOODBYE];
+}
 
 function askAbout(ctx: SimContext, survivor: SurvivorState, topicId: string): DialogueView {
   if (topicId.startsWith(ANY_TOPIC)) return view(ctx, survivor, TOPICS_QUESTION, topicOptions(ctx, survivor));

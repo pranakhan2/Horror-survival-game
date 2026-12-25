@@ -50,7 +50,7 @@ export const SILENT_TILES_BEFORE_HOUSE = 22;
 /** Nothing happens until the player has walked this far, whatever share of the way it is. */
 export const FIRST_STRETCH_TILES = 12;
 /** On the road no kind of omen is seen more often than this. */
-export const MOST_OF_ONE_FAINT_KIND = 2;
+export const MOST_OF_ONE_KIND = 2;
 
 /** Everything on the road and at the house together. */
 export const MOST_OMENS_BEFORE_FIRST_FIGHT = 11;

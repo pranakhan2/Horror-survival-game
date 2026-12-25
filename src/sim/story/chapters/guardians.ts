@@ -11,6 +11,7 @@ import { IntentResult, OK, refuse } from '../effects';
 import { flagFor, flagSet, flagText } from '../flags';
 import { writeJournal } from '../journal';
 import { fill } from '../phrases';
+import { FACING_FLAG } from '../pending';
 import { isAtSite, randomTileAround } from '../places';
 import { currentObjective, currentStepId, refreshQuest, setStepProgress } from '../quests/engine';
 import { StoryChoice, answerChoices, giveAnswer } from '../scenes/choosing';
@@ -22,8 +23,6 @@ import { chapterQuest } from './progress';
 import { chapterSlots, guardianSite } from './steps';
 import { tellingOf } from './telling';
 
-/** Holds the id of the chapter whose guardian the player has come face to face with. */
-const FACING_FLAG = 'story.facingGuardian';
 const FIGHT = 'fight';
 
 /** Shows the guardian if the chapter has come to that point and the player is at the place. */

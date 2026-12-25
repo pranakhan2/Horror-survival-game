@@ -14,6 +14,8 @@ import { describeStack } from '../effects';
 import { fill, personSlots } from '../phrases';
 import { activeQuests, pendingDelivery } from '../quests/engine';
 import { hasStandingOffer, mayOfferQuest } from '../quests/offers';
+import { sceneOption } from '../scenes/roleScenes';
+import { accuseOption } from '../truth/confronting';
 import { bedCapacity, household, isIll, livesAtHouse } from '../survivors';
 import { TRUST_TO_FOLLOW, TRUST_TO_INVITE } from '../tuning';
 import { NEEDS_TRUST, openTopics, topicLabel } from './topics';
@@ -31,7 +33,7 @@ export const ANY_TOPIC = 'any/';
 
 /** Everything that can be said at the start of a conversation, gathered under headings where there is too much of it. */
 export function mainOptions(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {
-  const errands = errandOptions(ctx, survivor);
+  const errands = [...storyOptions(ctx, survivor), ...errandOptions(ctx, survivor)];
   const topics = topicEntries(ctx, survivor);
   let goods = [giftsOption(ctx), TRADES];
   let company = companyOptions(ctx, survivor);
@@ -131,6 +133,12 @@ function withoutEmptyReason(option: DialogueOption): DialogueOption {
 // ---------------------------------------------------------------------------
 // Favours and company
 // ---------------------------------------------------------------------------
+
+/** What belongs to this person's own part in things, which comes before anything else. */
+function storyOptions(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {
+  if (isIll(ctx, survivor)) return [];
+  return [accuseOption(ctx, survivor), sceneOption(ctx, survivor)].filter((option): option is DialogueOption => option !== null);
+}
 
 /** Favours under way, and the asking of new ones. */
 function errandOptions(ctx: SimContext, survivor: SurvivorState): DialogueOption[] {

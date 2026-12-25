@@ -9,6 +9,7 @@ import type { Building, ContainerSpot, DeviceSpot, Site } from '../../world/type
 import type { SimContext } from '../context';
 import { isWalkable, nearestFreeTile, occupantOf } from '../queries';
 import { flagFor } from './flags';
+import { isStoryReachable } from './rooms';
 import { AT_BASE_RADIUS } from './tuning';
 
 /** Tiles beyond a site's radius that still count as being there. */
@@ -91,6 +92,7 @@ export function isFreeToUse(ctx: SimContext, container: ContainerSpot): boolean 
   return container.lock === null
     && liesInItsSite(ctx.island.sites, container)
     && !isBehindLockedDoor(ctx, container.buildingId)
+    && isStoryReachable(ctx.island, container)
     && !ctx.state.interactables[container.id]?.opened
     && ctx.state.flags[flagFor.stowed(container.id)] === undefined
     && !container.guaranteed.some((stack) => stack.item === 'ritual_fragment');

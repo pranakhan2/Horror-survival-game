@@ -10,12 +10,15 @@ import { changeTrust } from '../effects';
 import { FLAGS, flagFor, flagNumber, flagSet } from '../flags';
 import { writeJournal } from '../journal';
 import { fill, personSlots, worldSlots } from '../phrases';
+import { partOf } from '../scenes/sceneSlots';
 import { isNoticeSender } from '../survivors';
 import { PERSONAL_STORY_TRUST } from '../tuning';
 import { changeQuestLines, questLines } from './engine';
 
 /** The part of their story someone has come to, or null once it has all been told. */
 export function personalStage(ctx: SimContext, survivor: SurvivorState): PersonalStage | null {
+  // Somebody with a part to play has a story already, told in scenes.
+  if (partOf(ctx, survivor.id)) return null;
   return PERSONAL_STORIES[survivor.profession].stages[flagNumber(ctx.state, flagFor.personalStage(survivor.id))] ?? null;
 }
 

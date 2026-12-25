@@ -20,3 +20,6 @@ export const UNFINISHED_ENDING: Readonly<Record<RoleId, string>> = {
   betrayer: 'undiscovered', witness: 'silent', heir: 'undecided', penitent: 'waiting', keeper: 'evenings', sea_bound: 'writing',
   mothers_friend: 'unread', sceptic: 'explains', order_child: 'waving',
 };
+
+/** Why somebody will not yet speak of what is on their mind. */
+export const NEEDS_TRUST_FOR_SCENE = "Not enough trust yet. Help with a task, give a gift or trade.";
