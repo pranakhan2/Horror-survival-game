@@ -20,7 +20,7 @@
 import type * as THREE from 'three';
 import type { GridPoint } from '../core/grid';
 import type { MonsterKind, StructureKind } from '../content/ids';
-import type { Building, ContainerKind, DeviceSpot, PropKind } from '../world/types';
+import type { Building, ContainerKind, CurioLook, DeviceSpot, PropKind } from '../world/types';
 
 // ---------------------------------------------------------------------------
 // Model library
@@ -68,6 +68,10 @@ export interface ModelLibrary {
   createBuilding(building: Building): BuildingModel;
   createContainer(kind: ContainerKind): THREE.Object3D;
   createDevice(kind: DeviceSpot['kind'], glyph?: number): THREE.Object3D;
+  /** A curio: a thing the story may give meaning to. Fits within one tile unless its look is plainly larger. */
+  createCurio(look: CurioLook): THREE.Object3D;
+  /** An inner door in its frame, closed, spanning one tile across the local X axis; a child named 'leaf' swings open. */
+  createInnerDoor(): THREE.Object3D;
   /** A base structure filling a 2x2 tile plot, centred on the local origin. */
   createStructure(kind: StructureKind): THREE.Object3D;
   /** The player character. */
@@ -167,6 +171,8 @@ export interface WorldView {
   setBuildingFortification(buildingId: number, state: { doorBarred: boolean; windowsBoarded: boolean }): void;
   /** Swings open the door of a building the player has unlocked (used when restoring a saved game). */
   setBuildingUnlocked(buildingId: number): void;
+  /** Shows an inner door standing open (when it is opened, and when restoring a saved game). */
+  setInnerDoorOpen(innerDoorId: number): void;
   /** Tiles that are on fire right now; each burns with a small lasting flame until left out of the next call. */
   setBurningTiles(tiles: readonly GridPoint[]): void;
   /** Shows or hides the ferry at its berth (it leaves after dropping the player off). */

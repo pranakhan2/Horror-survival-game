@@ -6,7 +6,7 @@ import { MAP_SIZE } from '../../world/types';
 import type { GameState } from '../types';
 
 const DAMAGED = 'This save is damaged and cannot be read.';
-const SAVE_VERSION: GameState['version'] = 3;
+const SAVE_VERSION: GameState['version'] = 4;
 /** `String.fromCharCode` takes its bytes as arguments, so long arrays are fed to it in pieces. */
 const ENCODE_CHUNK_BYTES = 8192;
 

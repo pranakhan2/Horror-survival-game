@@ -26,7 +26,7 @@ export function createEmptyGameState(
   background: BackgroundId = DEFAULT_BACKGROUND,
 ): GameState {
   return {
-    version: 3,
+    version: 4,
     seed,
     difficulty,
     rngState: new Rng(seed).fork('gameplay').state,
@@ -38,6 +38,7 @@ export function createEmptyGameState(
     nextEntityId: 1,
     interactables: {},
     unlockedBuildings: [],
+    openInnerDoors: [],
     discoveredSites: [],
     fortifications: {},
     explored: new Uint8Array(island.size * island.size),

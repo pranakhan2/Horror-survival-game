@@ -87,6 +87,7 @@ function finishIsland(seed: string, draft: IslandDraft, layout: LayoutResult, rn
     familyHomeBuildingId: layout.familyHomeBuildingId,
     playerStart: layout.playerStart,
     playerCar: layout.playerCar,
+    innerDoors: [],
     ferryBerth: layout.ferryBerth,
     runeOrder: rng.shuffled(Array.from({ length: RUNE_STONE_COUNT }, (_, glyph) => glyph)),
   };

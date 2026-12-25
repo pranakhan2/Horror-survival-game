@@ -340,7 +340,7 @@ export interface InteractableState {
 
 export interface GameState {
   /** Version of this save format; bump when the shape changes. */
-  version: 3;
+  version: 4;
   seed: string;
   /** Chosen by the player; may be changed mid-game. Read its effects with `difficultyOf` (difficulty.ts). */
   difficulty: DifficultyLevel;
@@ -360,6 +360,8 @@ export interface GameState {
   interactables: Record<number, InteractableState>;
   /** Building ids whose locked doors have been opened. */
   unlockedBuildings: number[];
+  /** Ids of inner doors (see `IslandData.innerDoors`) that now stand open. */
+  openInnerDoors: number[];
   /** Site ids the player has found; they appear by name on the map. */
   discoveredSites: number[];
   /** One byte per tile: 1 once the player has seen it. */

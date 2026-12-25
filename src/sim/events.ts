@@ -22,6 +22,8 @@ export interface GameEventMap {
   buildingEntered: { buildingId: number };
   buildingLeft: { buildingId: number };
   doorUnlocked: { buildingId: number };
+  /** An inner door (see `IslandData.innerDoors`) has been opened, by key, tool or the story. */
+  innerDoorOpened: { innerDoorId: number };
   dayBegan: { day: number };
   nightFell: { day: number };
 

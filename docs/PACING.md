@@ -77,3 +77,32 @@ Two tools keep this honest:
 - **Debug mode** (`?debug=1`, or the toggle in Settings) for jumping around a long game.
 - **The autoplayer** (`npm run playthrough`), a headless bot that plays whole games on many
   seeds and reports the real-time length of each act and chapter.
+
+## Measured length, and how the game is deepened
+
+`npm run playthrough` (see `docs/PLAYTHROUGH.md`) measured the first three-act build at about 4 hours
+for a typical player and 7.5 for a thorough one. Chapters took 10 to 35 minutes each. The owner's two
+further requirements: reach the target through things to do, and make each playthrough a new-ish story.
+His own word for the first build was "mechanical over creative": too much of it was visibly assembled
+from a few templates.
+
+The answer to both is the same. Variety comes from **drawing from a deck of authored pieces**, not from
+filling slots in templates. Each piece is written as a one-off, with its own premise, voice and twist;
+the seed chooses which pieces this island gets and binds them to its people and places.
+
+- **The truth of the island varies.** A playthrough fixes a handful of facts the player must work out:
+  who among the survivors betrayed the uncle, who is secretly of the blood, how the uncle spoiled the
+  rite, what the Hierophant wanted, what became of him. Notes, testimony and curios are evidence for
+  this seed's truth. Survivors may be mistaken or lie, in character.
+- **People are cast into roles.** Roles such as the betrayer, the witness, the penitent, the heir and
+  the keeper are dealt to survivors each game; each role is an authored arc with scenes, a secret and
+  more than one outcome. The same doctor is a different person in the next game.
+- **Each chapter has several authored variants**: a different premise, route in, puzzles, guardian and
+  twist for the same location. Four chapters with three variants each is 81 combinations before casting.
+- **Chapter locations are places to explore**: several rooms behind inner doors (`IslandData.innerDoors`),
+  with curios (`DeviceSpot.kind === 'curio'`) that the story gives meaning to per seed.
+- **One-off encounters** are drawn from a deck and never repeat within a game.
+- A chapter aims at about two hours for a typical player: an approach that needs preparing for at the
+  base, three to five rooms, two or three puzzles, a person's scene, a guardian, an aftermath.
+
+Every round is checked with the automated player before it is called done.

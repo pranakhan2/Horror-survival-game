@@ -60,7 +60,7 @@ export function createFixtureIsland(): IslandData {
       ferryDock: 0, village: 1, familyHome: 3, church: 1, cemetery: 1, lighthouse: 1, ritualSite: 2, standingStones: 2, radioTower: 1,
     },
     familyHomeBuildingId: HOME_BUILDING_ID,
-    playerStart: { ...PLAYER_START }, ferryBerth: { x: 20, y: 18, rotation: 0 }, playerCar: { x: 20.5, y: 16.5, rotation: 0 }, runeOrder: [0, 1, 2, 3, 4],
+    playerStart: { ...PLAYER_START }, ferryBerth: { x: 20, y: 18, rotation: 0 }, innerDoors: [], playerCar: { x: 20.5, y: 16.5, rotation: 0 }, runeOrder: [0, 1, 2, 3, 4],
   };
   for (const each of island.buildings) raiseWalls(island, each);
   fillRect(MARSH, (index) => { island.terrain[index] = Terrain.Marsh; });

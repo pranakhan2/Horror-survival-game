@@ -44,7 +44,7 @@ export function makeStoryIsland(seed: string): IslandData {
     landmarks: {
       ferryDock: 0, village: 1, familyHome: 2, church: 3, cemetery: 4, lighthouse: 5, ritualSite: 6, standingStones: 7, radioTower: 8,
     },
-    familyHomeBuildingId: 0, playerStart: { x: 10, y: 50 }, ferryBerth: { x: 6, y: 50, rotation: 0 }, playerCar: { x: 10.5, y: 53.5, rotation: 0 }, runeOrder: [...RUNE_ORDER],
+    familyHomeBuildingId: 0, playerStart: { x: 10, y: 50 }, ferryBerth: { x: 6, y: 50, rotation: 0 }, innerDoors: [], playerCar: { x: 10.5, y: 53.5, rotation: 0 }, runeOrder: [...RUNE_ORDER],
   };
   addBuilding(island, 'family_home', { x: 45, y: 46, w: 10, h: 9 }, siteId('family_home'));
   addBuilding(island, 'shop', { x: 20, y: 46, w: 6, h: 5 }, siteId('village'));

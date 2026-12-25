@@ -95,6 +95,7 @@ export function createFixtureIsland(seed = 'fixture'): IslandData {
     familyHomeBuildingId: 5,
     playerStart: { x: 80, y: 141 },
     ferryBerth: { x: 86, y: 152, rotation: Math.PI },
+    innerDoors: [],
     playerCar: { x: 80.5, y: 147.5, rotation: 0 },
     runeOrder: [0, 1, 2, 3],
   };

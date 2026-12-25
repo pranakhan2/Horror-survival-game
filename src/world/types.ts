@@ -199,9 +199,33 @@ export interface DeviceSpot extends InteractableBase {
     | 'uncle_desk'        // in the family home study; starts the main mystery
     | 'ferry_ramp'        // at the dock; the way off the island
     | 'grave'             // the uncle's grave
-    | 'shrine';           // minor cult shrine; can be cleansed
+    | 'shrine'            // minor cult shrine; can be cleansed
+    | 'curio';            // something to examine or work; what it means is the story's choice for this playthrough
   /** For rune stones: which glyph (0-based) this stone carries. */
   glyph?: number;
+  /** For curios: what the thing is, so that it can be drawn. */
+  look?: CurioLook;
+}
+
+/**
+ * The things world generation scatters as hooks for the story to give meaning to. A curio has
+ * no behaviour of its own: each playthrough the story decides which of them matter and why.
+ */
+export type CurioLook =
+  | 'portrait' | 'mirror' | 'bookshelf' | 'writing_desk' | 'map_table' | 'piano' | 'grandfather_clock'
+  | 'strongbox' | 'loose_boards' | 'trapdoor' | 'lever' | 'machine' | 'ship_wheel' | 'ship_bell'
+  | 'idol' | 'altar_niche' | 'tide_pool' | 'gravestone' | 'well_head' | 'cairn';
+
+/** A door inside a building, dividing it into rooms. Closed doors block movement and sight. */
+export interface InnerDoor {
+  /** Index into `IslandData.innerDoors`. */
+  id: number;
+  buildingId: number;
+  tile: GridPoint;
+  /** Item that unlocks it, or null when it needs no key. */
+  keyItem: ItemId | null;
+  /** True when only the story can open it (a sealed crypt, a door that waits for a rite); no key or tool will. */
+  storyLocked: boolean;
 }
 
 export type Interactable = ContainerSpot | NoteSpot | DeviceSpot;
@@ -278,6 +302,8 @@ export interface IslandData {
   familyHomeBuildingId: number;
   /** Where the player stands after driving off the ferry (on the dock). */
   playerStart: GridPoint;
+  /** Doors inside buildings. Larger buildings, above all the chapter locations, have several rooms. */
+  innerDoors: InnerDoor[];
   /**
    * Where the player's own car stands on the dock, in tile units, and its heading in radians
    * (a multiple of a quarter turn). The car is about 2.6 tiles long and 1 wide; world
