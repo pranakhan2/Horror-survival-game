@@ -211,8 +211,14 @@ float dissolveAmount(vec3 place) {
       vec2 halfSize = (atmosphereCutaway.zw - atmosphereCutaway.xy) * 0.5;
       vec2 towardsEye = -atmosphereViewAway;
       vec2 fromEdge = halfSize - (place.xz - centre) * sign(towardsEye);
-      float eastWestWall = step(fromEdge.x, 1.02) * step(0.3, abs(towardsEye.x));
-      float northSouthWall = step(fromEdge.y, 1.02) * step(0.3, abs(towardsEye.y));
+      // A corner belongs to the wall that stays standing, so a far wall keeps its full length
+      // and is never notched where it meets a wall that has come down.
+      vec2 fromFarEdge = halfSize * 2.0 - fromEdge;
+      vec2 wallComesDown = step(vec2(0.3), abs(towardsEye));
+      vec2 inNearRing = step(fromEdge, vec2(1.02));
+      vec2 clearOfFarRing = step(vec2(1.02), fromFarEdge);
+      float eastWestWall = inNearRing.x * wallComesDown.x * clearOfFarRing.y * max(wallComesDown.y, 1.0 - inNearRing.y);
+      float northSouthWall = inNearRing.y * wallComesDown.y * clearOfFarRing.x * max(wallComesDown.x, 1.0 - inNearRing.x);
       float cutHeight = atmosphereCutawayLevel.x + mix(4.0, ${CUTAWAY_WALL_HEIGHT.toFixed(2)}, atmosphereCutawayLevel.y);
       if (max(eastWestWall, northSouthWall) > 0.5 && place.y > cutHeight) amount = 1.01;
       amount = min(amount, step(cutHeight, place.y) * 1.01);
