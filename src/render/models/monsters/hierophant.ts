@@ -212,6 +212,15 @@ export function poseHierophant(rig: Rig, animation: AnimationName, time: number)
       poseInvocation(rig, time, -0.35);
       poseCongeries(rig, time, { openness: 0.95, frenzy: 1.6, reach: -0.1 });
       break;
+    case 'run':
+      // Nor does it hurry. The distance is simply reconsidered with more force.
+      rig.move(BODY_JOINT, Math.sin(time * 3.4) * 0.05, 0.2 + Math.sin(time * 2.6) * 0.06, 0);
+      rig.turn('robe', 0.3 + Math.sin(time * 5) * 0.05, 0, Math.sin(time * 3.1) * 0.06);
+      rig.turn('torso', 0.26);
+      rig.turn('head', -0.18);
+      poseInvocation(rig, time * 1.6, -0.6);
+      poseCongeries(rig, time, { openness: 1.05, frenzy: 2.4, reach: 0.15 });
+      break;
     case 'attack': {
       const draw = pulse(time, 0, 0.32, 0.5);
       const release = pulse(time, 0.32, 0.55, 0.95);

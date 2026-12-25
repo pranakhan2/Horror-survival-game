@@ -129,6 +129,9 @@ export function poseColour(rig: Rig, animation: AnimationName, time: number): vo
     case 'walk':
       poseColumn(rig, time, { ...CALM, agitation: 0.5, lean: 0.55 + wander(time, 3) * 0.12 });
       break;
+    case 'run':
+      poseColumn(rig, time * 1.5, { ...CALM, width: 0.9, agitation: 0.9, lean: 0.95 + wander(time, 3) * 0.12 });
+      break;
     case 'attack': {
       // It draws in, thin and tall, then leans over what it is about to drain
       const gather = pulse(time, 0, 0.25, 0.42);

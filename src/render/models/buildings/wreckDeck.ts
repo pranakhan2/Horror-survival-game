@@ -57,7 +57,7 @@ function sculptWeatherDeck(sculptor: Sculptor, plan: HullPlan, paint: number): v
   const from = -length / 2 + ROUNDED_LENGTH;
   const to = length / 2 - (isTorn ? TORN_BULKHEAD_INSET : ROUNDED_LENGTH);
   const [rows, columns] = [Math.max(1, Math.round((to - from) / 1.3)), Math.round(beam * 0.6)];
-  const plateColour = (): number => mixColours(DECK_PAINT, RUST, rng.chance(0.25) ? rng.range(0.4, 0.75) : rng.range(0, 0.25));
+  const plateColour = (): number => mixColours(DECK_PAINT, RUST, rng.chance(0.2) ? rng.range(0.3, 0.5) : rng.range(0.05, 0.22));
   const plate = (left: number, right: number, near: number, far: number): void =>
     sculptor.facet([[left, DECK, far], [right, DECK, far], [right, DECK, near], [left, DECK, near]], plateColour(), { mottle: 0.07 });
   for (let row = 0; row < rows; row++) {
@@ -66,6 +66,7 @@ function sculptWeatherDeck(sculptor: Sculptor, plan: HullPlan, paint: number): v
       plate(left, left + (half * 2) / columns - 0.015, from + ((to - from) * row) / rows, from + ((to - from) * (row + 1)) / rows - 0.015);
     }
   }
+  sculptor.sheet([[-half, DECK - 0.012, to], [half, DECK - 0.012, to], [half, DECK - 0.012, from], [-half, DECK - 0.012, from]], PALETTE.monsterDark); // under the seams
   // Rounded ends, as a fan of plates
   for (let index = 0; index + 1 < stations.length; index++) {
     const [a, b] = [stations[index]!.rail, stations[index + 1]!.rail];
@@ -151,8 +152,8 @@ function sculptHatch(sculptor: Sculptor, at: Vec3, [width, length]: Vec2, isOpen
     if (!isOpen) {
       const [near, far] = [-length * 0.5 - 0.06, length * 0.08];
       const reach = width / 2 + 0.07;
-      sculptor.sheet([[-reach, height + 0.06, near], [reach, height + 0.06, near], [reach, height + 0.06, far], [0.15, height + 0.065, far + 0.35], [-reach, height + 0.06, far - 0.2]], PALETTE.canvas);
-      for (const side of [-1, 1]) sculptor.sheet([[side * reach, height + 0.06, near], [side * reach, height + 0.06, far - (side < 0 ? 0.2 : 0)], [side * (reach + 0.05), 0.08, far - 0.5], [side * (reach + 0.04), 0.03, near + 0.1]], shadeColour(PALETTE.canvas, 0.85));
+      sculptor.sheet([[-reach, height + 0.06, near], [reach, height + 0.06, near], [reach, height + 0.06, far], [0.15, height + 0.065, far + 0.35], [-reach, height + 0.06, far - 0.2]], mixColours(PALETTE.canvas, PALETTE.pineDark, 0.45), { mottle: 0.1 });
+      for (const side of [-1, 1]) sculptor.sheet([[side * reach, height + 0.06, near], [side * reach, height + 0.06, far - (side < 0 ? 0.2 : 0)], [side * (reach + 0.05), 0.08, far - 0.5], [side * (reach + 0.04), 0.03, near + 0.1]], mixColours(PALETTE.canvas, PALETTE.pineDark, 0.6));
     }
   });
 }
@@ -263,7 +264,7 @@ function sculptWindlass(sculptor: Sculptor, at: Vec3): void {
 function sculptAnchor(sculptor: Sculptor, plan: HullPlan, side: number): void {
   const iron = mixColours(PALETTE.metalDark, RUST, 0.35);
   // On the shoulder of the bow, facing out and forward
-  sculptor.within({ at: [side * (plan.beam / 2 - 0.62), 1.42, -plan.length / 2 + 0.6], turn: [0, side * 2.3, 0] }, () => {
+  sculptor.within({ at: [side * (plan.beam / 2 - 0.68), 1.42, -plan.length / 2 + 0.68], turn: [0, side * 2.3, 0] }, () => {
     sculptor.tube(0.12, 0.12, 0.04, 8, PALETTE.monsterDark, { at: [0, 0.12, 0.05], turn: [Math.PI / 2, 0, 0] });
     sculptor.box([0.07, 0.42, 0.07], iron, { at: [0, -0.3, 0.12], ...GLOSS });
     sculptor.box([0.34, 0.1, 0.12], iron, { at: [0, -0.36, 0.12], ...GLOSS });

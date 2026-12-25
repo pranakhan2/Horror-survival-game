@@ -142,8 +142,14 @@ function poseProtoplasm(rig: Rig, time: number, mood: Mood): void {
   });
 }
 
+/** A flood in more of a hurry. */
+const RUN_PACE = 1.6;
+
 export function poseShoggothSpawn(rig: Rig, animation: AnimationName, time: number): void {
   switch (animation) {
+    case 'run':
+      poseShoggothSpawn(rig, 'walk', time * RUN_PACE);
+      break;
     case 'idle':
       poseProtoplasm(rig, time, MOODS.idle);
       break;

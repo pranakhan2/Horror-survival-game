@@ -146,8 +146,14 @@ function extendLegs(rig: Rig, amount: number): void {
   }
 }
 
+/** Bounds as it does when walking, only faster. */
+const RUN_PACE = 1.35;
+
 export function poseDeepOne(rig: Rig, animation: AnimationName, time: number): void {
   switch (animation) {
+    case 'run':
+      poseDeepOne(rig, 'walk', time * RUN_PACE);
+      break;
     case 'idle': {
       const breath = Math.sin(time * 1.3);
       rig.scale('torso', 1 + breath * 0.02, 1 + breath * 0.01, 1 + breath * 0.035);

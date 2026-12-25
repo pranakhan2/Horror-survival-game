@@ -97,6 +97,27 @@ function sculptSkull(sculptor: Sculptor): void {
 }
 
 const LOPE_SECONDS = 0.5;
+const GALLOP_SECONDS = 0.38;
+
+/** Flat out, belly low: gathered into a knot, then stretched to its whole length with nothing touching the ground. */
+function poseGallop(rig: Rig, time: number): void {
+  const phase = (time / GALLOP_SECONDS) * Math.PI * 2;
+  const gather = Math.sin(phase);
+  rig.move(BODY_JOINT, 0, 0.05 + Math.sin(phase + 0.9) * 0.085, gather * 0.08);
+  rig.turn(BODY_JOINT, Math.cos(phase) * 0.22);
+  rig.turn('torso', 0.2 - gather * 0.26, 0, Math.sin(phase * 0.5) * 0.05);
+  rig.turn('head', -0.08 - Math.cos(phase) * 0.24 + gather * 0.14);
+  rig.turn('jaw', 0.4 + gather * 0.16);
+  SIDES.forEach(([side], index) => {
+    const lag = index * 0.4;
+    const reach = Math.sin(phase - lag);
+    rig.turn(`${side}UpperArm`, -reach * 1.0 - 0.08);
+    rig.turn(`${side}Forearm`, -Math.max(0, Math.cos(phase - lag)) * 1.0);
+    rig.turn(`${side}Thigh`, reach * 1.0 + 0.08);
+    rig.turn(`${side}Shin`, Math.max(0, -Math.cos(phase - lag)) * 0.75 - reach * 0.5);
+    rig.turn(`${side}Hoof`, reach * 0.45);
+  });
+}
 
 export function poseGhoul(rig: Rig, animation: AnimationName, time: number): void {
   switch (animation) {
@@ -130,6 +151,9 @@ export function poseGhoul(rig: Rig, animation: AnimationName, time: number): voi
       });
       break;
     }
+    case 'run':
+      poseGallop(rig, time);
+      break;
     case 'attack': {
       const rear = pulse(time, 0, 0.17, 0.28);
       const lunge = pulse(time, 0.17, 0.3, 0.5);

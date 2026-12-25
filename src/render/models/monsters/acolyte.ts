@@ -114,8 +114,14 @@ function brokenRhythm(time: number, beatSeconds: number): number {
   return (beat + easeBetween(within, 0, 0.45)) * beatSeconds;
 }
 
+/** The same broken stride with more frames missing. */
+const RUN_PACE = 1.6;
+
 export function poseAcolyte(rig: Rig, animation: AnimationName, time: number): void {
   switch (animation) {
+    case 'run':
+      poseAcolyte(rig, 'walk', time * RUN_PACE);
+      break;
     case 'idle': {
       const held = brokenRhythm(time, 0.7);
       const chant = Math.sin(time * 2.4);

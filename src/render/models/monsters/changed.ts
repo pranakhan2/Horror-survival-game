@@ -8,7 +8,7 @@ import type { AnimationName } from '../../api';
 import { PALETTE } from '../../palette';
 import { mixColours, shadeColour, type Sculptor, type Vec3 } from '../geometry';
 import { loft, round, wrap, type Form, type Section } from '../humans/form';
-import { poseBipedWalk, poseCollapse, poseCrouch } from '../humans';
+import { poseBipedRun, poseBipedWalk, poseCollapse, poseCrouch } from '../humans';
 import { BODY_JOINT, easeBetween, pulse, RigTemplate, wander, type Rig } from '../rig';
 
 interface ChangedLook {
@@ -182,6 +182,7 @@ function sculptFlatFoot(sculptor: Sculptor, at: Vec3): void {
 
 /** Slow, uneven: the left leg steps and the right is dragged after it. */
 const SHUFFLE_SECONDS = 1.25;
+const STAGGER_SECONDS = 0.74;
 
 export function poseChanged(rig: Rig, animation: AnimationName, time: number): void {
   switch (animation) {
@@ -208,6 +209,18 @@ export function poseChanged(rig: Rig, animation: AnimationName, time: number): v
       rig.turn('head', 0.05, 0, Math.sin(phase - 0.8) * -0.34);
       rig.turn('leftUpperArm', -0.55);
       rig.turn('rightUpperArm', -0.2);
+      break;
+    }
+    case 'run': {
+      // Something of how it used to run comes back to it, all down one side
+      const phase = (time / STAGGER_SECONDS) * Math.PI * 2;
+      poseBipedRun(rig, time, { cycleSeconds: STAGGER_SECONDS, legSwing: 0.6, armSwing: 0.25, lean: 0.34, flight: 0.03 });
+      rig.turn('torso', Math.sin(phase * 2) * 0.05, 0, Math.sin(phase) * 0.22);
+      rig.turn('head', 0.05, 0, Math.sin(phase - 0.8) * -0.36);
+      for (const [side] of SIDES) {
+        rig.turn(`${side}UpperArm`, -0.75);
+        rig.turn(`${side}Forearm`, 0.45);
+      }
       break;
     }
     case 'attack': {

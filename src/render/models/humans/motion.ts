@@ -53,6 +53,65 @@ export function poseBipedWalk(rig: Rig, time: number, gait: GaitStyle): void {
   rig.turn('head', -0.05, Math.sin(phase) * -0.12 * gait.sway, 0);
 }
 
+export interface RunStyle {
+  /** Two strides. */
+  cycleSeconds: number;
+  /** How far the thighs are thrown forward and back, in radians either way. */
+  legSwing: number;
+  armSwing: number;
+  /** Forward lean of the whole body, in radians. */
+  lean: number;
+  /** Height gained while both feet are off the ground, in tiles. */
+  flight: number;
+}
+
+/** Long, hurried strides that throw him about: a man in his good shoes, not an athlete. */
+const HUMAN_RUN: RunStyle = { cycleSeconds: 0.62, legSwing: 0.82, armSwing: 0.8, lean: 0.24, flight: 0.075 };
+const WOMANS_RUN: RunStyle = { ...HUMAN_RUN, cycleSeconds: 0.58, legSwing: 0.74, armSwing: 0.66 };
+const ELDERLY_RUN: RunStyle = { cycleSeconds: 0.54, legSwing: 0.52, armSwing: 0.42, lean: 0.16, flight: 0.03 };
+/** The forearms are carried folded up, not hanging as they do in a walk. */
+const RUNNING_ELBOW = -1.25;
+
+/** Both feet leave the ground between one step and the next; time 0 is the same moment of the stride as in the walk. */
+export function poseBipedRun(rig: Rig, time: number, run: RunStyle): void {
+  const phase = (time / run.cycleSeconds) * TAU;
+  let longestReach = 0;
+  for (const [side, sign] of SIDES) {
+    const swing = Math.sin(phase) * sign; // 1 with this knee furthest forward
+    const recovery = Math.max(0, Math.cos(phase) * sign); // coming through beneath him, folded up
+    const push = Math.max(0, -swing);
+    const thigh = -swing * run.legSwing - 0.2 - recovery * 0.35;
+    const shin = 0.2 + recovery * (0.75 + run.legSwing) + push * 0.42 + Math.max(0, swing) * 0.3;
+    rig.turn(`${side}Thigh`, thigh);
+    rig.turn(`${side}Shin`, shin);
+    rig.turn(`${side}Foot`, -(thigh + shin) * 0.75 + push * 0.75 + recovery * 0.35 - Math.max(0, swing) * 0.12);
+    longestReach = Math.max(longestReach, legReach(thigh, shin));
+    // Coat tails stream out behind, and flap at every footfall
+    rig.turn(`${side}Skirt`, 0.42 + thigh * 0.4 + Math.sin(phase * 2 - 1.2 + sign * 0.5) * 0.16, 0, sign * (0.06 + Math.sin(phase * 2 + sign) * 0.03));
+    rig.turn(`${side}UpperArm`, swing * run.armSwing + 0.12, 0, sign * 0.12);
+    rig.turn(`${side}Forearm`, RUNNING_ELBOW * (0.45 + run.armSwing * 0.55) - Math.max(0, -swing) * 0.4, 0, sign * -0.18);
+  }
+  // Lowest as the weight comes down on a leg, highest with the legs at full stretch
+  const height = Math.sin(phase) ** 2 * run.flight - (1 - Math.sin(phase) ** 2) * 0.012;
+  rig.move(BODY_JOINT, Math.cos(phase) * 0.014, (longestReach - THIGH_LENGTH - SHIN_LENGTH) * 0.85 + height, 0);
+  rig.turn('hips', run.lean * 0.35, Math.sin(phase) * -0.2, Math.cos(phase) * 0.06);
+  rig.turn('torso', run.lean + Math.sin(phase * 2 + 0.6) * 0.05, Math.sin(phase) * 0.42, Math.cos(phase) * -0.08);
+  // Head up, eyes ahead, whatever the shoulders are doing
+  rig.turn('head', -run.lean * 1.35, Math.sin(phase) * -0.2, 0);
+}
+
+/** Seconds between one look back and the next while running. */
+const LOOK_BACK_SECONDS = 3.4;
+
+/** Now and then the fugitive has to know how close it is. The first look comes soon. */
+function lookBack(rig: Rig, time: number): void {
+  const moment = time % LOOK_BACK_SECONDS;
+  const side = Math.floor(time / LOOK_BACK_SECONDS) % 2 === 0 ? 1 : -1;
+  const look = pulse(moment, 1.1, 1.4, 2.05) * side;
+  rig.turn('torso', 0, look * 0.4, 0);
+  rig.turn('head', Math.abs(look) * 0.1, look * 1.0, look * -0.1);
+}
+
 /** Folds the legs so the hips sink by a natural amount; 0 stands, 1 is a deep crouch. */
 export function poseCrouch(rig: Rig, depth: number): void {
   const bend = depth * 1.25;
@@ -108,6 +167,11 @@ export function poseHuman(rig: Rig, animation: AnimationName, time: number, bear
     case 'walk':
       poseBipedWalk(rig, time, bearing.isElderly ? ELDERLY_GAIT : bearing.isWoman ? WOMANS_GAIT : HUMAN_GAIT);
       break;
+    case 'run':
+      poseBipedRun(rig, time, bearing.isElderly ? ELDERLY_RUN : bearing.isWoman ? WOMANS_RUN : HUMAN_RUN);
+      lookBack(rig, time);
+      if (held.carriesLight) swingLight(rig, time, held.lightKind === 'lantern');
+      return;
     case 'attack':
       if (held.attackStyle === 'firearm') poseShot(rig, time);
       else poseSwing(rig, time);
@@ -159,6 +223,17 @@ function raiseLight(rig: Rig, time: number, isLantern: boolean): void {
   rig.turn('rightHand', isLantern ? 0.1 : 0.05, 0, 0);
   if (isLantern) rig.turn('held_light', 1.4 + Math.sin(time * 5) * 0.07, 0, Math.sin(time * 3.7) * 0.05);
   else rig.turn('held_light', wander(time * 1.3, 3) * 0.05, wander(time, 6) * 0.05, 0);
+}
+
+/** No time to hold it steady now: it is thrust out ahead and goes where the arm goes. */
+function swingLight(rig: Rig, time: number, isLantern: boolean): void {
+  const phase = (time / HUMAN_RUN.cycleSeconds) * TAU;
+  const jolt = Math.sin(phase * 2 + 0.6);
+  rig.steady('rightUpperArm', (isLantern ? -0.8 : -0.5) + Math.sin(phase) * 0.22, 0, -0.24, 0.8);
+  rig.steady('rightForearm', (isLantern ? -0.7 : -0.95) + jolt * 0.16, 0, 0, 0.8);
+  rig.turn('rightHand', 0.1, 0, 0);
+  if (isLantern) rig.turn('held_light', 1.4 + jolt * 0.38, 0, Math.sin(phase + 0.8) * 0.32);
+  else rig.turn('held_light', jolt * 0.2, Math.sin(phase) * 0.26, 0);
 }
 
 /** Right arm back over the shoulder, a step in, and the whole body behind the blow. */
