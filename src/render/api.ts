@@ -28,7 +28,7 @@ import type { Building, ContainerKind, CurioLook, DeviceSpot, PropKind } from '.
 // ---------------------------------------------------------------------------
 
 /** What a creature is doing, for animation. */
-export type AnimationName = 'idle' | 'walk' | 'attack' | 'hurt' | 'die' | 'dormant';
+export type AnimationName = 'idle' | 'walk' | 'run' | 'attack' | 'hurt' | 'die' | 'dormant';
 
 /** A creature model that can pose itself. */
 export interface AnimatedModel {

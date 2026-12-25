@@ -82,7 +82,8 @@ export interface Site {
 
 export type BuildingKind =
   | 'house' | 'family_home' | 'shop' | 'tavern' | 'church' | 'lighthouse'
-  | 'barn' | 'shed' | 'cabin' | 'boathouse' | 'radio_station' | 'ferry_office' | 'crypt' | 'ruin';
+  | 'barn' | 'shed' | 'cabin' | 'boathouse' | 'radio_station' | 'ferry_office' | 'crypt' | 'ruin'
+  | 'ship_hull'; // the wreck: a steel hull lying on the shore, entered through a breach; drawn as a ship, not a house
 
 /**
  * A building occupies `footprint` on the grid. Its outer ring of tiles is wall

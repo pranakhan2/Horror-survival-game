@@ -186,14 +186,18 @@ function drawRooms(pen: CanvasRenderingContext2D, island: IslandData): void {
       return island.terrain[index] === Terrain.Floor && (island.opaque[index] === 1 || doorTiles.has(index));
     };
     const [right, bottom] = [footprint.x + footprint.w - 1, footprint.y + footprint.h - 1];
-    const isSolid = (x: number, y: number): boolean => x === footprint.x || y === footprint.y || x === right || y === bottom || isInnerWall(x, y);
+    /** How far a wall runs from the middle of its tile towards a neighbour: on to the outer wall's line, half way to another inner wall, or not at all. */
+    const reach = (x: number, y: number): number => {
+      if (x === footprint.x || y === footprint.y || x === right || y === bottom) return 1.5;
+      return isInnerWall(x, y) ? 0.5 : 0;
+    };
     for (let y = footprint.y + 1; y < bottom; y++) {
       for (let x = footprint.x + 1; x < right; x++) {
         if (!isInnerWall(x, y)) continue;
         for (const [stepX, stepY] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-          if (!isSolid(x + stepX, y + stepY)) continue;
+          const length = reach(x + stepX, y + stepY);
           pen.moveTo(x + 0.5, y + 0.5);
-          pen.lineTo(x + 0.5 + stepX * 0.5, y + 0.5 + stepY * 0.5);
+          pen.lineTo(x + 0.5 + stepX * length, y + 0.5 + stepY * length);
         }
       }
     }

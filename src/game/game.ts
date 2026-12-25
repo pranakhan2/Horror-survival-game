@@ -15,7 +15,7 @@ import type { SimContext, SimSystem } from '../sim/context';
 import { DEFAULT_DIFFICULTY, DifficultyLevel } from '../sim/difficulty';
 import type { GameEventMap } from '../sim/events';
 import {
-  createEmptyGameState, deserialiseGameState, gameplaySystem, isPlayerTurn, playerLightRadius,
+  createEmptyGameState, deserialiseGameState, gameplaySystem, isPlayerRunning, isPlayerTurn, playerLightRadius,
   serialiseGameState, stepCombat,
 } from '../sim/gameplay';
 import { omenSystem } from '../sim/omens';
@@ -147,6 +147,13 @@ export class Game {
     return { x: mover.tile.x + 0.5 + towardsX, y: mover.tile.y + 0.5 + towardsY };
   }
 
+  /** The player's pose: he runs only while he has something to run from and somewhere to go. */
+  private playerAnimation(): AnimationName {
+    const { player } = this.state;
+    const animation = this.animationFor('player', player);
+    return animation === 'walk' && isPlayerRunning(this.context) ? 'run' : animation;
+  }
+
   private animationFor(key: string, mover: Mover, resting: AnimationName = 'idle'): AnimationName {
     const oneShot = this.oneShotAnimations.get(key);
     if (oneShot && oneShot.endsAt > this.elapsedSeconds) return oneShot.animation;
@@ -165,7 +172,7 @@ export class Game {
       model: { type: 'player' },
       ...Game.positionOf(player),
       facing: player.facing,
-      animation: this.animationFor('player', player),
+      animation: this.playerAnimation(),
       carriesLight: playerLightRadius(this.state) > 0,
       ghostly: false,
     }];

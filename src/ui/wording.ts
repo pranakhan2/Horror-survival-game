@@ -28,7 +28,7 @@ export const CURIO_NAMES: Record<CurioLook, string> = {
 export const BUILDING_NAMES: Record<BuildingKind, string> = {
   house: 'House', family_home: 'The family home', shop: 'General store', tavern: 'Tavern', church: 'Church', lighthouse: 'Lighthouse',
   barn: 'Barn', shed: 'Shed', cabin: 'Cabin', boathouse: 'Boathouse', radio_station: 'Radio station', ferry_office: 'Ferry office',
-  crypt: 'Crypt', ruin: 'Ruin',
+  crypt: 'Crypt', ruin: 'Ruin', ship_hull: 'The wreck',
 };
 
 export const PROFESSION_NAMES: Record<SurvivorProfession, string> = {
