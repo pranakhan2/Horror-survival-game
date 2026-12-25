@@ -1,10 +1,12 @@
 /** The parts of the interface that are plain functions: words, times, seeds and choices of what to show. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ITEMS } from '../src/content/items';
+import { dressScene } from '../src/app/sceneDressing';
 import { FrameMeter } from '../src/app/frameMeter';
 import { SLOT_COUNT, clearSlot, listSlots, readSlot, renameSlot, storeInSlot } from '../src/app/saveSlots';
 import { suggestSeed, tidySeed } from '../src/app/seedNames';
 import type { Game } from '../src/game/game';
+import type { WorldView } from '../src/render/api';
 import { effectInWords, lightStatus, useAndTell } from '../src/ui/itemActions';
 import { quickUseItems } from '../src/ui/quickUse';
 import { skyProgress } from '../src/ui/hud/clock';
@@ -176,5 +178,16 @@ describe('inner doors in words', () => {
     placePlayer(game, INNER_DOOR.x, INNER_DOOR.y + 8);
     expect(shutDoorInWords(game.context, INNER_DOOR)).toBeNull();
     expect(isDoorRefusal(game.context, 'The door is locked.')).toBe(false);
+  });
+});
+
+describe('a view that has just been built', () => {
+  it('shows every inner door that the saved game had open', () => {
+    const { context } = createTestGame('doors', createTwoRoomIsland({}));
+    context.state.openInnerDoors.push(0);
+    const setInnerDoorOpen = vi.fn();
+    const view = new Proxy({}, { get: (_, name) => (name === 'setInnerDoorOpen' ? setInnerDoorOpen : () => undefined) }) as WorldView;
+    dressScene(view, { state: context.state, island: context.island } as Game);
+    expect(setInnerDoorOpen.mock.calls).toEqual([[0]]);
   });
 });

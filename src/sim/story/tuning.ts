@@ -28,7 +28,9 @@ export const WARM_TRUST = 40;
 export const MISSING_REVEAL_DISTANCE = 9;
 
 // --- Survivor movement (tiles, tiles per second, seconds) -------------------
-export const SURVIVOR_WALK_SPEED = 3.4;
+export const SURVIVOR_WALK_SPEED = 2.2;
+/** What a follower manages while the player runs for his life; a little over his own pace, so as not to be left behind. */
+export const FOLLOWER_RUN_SPEED = 3.4;
 export const SURVIVOR_IDLE_SPEED = 1.1;
 export const FOLLOW_DISTANCE = 2;
 export const FOLLOWER_CATCH_UP_DISTANCE = 25;

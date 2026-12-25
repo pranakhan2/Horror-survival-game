@@ -46,11 +46,16 @@ export function createJournalSheet(ui: UiContext, firstTab: JournalTab = 'quests
   const hasNews = (which: Exclude<UsualTab, 'quests'>): boolean =>
     entriesFor(which).some((entry) => ui.readingMarks.isUnread(journalEntryKey(entry)));
 
-  const drawTabs = (): void => fillWith(toolbar, tabRow<JournalTab>([
+  const createTabs = (): HTMLElement => tabRow<JournalTab>([
     { id: 'quests', label: 'Quests' }, { id: 'pages', label: 'Notes & Lore', hasNews: hasNews('pages') },
     { id: 'people', label: 'People', hasNews: hasNews('people') }, { id: 'bestiary', label: 'Bestiary', hasNews: hasNews('bestiary') },
     ...[...storyTabs].map(([id, storyTab]) => ({ id, label: storyTab.label, hasNews: hasUnreadStoryEntries(ui, storyTab) })),
-  ], tab, (id) => { tab = id; drawPage(); }));
+  ], tab, (id) => { tab = id; drawPage(); });
+  const drawTabs = (): void => {
+    fillWith(toolbar, createTabs());
+    // On a phone the row is longer than the screen, and drawing it again would put it back to the start.
+    toolbar.querySelector('.tab.is-selected')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  };
 
   const entryToIndex = (entry: JournalEntry): IndexEntry => ({
     key: journalEntryKey(entry), title: entry.title, subtitle: dayAndTime(entry.minute),

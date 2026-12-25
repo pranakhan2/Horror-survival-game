@@ -36,6 +36,7 @@ const DARK_LAMP_COLOUR: Colour = [120, 90, 20];
 const VEHICLE_KINDS: ReadonlySet<PropKind> = new Set(['wrecked_car', 'abandoned_truck']);
 const VEHICLE_COLOUR: Colour = [40, 60, 110];
 const WALL_COLOUR: Colour = [84, 34, 30];
+const HULL_COLOUR: Colour = [52, 70, 92];
 const INNER_WALL_COLOUR: Colour = [150, 84, 66];
 const DOOR_COLOUR: Colour = [250, 160, 60];
 const ORDINARY_INNER_DOOR_COLOUR: Colour = [120, 220, 110];
@@ -117,7 +118,9 @@ function interactableColour(spot: Interactable): Colour {
 function shadedTerrain(island: IslandData, x: number, y: number): Colour {
   const tile = y * island.size + x;
   const terrain: Terrain = island.terrain[tile]!;
-  if (island.buildingAt[tile] !== -1 && terrain !== Terrain.Floor) return WALL_COLOUR;
+  if (island.buildingAt[tile] !== -1 && terrain !== Terrain.Floor) {
+    return island.buildings[island.buildingAt[tile]!]!.kind === 'ship_hull' ? HULL_COLOUR : WALL_COLOUR;
+  }
   if (isInnerWall(island, tile)) return INNER_WALL_COLOUR;
   const height = island.elevation[tile]!;
   const uphillNeighbour = island.elevation[Math.max(0, y - 1) * island.size + Math.max(0, x - 1)]!;

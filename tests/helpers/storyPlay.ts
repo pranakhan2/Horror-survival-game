@@ -2,10 +2,10 @@
  * An honest, tireless player for the story tests: goes where the journal says and does
  * what it asks, using only what ordinary play allows. It counts the steps it is sent.
  */
-import { distance, GridPoint } from '../../src/core/grid';
+import { distance, GridPoint, inBounds, NEIGHBOUR_STEPS, tileIndex } from '../../src/core/grid';
 import type { ItemId, StructureKind } from '../../src/content/ids';
 import { STRUCTURES } from '../../src/content/structures';
-import { findSurvivor, findWalkingPath } from '../../src/sim/queries';
+import { findSurvivor, findWalkingPath, isInnerDoorOpen } from '../../src/sim/queries';
 import type { Condition } from '../../src/content/story/sceneTypes';
 import { openLockedRoom } from '../../src/sim/story/cellar';
 import { openClaim, solutionOf } from '../../src/sim/story/chapters/examine';
@@ -60,10 +60,11 @@ export function playToTheSeal(game: StoryGame): PlayReport {
 }
 
 /** Plays one quest from wherever it stands to its end. */
-export function playQuest(game: StoryGame, quest: QuestState): void {
+export function playQuest(game: StoryGame, quest: QuestState, beforeStep: (step: QuestObjective) => void = () => {}): void {
   for (let turn = 0; turn < MOST_TURNS && quest.status === 'active' && !game.state.ending; turn++) {
     settleEncounter(game);
     const step = currentObjective(quest)!;
+    beforeStep(step);
     const before = JSON.stringify(quest.objectives);
     doStep(game, quest, step);
     storySystem.update!(game.ctx, 0.1);
@@ -121,11 +122,52 @@ function doStep(game: StoryGame, quest: QuestState, step: QuestObjective): void 
   }
 }
 
+/**
+ * Whether a person on foot could get from the landing to beside a thing just now. Room doors can be
+ * opened; locked ones, of houses and of rooms, only with the key (he has that of his uncle's
+ * house from the first); the story's only once the story has.
+ */
+export function canWalkTo(game: StoryGame, target: GridPoint): boolean {
+  const { state, ctx: { island } } = game;
+  const owns = (key: ItemId | null): boolean => key === null || key === 'family_home_key' || [...state.player.inventory, ...state.base.stash].some(({ item }) => item === key);
+  const at = ({ x, y }: GridPoint): number => tileIndex(island.size, x, y);
+  const shut = new Set([
+    ...island.innerDoors.filter((door) => !isInnerDoorOpen(state, door.id) && (door.storyLocked || !owns(door.keyItem))).map(({ tile }) => at(tile)),
+    ...island.buildings.filter((building) => !state.unlockedBuildings.includes(building.id) && !owns(building.keyItem)).map(({ door }) => at(door)),
+  ]);
+  const seen = new Set<number>([at(island.playerStart)]);
+  const queue = [island.playerStart];
+  for (const tile of queue) {
+    for (const step of NEIGHBOUR_STEPS.slice(0, 4)) {
+      const beside = { x: tile.x + step.x, y: tile.y + step.y };
+      if (!inBounds(island.size, beside.x, beside.y) || seen.has(at(beside)) || island.blocked[at(beside)] === 1 || shut.has(at(beside))) continue;
+      seen.add(at(beside));
+      queue.push(beside);
+    }
+  }
+  return seen.has(at(target)) || NEIGHBOUR_STEPS.some((step) => seen.has(at({ x: target.x + step.x, y: target.y + step.y })));
+}
+
+/** Where a step of a quest is to be done, if it is any one spot. */
+export function spotOf(game: StoryGame, step: QuestObjective): GridPoint | null {
+  const { island } = game.ctx;
+  const target = step.targetId ?? -1;
+  switch (step.kind) {
+    case 'talk_to': return findSurvivor(game.state, target)!.tile;
+    case 'use_device': case 'search_container': return island.interactables[target]?.tile ?? null;
+    case 'acquire_item': return step.item?.endsWith('_key') && !game.state.player.inventory.some(({ item }) => item === step.item) ? holderOf(game, step.item)?.tile ?? null : null;
+    default: return null;
+  }
+}
+
+function holderOf(game: StoryGame, item: ItemId): ContainerSpot | undefined {
+  return game.ctx.island.interactables.find((spot): spot is ContainerSpot => spot.type === 'container' && !game.state.interactables[spot.id]?.opened
+    && (spot.guaranteed.some((stack) => stack.item === item) || String(game.state.flags[flagFor.stowed(spot.id)] ?? '').includes(`${item}:`)));
+}
+
 /** Fetches a thing from where the island is sure to hold it, or failing that has it come up in the ordinary course of searching. */
 function findItem(game: StoryGame, item: ItemId, count: number): void {
-  const { island } = game.ctx;
-  const holder = island.interactables.find((spot): spot is ContainerSpot => spot.type === 'container' && !game.state.interactables[spot.id]?.opened
-    && (spot.guaranteed.some((stack) => stack.item === item) || String(game.state.flags[flagFor.stowed(spot.id)] ?? '').includes(`${item}:`)));
+  const holder = holderOf(game, item);
   if (holder) return search(game, holder.id);
   if (item.endsWith('_key') || item === 'journal_page') throw new Error(`There is no ${item} on the island`);
   give(game, { item, quantity: count });

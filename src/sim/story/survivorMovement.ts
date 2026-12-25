@@ -5,11 +5,12 @@
 import { GridPoint, NEIGHBOUR_STEPS, distance, facingAngle, sameTile, tileIndex } from '../../core/grid';
 import { TERRAIN_MOVE_COST } from '../../world/types';
 import type { SimContext } from '../context';
+import { isPlayerRunning } from '../gameplay';
 import { findWalkingPath, isWalkable, nearestFreeTile, occupantOf } from '../queries';
 import type { SurvivorState } from '../types';
 import { distanceFromHome, familyHome } from './places';
 import {
-  FOLLOWER_CATCH_UP_DISTANCE, FOLLOW_DISTANCE, IDLE_SHUFFLE_SECONDS, OUT_OF_SIGHT_DISTANCE, REPATH_SECONDS,
+  FOLLOWER_CATCH_UP_DISTANCE, FOLLOWER_RUN_SPEED, FOLLOW_DISTANCE, IDLE_SHUFFLE_SECONDS, OUT_OF_SIGHT_DISTANCE, REPATH_SECONDS,
   SURVIVOR_IDLE_SPEED, SURVIVOR_WALK_SPEED, YARD_RADIUS,
 } from './tuning';
 
@@ -43,7 +44,7 @@ function moveFollower(ctx: SimContext, survivor: SurvivorState, seconds: number)
     setPath(survivor, findWalkingPath(ctx, survivor.tile, player.tile, { stopWithin: 1 }));
   }
   if (survivor.path.length === 0) survivor.facing = facingAngle(survivor.tile, player.tile);
-  walk(ctx, survivor, seconds, SURVIVOR_WALK_SPEED);
+  walk(ctx, survivor, seconds, isPlayerRunning(ctx) ? FOLLOWER_RUN_SPEED : SURVIVOR_WALK_SPEED);
 }
 
 function moveResident(ctx: SimContext, survivor: SurvivorState, seconds: number): void {

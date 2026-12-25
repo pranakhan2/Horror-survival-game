@@ -13,13 +13,11 @@ import { asTold } from '../src/sim/story/chapters/puzzles';
 import { chapterQuest } from '../src/sim/story/chapters/progress';
 import { startRadioQuest } from '../src/sim/story/ferry';
 import { currentStepId, questTrack } from '../src/sim/story/quests/engine';
-import { doorsBefore } from '../src/sim/story/rooms';
-import { isInnerDoorOpen } from '../src/sim/queries';
 import type { QuestState } from '../src/sim/types';
 import type { DeviceSpot, IslandData } from '../src/world/types';
 import { generateIsland } from '../src/worldgen/index';
 import { allWriting, brokenLines, enterHome, give, makeStoryIsland, startStoryGameOn, StoryGame, useThing } from './helpers/storyIsland';
-import { arrange, playQuest, skipFirstFight } from './helpers/storyPlay';
+import { arrange, canWalkTo, playQuest, skipFirstFight, spotOf } from './helpers/storyPlay';
 
 /** Begins a telling at its own chapter, as a player would find it. */
 function begin(variant: ChapterVariant, island: IslandData, seed: string): { game: StoryGame; quest: QuestState } {
@@ -35,20 +33,14 @@ function begin(variant: ChapterVariant, island: IslandData, seed: string): { gam
   return { game, quest: chapterQuest(game.ctx, variant.chapter)! };
 }
 
-/** Whatever has to be got at next must not lie behind a door that is still shut. */
-function expectWayOpen(game: StoryGame, quest: QuestState): void {
-  const target = game.ctx.island.interactables[currentObjective(quest)?.targetId ?? -1];
-  if (!target || !['use_device', 'search_container'].includes(currentObjective(quest)!.kind)) return;
-  const shut = doorsBefore(game.ctx.island, target).filter(({ id }) => !isInnerDoorOpen(game.ctx.state, id));
-  expect(shut, currentObjective(quest)!.description).toEqual([]);
-}
-
-function playThrough(variant: ChapterVariant, island: IslandData, seed: string, guardianWay?: 'spare'): StoryGame {
+function playThrough(variant: ChapterVariant, island: IslandData, seed: string, guardianWay?: 'spare', onFoot = false): StoryGame {
   const { game, quest } = begin(variant, island, seed);
   game.guardianWay = guardianWay;
   const steps = quest.objectives.length;
-  game.ctx.events.on('questAdvanced', () => { if (quest.status === 'active') expectWayOpen(game, quest); });
-  playQuest(game, quest);
+  playQuest(game, quest, (step) => {
+    const spot = spotOf(game, step);
+    if (spot && onFoot) expect(canWalkTo(game, spot), `${seed}: ${step.description}`).toBe(true);
+  });
   expect(steps, `${variant.id} is long enough`).toBeGreaterThanOrEqual(7);
   expect(brokenLines(allWriting(game)), variant.id).toEqual([]);
   return game;
@@ -62,8 +54,8 @@ describe('every telling', () => {
     }
   });
 
-  it.each(VARIANTS.map((variant) => [variant.id, variant] as const))('%s can be played on generated islands, through doors that open in time', (_, variant) => {
-    for (const seed of ['rooms-1', 'rooms-2', 'rooms-3']) playThrough(variant, islandFor(seed), seed);
+  it.each(VARIANTS.map((variant) => [variant.id, variant] as const))('%s can be walked by a person on generated islands, through doors that open in time', (_, variant) => {
+    for (const seed of ['rooms-1', 'rooms-2', 'rooms-3', 'rooms-4', 'rooms-5', 'rooms-6']) playThrough(variant, islandFor(seed), seed, undefined, true);
   }, 60_000);
 
   it.each(VARIANTS.map((variant) => [variant.id, variant] as const))('%s finds a curio of its own for every step that wants one', (_, variant) => {

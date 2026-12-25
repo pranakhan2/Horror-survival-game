@@ -5,7 +5,7 @@
  * from island to island.
  */
 import { DIRECTION_VECTORS, Direction, GridPoint, Rect, distance } from '../core/grid';
-import { Building, BuildingKind, Terrain } from '../world/types';
+import { Building, Terrain } from '../world/types';
 import {
   doorstep, footprintAround, footprintAt, hasRoomFor, plannedRequest, raiseBuilding, stepFrom,
 } from './buildings';
@@ -28,8 +28,6 @@ const CRYPT_UNDER_CHAPEL_CHANCE = 0.65;
 const CEMETERY_LENGTH = 25;
 const CEMETERY_BREADTH = 15;
 
-/** The hull is drawn as a long timber building until there is a kind of building for ships. */
-const HULL_KIND: BuildingKind = 'boathouse';
 const BROKEN_HULL_CHANCE = 0.4;
 /** Open sand between the halves of a broken hull, and how far they may have slewed apart sideways. */
 const BREAK_LENGTH = 3;
@@ -142,7 +140,7 @@ export function layOutShipwreck(context: LayoutContext): boolean {
 function beachWholeHull(context: LayoutContext): Building | null {
   const { draft, site, rng } = context;
   for (const plan of rng.shuffled(WHOLE_HULLS)) {
-    const request = plannedRequest(rng, plan, { kind: HULL_KIND, siteId: site.id });
+    const request = plannedRequest(rng, plan, { kind: 'ship_hull', siteId: site.id });
     const lie = findLie(context, (centre, facing) => {
       const footprint = footprintAround(request, facing, centre);
       return hasRoomFor(draft, footprint) ? [footprint] : null;
@@ -155,8 +153,8 @@ function beachWholeHull(context: LayoutContext): Building | null {
 /** Stern and bow lie end to end with the break between them, and each is entered from the break. */
 function beachBrokenHull(context: LayoutContext): Building | null {
   const { draft, site, rng } = context;
-  const stern = plannedRequest(rng, rng.pick(BROKEN_STERNS), { kind: HULL_KIND, siteId: site.id });
-  const bow = plannedRequest(rng, rng.pick(BROKEN_BOWS), { kind: HULL_KIND, siteId: site.id });
+  const stern = plannedRequest(rng, rng.pick(BROKEN_STERNS), { kind: 'ship_hull', siteId: site.id });
+  const bow = plannedRequest(rng, rng.pick(BROKEN_BOWS), { kind: 'ship_hull', siteId: site.id });
   const slew = rng.pick([-BREAK_SLEW, BREAK_SLEW]);
   const length = stern.depth + BREAK_LENGTH + bow.depth;
   const lie = findLie(context, (centre, facing) => {
@@ -173,8 +171,23 @@ function beachBrokenHull(context: LayoutContext): Building | null {
     return footprints.every((footprint) => hasRoomFor(draft, footprint)) ? footprints : null;
   });
   if (!lie) return null;
-  raiseBuilding(draft, rng, bow, lie.footprints[1]!, oppositeOf(lie.facing));
-  return raiseBuilding(draft, rng, stern, lie.footprints[0]!, lie.facing);
+  const sections = [
+    raiseBuilding(draft, rng, stern, lie.footprints[0]!, lie.facing),
+    raiseBuilding(draft, rng, bow, lie.footprints[1]!, oppositeOf(lie.facing)),
+  ] as const;
+  turnTornEndsInward(sections);
+  return sections[0];
+}
+
+/**
+ * A section's style seed says by being odd or even which of its ends is torn. The one
+ * further north or west is always even and the other odd, so the torn ends can face.
+ */
+function turnTornEndsInward(sections: readonly Building[]): void {
+  const fromNorthWest = [...sections].sort((a, b) => (a.footprint.x + a.footprint.y) - (b.footprint.x + b.footprint.y));
+  fromNorthWest.forEach((section, parity) => {
+    section.styleSeed += parity - (section.styleSeed % 2);
+  });
 }
 
 interface HullLie {

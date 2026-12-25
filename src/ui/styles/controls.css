@@ -144,3 +144,6 @@
 
 .field { width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 4px; background: rgb(0 0 0 / 0.25); color: var(--text); font: 16px/1.4 var(--sans); -webkit-user-select: text; user-select: text; }
 .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 700px) {
+  .segments:not(.segments--wrap) .segment { padding: 6px 3px; font-size: 14px; white-space: nowrap; }
+}

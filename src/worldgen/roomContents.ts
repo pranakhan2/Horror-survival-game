@@ -97,6 +97,7 @@ export const ROOM_CONTENTS: Record<RoomRole, RoomContents> = {
     curios: ['loose_boards', 'strongbox', 'trapdoor'],
   },
   // These always have a floor plan; the entries only complete the table.
+  ship_hull: { containers: [], curios: ['ship_wheel'] },
   family_home: { containers: [], curios: ['portrait'] },
   church: { containers: [], curios: ['altar_niche'] },
   lighthouse: { containers: [], curios: ['lever'] },

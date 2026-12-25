@@ -3,7 +3,7 @@
  * doors those plans show, and that there is enough in them to explore on every island.
  */
 import { describe, expect, it } from 'vitest';
-import { tileIndex } from '../src/core/grid';
+import { distance, tileIndex } from '../src/core/grid';
 import { DeviceSpot, IslandData, NoteSpot, Site, SiteKind, Terrain } from '../src/world/types';
 import { generateIsland } from '../src/worldgen';
 import * as floorPlans from '../src/worldgen/floorPlans';
@@ -125,6 +125,18 @@ describe('rooms on many islands', () => {
     for (const kind of ['church', 'lighthouse', 'shipwreck'] as const) expect(countShapes(kind), kind).toBeGreaterThanOrEqual(3);
   });
 
+  it('make the wreck of hull sections, the north or west one even and the other odd when there are two', () => {
+    const counts = new Set<number>();
+    for (const island of islands) {
+      const hulls = island.buildings.filter((building) => building.siteId === siteOf(island, 'shipwreck').id)
+        .sort((a, b) => (a.footprint.x + a.footprint.y) - (b.footprint.x + b.footprint.y));
+      expect(hulls.every((hull) => hull.kind === 'ship_hull'), island.seed).toBe(true);
+      if (hulls.length === 2) expect(hulls.map((hull) => hull.styleSeed % 2), island.seed).toEqual([0, 1]);
+      counts.add(hulls.length);
+    }
+    expect([...counts].sort()).toEqual([1, 2]);
+  });
+
   it('keep the pieces of the seal behind the story\'s doors, and nothing anyone needs before', () => {
     for (const island of islands) {
       const beforeStory = findTilesBeforeStory(island);
@@ -161,6 +173,18 @@ describe('things to look at and read on many islands', () => {
       for (const site of island.sites) expect(countAt(site.id), `${island.seed}: ${site.name}`).toBeGreaterThanOrEqual(2);
       for (const kind of ['church', 'lighthouse', 'shipwreck'] as const) expect(countAt(siteOf(island, kind).id)).toBeGreaterThanOrEqual(8);
       expect(curios.filter((curio) => curio.look === 'gravestone' && curio.siteId === island.landmarks.cemetery).length).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('never show an idol beside an altar niche', () => {
+    for (const island of islands) {
+      const niches = curiosOf(island).filter((curio) => curio.look === 'altar_niche');
+      for (const idol of curiosOf(island).filter((curio) => curio.look === 'idol')) {
+        const beside = niches.filter((niche) => niche.buildingId === idol.buildingId && distance(niche.tile, idol.tile) < 3);
+        const rooms = idol.buildingId === null ? [] : findRoomsInside(island, idol.buildingId);
+        const roomOf = ({ tile }: DeviceSpot): number => rooms.findIndex((room) => room.includes(tileIndex(island.size, tile.x, tile.y)));
+        expect(beside.filter((niche) => roomOf(niche) === roomOf(idol)), island.seed).toEqual([]);
+      }
     }
   });
 

@@ -3,9 +3,9 @@
  * the chapter locations have rooms enough, that nobody and nothing wanted early is shut
  * in, and that there are curios everywhere there should be.
  */
-import { GridPoint, tileIndex } from '../core/grid';
-import { IslandData, NoteSpot, SiteKind, Terrain } from '../world/types';
-import { CURIOS_AT_CHAPTER, CURIOS_AT_SITE, CURIOS_IN_SHELTER, CURIOUS_GRAVES } from './curios';
+import { GridPoint, distance, tileIndex } from '../core/grid';
+import { DeviceSpot, IslandData, NoteSpot, SiteKind, Terrain } from '../world/types';
+import { CURIOS_AT_CHAPTER, CURIOS_AT_SITE, CURIOS_IN_SHELTER, CURIOUS_GRAVES, TWIN_FIGURE_DISTANCE } from './curios';
 import { ORTHOGONAL_STEPS } from './draft';
 import { findReachableTiles, hasReachableNeighbour } from './repair';
 import { NOTES_AT_CHAPTER, NOTES_IN_SHELTER } from './secrets';
@@ -53,7 +53,7 @@ export function findRoomsInside(island: IslandData, buildingId: number): number[
 }
 
 export function checkRooms(island: IslandData): string[] {
-  return [...checkInnerDoors(island), ...checkRoomCounts(island), ...checkShutIn(island)];
+  return [...checkInnerDoors(island), ...checkRoomCounts(island), ...checkHulls(island), ...checkShutIn(island)];
 }
 
 function checkInnerDoors(island: IslandData): string[] {
@@ -77,6 +77,17 @@ function checkInnerDoors(island: IslandData): string[] {
     });
     if (!isClearBeside) problems.push(`something stands against ${label}`);
   });
+  return problems;
+}
+
+/** The wreck is one hull or two halves, and halves must be told apart by their style seeds to be drawn torn end to torn end. */
+function checkHulls(island: IslandData): string[] {
+  const hulls = island.buildings.filter((building) => building.kind === 'ship_hull');
+  const isAllAtWreck = hulls.every((hull) => island.sites[hull.siteId]!.kind === 'shipwreck');
+  const wreckBuildings = island.buildings.filter((building) => island.sites[building.siteId]!.kind === 'shipwreck');
+  const problems: string[] = [];
+  if (hulls.length < 1 || hulls.length > 2 || !isAllAtWreck || wreckBuildings.length !== hulls.length) problems.push('the wreck is not made of one or two hull sections');
+  if (hulls.length === 2 && hulls[0]!.styleSeed % 2 === hulls[1]!.styleSeed % 2) problems.push('both halves of the hull are torn at the same end');
   return problems;
 }
 
@@ -125,6 +136,7 @@ export function checkCurios(island: IslandData): string[] {
     problems.push(`curios: ${curios.length} is outside ${CURIO_RANGE.minimum}..${CURIO_RANGE.maximum}`);
   }
   if (curios.some((curio) => curio.look === undefined)) problems.push('a curio has no look');
+  problems.push(...checkTwinFigures(island, curios));
   const { church, lighthouse, cemetery } = island.landmarks;
   const chapterSites = [church, lighthouse, ...island.sites.filter((site) => site.kind === 'shipwreck').map(({ id }) => id), inmostShrine(island)];
   for (const site of island.sites) {
@@ -140,6 +152,19 @@ export function checkCurios(island: IslandData): string[] {
     if (notes.filter((note) => note.buildingId === buildingId).length < NOTES_IN_SHELTER) problems.push(`a survivor's home (${island.buildings[buildingId]!.kind}, ${island.buildings[buildingId]!.footprint.w} by ${island.buildings[buildingId]!.footprint.h}) has too few papers`);
   }
   return problems;
+}
+
+/** An idol beside an altar niche shows the same figure twice over. */
+function checkTwinFigures(island: IslandData, curios: readonly DeviceSpot[]): string[] {
+  const isTogether = (idol: DeviceSpot, niche: DeviceSpot): boolean => {
+    if (idol.buildingId !== niche.buildingId || distance(idol.tile, niche.tile) >= TWIN_FIGURE_DISTANCE) return false;
+    if (idol.buildingId === null) return true;
+    const tiles = [idol, niche].map(({ tile }) => tileIndex(island.size, tile.x, tile.y));
+    return findRoomsInside(island, idol.buildingId).some((room) => tiles.every((tile) => room.includes(tile)));
+  };
+  const niches = curios.filter((curio) => curio.look === 'altar_niche');
+  return curios.filter((curio) => curio.look === 'idol' && niches.some((niche) => isTogether(curio, niche)))
+    .map(({ tile }) => `the idol at ${tile.x},${tile.y} stands beside an altar niche`);
 }
 
 /** The marsh shrine that hides a piece of the seal. */

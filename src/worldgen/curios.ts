@@ -22,6 +22,9 @@ const CURIOS_AT_HOME = 4;
 /** Cairns and tide pools far from anywhere. */
 const WILD_CAIRNS = 2;
 const WILD_TIDE_POOLS = 2;
+/** An altar niche holds the same figure as an idol, so the two are kept this many tiles apart unless a wall divides them. */
+export const TWIN_FIGURE_DISTANCE = 3;
+const TWIN_FIGURES: Partial<Record<CurioLook, CurioLook>> = { idol: 'altar_niche', altar_niche: 'idol' };
 
 /** What may stand outdoors at each kind of site. */
 const OUTDOOR_CURIOS: Record<SiteKind, readonly CurioLook[]> = {
@@ -61,7 +64,7 @@ function curiosAtSite(draft: IslandDraft, rng: Rng, site: Site): void {
     && (site.kind !== 'village' || building.kind === 'tavern' || building.kind === 'shop'));
   const rooms = rng.shuffled(buildings.flatMap((building) => openRooms(draft, rng, building)));
   for (let round = 0; round < 3; round++) {
-    for (const room of rooms.filter((candidate) => curiosIn(draft, candidate) === round)) {
+    for (const room of rooms.filter((candidate) => curiosIn(draft, candidate).length === round)) {
       if (here().length >= wanted) return;
       addFittingCurio(draft, rng, room, here());
     }
@@ -83,21 +86,26 @@ function curiosInBuilding(draft: IslandDraft, rng: Rng, building: Building, want
   }
 }
 
-function curiosIn(draft: IslandDraft, room: Room): number {
+function curiosIn(draft: IslandDraft, room: Room): DeviceSpot[] {
   return draft.curios().filter((curio) => curio.buildingId === room.building.id
-    && room.area.tiles.some((tile) => tile.x === curio.tile.x && tile.y === curio.tile.y)).length;
+    && room.area.tiles.some((tile) => tile.x === curio.tile.x && tile.y === curio.tile.y));
 }
 
 /** Adds something that belongs in the room, preferably unlike anything already at the site. */
 function addFittingCurio(draft: IslandDraft, rng: Rng, room: Room, others: readonly DeviceSpot[]): boolean {
-  const looks = ROOM_CONTENTS[room.area.role].curios;
+  const looksHere = curiosIn(draft, room).map((curio) => curio.look);
+  const looks = ROOM_CONTENTS[room.area.role].curios.filter((look) => !TWIN_FIGURES[look] || !looksHere.includes(TWIN_FIGURES[look]));
+  if (looks.length === 0) return false;
   const timesUsed = (look: CurioLook): number => others.filter((curio) => curio.look === look).length;
   const fewest = Math.min(...looks.map(timesUsed));
   return room.addCurio(rng.pick(looks.filter((look) => timesUsed(look) === fewest))) !== null;
 }
 
-/** Stands a curio in the open, with the ground beside it kept free. */
-export function addOutdoorCurio(draft: IslandDraft, rng: Rng, site: Site, tile: GridPoint, look: CurioLook): void {
+/** Stands a curio in the open, with the ground beside it kept free. A figure too near its twin becomes a cairn. */
+export function addOutdoorCurio(draft: IslandDraft, rng: Rng, site: Site, tile: GridPoint, wantedLook: CurioLook): void {
+  const isTwinNear = draft.curios().some((other) => other.buildingId === null
+    && other.look === TWIN_FIGURES[wantedLook] && distance(other.tile, tile) < TWIN_FIGURE_DISTANCE);
+  const look = isTwinNear ? 'cairn' : wantedLook;
   const rotation = look === 'gravestone' ? rng.range(-0.12, 0.12) : rng.int(0, 3) * (Math.PI / 2);
   draft.addDevice({ kind: 'curio', look, tile, siteId: site.id, buildingId: null, rotation });
   keepSurroundingsClear(draft, tile);
