@@ -5,20 +5,19 @@
  *
  * Where he knows more than a person would, the comment says "KNOWS MORE".
  */
+import { ITEMS } from '../content/items';
 import { GridPoint, NEIGHBOUR_STEPS, distance, inBounds, tileIndex } from '../core/grid';
 import type { Game } from '../game/game';
-import { hasPerk } from '../sim/gameplay';
+import { findPlayerPath, hasPerk, playerWalkCost } from '../sim/gameplay';
 import { countItem } from '../sim/inventory';
-import { isWalkable } from '../sim/queries';
 import type { SurvivorState } from '../sim/types';
-import { Building, ContainerSpot, Interactable, NoteSpot, Site, Terrain } from '../world/types';
+import { Building, ContainerSpot, DeviceSpot, Interactable, NoteSpot, Site, Terrain } from '../world/types';
 import type { PlayRecorder } from './recorder';
 
 /** Tiles kept clear of the gate until there is a reason to go. Its air alone wears the mind away. */
 const RITUAL_BERTH = 8;
 
 export class Knowledge {
-  /** Containers given up on for now, with how many ways in he had when he tried. */
   /** Things that turned out to be out of reach. */
   private readonly unreachable = new Set<string>();
 
@@ -36,7 +35,7 @@ export class Knowledge {
     return this.state.discoveredSites.includes(siteId);
   }
 
-  /** Out of doors, whatever has been in view; indoors, only what is in buildings he has been in. */
+  /** Out of doors, whatever has been in view; indoors, only what is in buildings he has been in. KNOWS MORE: he need not open every room to learn which hold anything. */
   hasSeen(thing: Interactable): boolean {
     return this.isExplored(thing.tile) && (thing.buildingId === null || this.recorder.buildingsEntered.has(thing.buildingId));
   }
@@ -47,8 +46,14 @@ export class Knowledge {
    */
   containersToSearch(): ContainerSpot[] {
     return this.island.interactables.filter((thing): thing is ContainerSpot => thing.type === 'container'
-      && !this.state.interactables[thing.id]?.opened && this.hasSeen(thing) && this.canReach(`thing:${thing.id}`)
+      && (!this.state.interactables[thing.id]?.opened || this.hasLeftSomethingIn(thing)) && this.hasSeen(thing) && this.canReach(`thing:${thing.id}`)
       && !this.isNearRitual(thing.tile) && this.canOpen(thing) && !this.isPieceOfTheSeal(thing));
+  }
+
+  /** Whether something the story needs was left lying in a box he has looked into, as when a fight broke out over it. */
+  hasLeftSomethingIn(container: ContainerSpot): boolean {
+    const progress = this.state.interactables[container.id];
+    return progress?.opened === true && (progress.contents ?? []).some(({ item }) => ITEMS[item].category === 'key' || ITEMS[item].category === 'story');
   }
 
   notesToRead(): NoteSpot[] {
@@ -114,10 +119,37 @@ export class Knowledge {
     return container.guaranteed.some((stack) => stack.item === 'ritual_fragment');
   }
 
+  /** Set once everywhere else has been searched: he will go through what lies about the gate as well. */
+  daresTheGate = false;
+
   /** KNOWS MORE: he keeps clear of the gate from the first, where a person would find out what it does to him. */
   isNearRitual(tile: GridPoint): boolean {
+    if (this.daresTheGate) return false;
     const site = this.island.sites[this.island.landmarks.ritualSite]!;
     return distance(tile, site.centre) <= site.radius + RITUAL_BERTH;
+  }
+
+  /** Curios he has seen and not laid a hand on. */
+  curiosToLookAt(lookedAt: ReadonlySet<number>): DeviceSpot[] {
+    return this.island.interactables.filter((thing): thing is DeviceSpot => thing.type === 'device' && thing.kind === 'curio'
+      && !lookedAt.has(thing.id) && this.hasSeen(thing) && this.canReach(`thing:${thing.id}`)
+      && !this.isNearRitual(thing.tile) && this.isBuildingOpenTo(thing.buildingId));
+  }
+
+  /** Open ground, or a room door he could open. */
+  private canStandOn({ x, y }: GridPoint): boolean {
+    return Number.isFinite(playerWalkCost(this.game.context, x, y));
+  }
+
+  /** Having found one thing shut in behind a door that will not open, leaves whatever is in there with it until some door does. */
+  giveUpOnThing(id: number): void {
+    this.giveUpOn(`thing:${id}`);
+    const { buildingId } = this.island.interactables[id]!;
+    if (buildingId === null) return;
+    for (const other of this.island.interactables) {
+      if (other.buildingId !== buildingId || !this.canReach(`thing:${other.id}`)) continue;
+      if (!findPlayerPath(this.game.context, this.state.player.tile, other.tile, 1)) this.giveUpOn(`thing:${other.id}`);
+    }
   }
 
   giveUpOn(key: string): void {
@@ -155,7 +187,7 @@ export class Knowledge {
         const next = { x: current.x + step.x, y: current.y + step.y };
         if (!inBounds(size, next.x, next.y)) continue;
         const index = tileIndex(size, next.x, next.y);
-        if (visited[index] || !this.isExplored(next) || !isWalkable(this.game.context, next.x, next.y)) continue;
+        if (visited[index] || !this.isExplored(next) || !this.canStandOn(next)) continue;
         visited[index] = 1;
         queue.push(next);
       }
@@ -166,7 +198,7 @@ export class Knowledge {
   private bordersTheUnknown(tile: GridPoint): boolean {
     return NEIGHBOUR_STEPS.slice(0, 4).some((step) => {
       const next = { x: tile.x + step.x, y: tile.y + step.y };
-      return inBounds(this.island.size, next.x, next.y) && !this.isExplored(next) && isWalkable(this.game.context, next.x, next.y);
+      return inBounds(this.island.size, next.x, next.y) && !this.isExplored(next) && this.canStandOn(next);
     });
   }
 }

@@ -12,8 +12,8 @@ import {
 } from './humanTime';
 
 export const SEGMENT_IDS = [
-  'act_one', 'chapter:light', 'chapter:chapel', 'chapter:wreck', 'chapter:marsh', 'between_chapters', 'act_three',
-  'side:people', 'side:radio', 'side:building', 'side:exploring', 'upkeep',
+  'act_one', 'chapter:light', 'chapter:chapel', 'chapter:wreck', 'chapter:marsh', 'between_chapters', 'chapter:radio', 'dock', 'rite', 'act_three',
+  'side:stories', 'side:encounters', 'side:evidence', 'side:people', 'side:building', 'side:exploring', 'upkeep',
 ] as const;
 /** The parts of a game that time is charged to. */
 export type SegmentId = (typeof SEGMENT_IDS)[number];
@@ -21,7 +21,7 @@ export type SegmentId = (typeof SEGMENT_IDS)[number];
 export const MILESTONES = [
   'house_reached', 'shelter_made', 'study_read', 'set_out', 'first_fight_done',
   'light_started', 'light_done', 'chapel_started', 'chapel_done', 'wreck_started', 'wreck_done', 'marsh_started', 'marsh_done',
-  'all_pieces', 'seal_assembled', 'ferry_called', 'ending',
+  'mast_started', 'mast_done', 'all_pieces', 'seal_assembled', 'ferry_called', 'ending',
 ] as const;
 /** Moments worth timing. Also what `--until` accepts. */
 export type Milestone = (typeof MILESTONES)[number];
@@ -96,13 +96,19 @@ export class PlayRecorder {
   /** Called whenever something new happens, for the stuck detector. */
   onProgress: (what: string) => void = () => {};
 
+  /** Estimated seconds by a finer division than the segments: a person, an encounter. */
+  readonly details = new Map<string, number>();
   private focus: SegmentId = 'act_one';
+  private detail: string | null = null;
   private waitingFor: string | null = null;
   private lastTile: GridPoint;
   private last: { playSeconds: number; clockMinutes: number; health: number; sanity: number };
   private estimatedSoFar = 0;
   private readonly textsShown = new Set<string>();
   private journalToRead: string[] = [];
+  /** Every line of the pages that are written again and again, so that only what is new in them is read. */
+  private readonly linesRead = new Set<string>();
+  private readonly entriesRead = new Set<number>();
   private tilesSinceNews = 0;
   private exploredAtLastNews = 0;
 
@@ -125,9 +131,31 @@ export class PlayRecorder {
   }
 
   /** From now on, time belongs to this part of the game. */
-  setFocus(segment: SegmentId): void {
+  setFocus(segment: SegmentId, detail: string | null = null): void {
     this.sample();
     this.focus = segment;
+    this.detail = detail;
+  }
+
+  /** Charges whatever is done in `act` to another part of the game, and then goes back to this one. */
+  during<Result>(segment: SegmentId, detail: string | null, act: () => Result): Result {
+    const before = { focus: this.focus, detail: this.detail };
+    this.setFocus(segment, detail);
+    try {
+      return act();
+    } finally {
+      this.setFocus(before.focus, before.detail);
+    }
+  }
+
+  /** Everything he has been shown, for working things out from. */
+  textsRead(): string[] {
+    return [...this.textsShown];
+  }
+
+  private spend(seconds: number): void {
+    this.estimatedSoFar += seconds;
+    if (this.detail) this.details.set(this.detail, (this.details.get(this.detail) ?? 0) + seconds);
   }
 
   /** From now on, time is spent looking for this; null when nothing is wanting. */
@@ -140,7 +168,7 @@ export class PlayRecorder {
   charge(category: OverheadCategory, seconds: number): void {
     const tally = this.tally();
     tally.overhead[category] += seconds;
-    this.estimatedSoFar += seconds;
+    this.spend(seconds);
     if (this.waitingFor) tally.waitingOn[this.waitingFor] = (tally.waitingOn[this.waitingFor] ?? 0) + seconds;
   }
 
@@ -156,7 +184,7 @@ export class PlayRecorder {
     const tally = this.tally();
     const seconds = now.playSeconds - this.last.playSeconds;
     tally.simulatedSeconds += seconds;
-    this.estimatedSoFar += seconds;
+    this.spend(seconds);
     if (this.waitingFor) tally.waitingOn[this.waitingFor] = (tally.waitingOn[this.waitingFor] ?? 0) + seconds;
     tally.gameMinutes += now.clockMinutes - this.last.clockMinutes;
     tally.damageTaken += Math.max(0, this.last.health - now.health);
@@ -170,6 +198,20 @@ export class PlayRecorder {
   private readings(): PlayRecorder['last'] {
     const { playSeconds, clockMinutes, player } = this.game.state;
     return { playSeconds, clockMinutes, health: player.health, sanity: player.sanity };
+  }
+
+  /** An entry already read and now written again is the page of what he believes: he looks for what is new in it. */
+  private noteEntry(entryId: number): void {
+    const { text } = this.game.state.journal[entryId]!;
+    if (!this.entriesRead.has(entryId)) {
+      this.entriesRead.add(entryId);
+      for (const line of text.split('\n')) this.linesRead.add(line);
+      this.journalToRead.push(text);
+      return;
+    }
+    const lines = text.split('\n').filter((line) => line !== '' && !this.linesRead.has(line));
+    for (const line of lines) this.linesRead.add(line);
+    this.during('side:evidence', null, () => this.charge('reading', readingSeconds(lines.join(' '), this.model) * this.model.shareOfJournalRead));
   }
 
   /** Entries are written just before or just after the card that says the same, so they are looked at a moment later. */
@@ -215,11 +257,14 @@ export class PlayRecorder {
     const { model } = this;
 
     events.on('incident', ({ id, text }) => {
-      this.read(text);
+      const [kind] = id.split(':');
+      const aside: SegmentId | undefined = kind === 'encounter' || kind === 'encounter_after' ? 'side:encounters' : kind === 'evidence' ? 'side:evidence' : undefined;
+      if (aside) this.during(aside, kind === 'evidence' ? null : id.replace('_after', ''), () => this.read(text));
+      else this.read(text);
       if (id === 'night_attack') this.noteNightAttack();
     });
     events.on('noteRead', ({ text }) => { this.read(text); this.tally().notesRead++; news('reading a note'); });
-    events.on('journalWritten', ({ entryId }) => { this.journalToRead.push(state.journal[entryId]!.text); });
+    events.on('journalWritten', ({ entryId }) => this.noteEntry(entryId));
     events.on('questStarted', ({ questId }) => this.readObjective(questId));
     events.on('questAdvanced', ({ questId }) => { this.readObjective(questId); news(`advancing "${this.questTitle(questId)}"`); });
     events.on('questStarted', ({ questId }) => this.markChapter(questId, 'started'));
@@ -293,6 +338,7 @@ export class PlayRecorder {
     const templateId = this.game.state.quests.find((quest) => quest.id === questId)?.templateId;
     if (templateId === 'main:settle' && moment === 'done') this.mark('shelter_made');
     if (templateId === 'main:study' && moment === 'done') this.mark('study_read');
+    if (templateId === 'main:radio') this.mark(`mast_${moment}`);
     const chapter = (['light', 'chapel', 'wreck', 'marsh'] as const).find((id) => templateId === `chapter:${id}`);
     if (chapter) this.mark(`${chapter}_${moment}`);
   }

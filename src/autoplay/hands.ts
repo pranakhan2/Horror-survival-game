@@ -5,6 +5,7 @@
  * the intents the interface itself calls.
  */
 import type { ItemId } from '../content/ids';
+import { answerEncounter } from './choosing';
 import { GridPoint, chebyshevDistance, distance } from '../core/grid';
 import { Rng } from '../core/rng';
 import type { Game } from '../game/game';
@@ -36,6 +37,10 @@ export interface PlayerSettings {
   profile: Profile;
   ending: 'ritual_undone' | 'escaped' | 'joined_the_fog';
   timeModel: HumanTimeModel;
+  /** At the altar: the plain way, or one of those that have to be earned. Only counts for `ritual_undone`. */
+  final: FinalWay;
+  /** What he does about guardians: what suits his profile, or always the one or the other, for trying them out. */
+  guardians: 'as_he_is' | 'words' | 'fight';
   /** Seconds simulated at a time. The game itself allows no more than 0.1. */
   stepSeconds: number;
   /** Estimated hours after which a run is given up. */
@@ -43,12 +48,16 @@ export interface PlayerSettings {
   until: Milestone | null;
 }
 
+export const FINAL_WAYS = ['plain', 'name_it', 'two_voices', 'betrayer_holds', 'stay_behind'] as const;
+/** How the gate is to be shut. */
+export type FinalWay = (typeof FINAL_WAYS)[number];
+
 /** Walks are looked over this often, in seconds, for hunger, darkness and wounds. */
 const SELF_CHECK_SECONDS = 4;
 /** Attempts at one walk or one tap that get no nearer before it is given up. */
 const MOST_FRUITLESS_ATTEMPTS = 4;
-/** A single walk is given up after this long, in seconds. The island can be crossed in under three minutes. */
-const LONGEST_WALK_SECONDS = 600;
+/** A single walk is given up after this long, in seconds. */
+const LONGEST_WALK_SECONDS = 900;
 
 /** Everything that plays: the game, the books, and what the player knows and has lately tried. */
 export class AutoPlayer {
@@ -69,8 +78,35 @@ export class AutoPlayer {
   nightsWaited = 0;
   /** Favours that could not be carried further. */
   readonly favoursGivenUp = new Set<number>();
+  /** Estimated seconds spent looking for what each favour wants, by quest. */
+  readonly favourSearches = new Map<number, number>();
   /** Game minute before which someone is not asked again what they want, by person. */
   readonly askAgainAt = new Map<number, number>();
+  /** Chapters turned to for want of anything else, that could not go on either. */
+  readonly chaptersSetAside = new Set<number>();
+  /** Chapters finished, as last looked. */
+  chaptersDone = 0;
+  /** Curios he has laid a hand on. */
+  readonly curiosLookedAt = new Set<number>();
+  /** Curios that wanted something he had not got, or another hour. */
+  readonly curiosPutOff = new Set<number>();
+  /** Every puzzle he has met: how often he tried, and at which attempt he had read enough to know the answer. */
+  readonly puzzles = new Map<string, { attempts: number; workedOutAt: number | null }>();
+  readonly guardiansMet: { ground: string; way: 'words' | 'fight' }[] = [];
+  /** What he is fighting for just now, when it is something the report asks after. */
+  fightingFor: string | null = null;
+  readonly fightsThatCount: { over: string; outcome: string }[] = [];
+  /** Visits to a person, one after another, that brought nothing new of their own story. */
+  readonly emptyVisits = new Map<number, number>();
+  /** When each person was last asked to part with something, and how often they had none, by "person:item". */
+  readonly askedForGoods = new Map<string, { day: number; inVain: number }>();
+  /** Which of the endings at the altar was on offer when he stood there. */
+  finalWaysOffered: string[] = [];
+  /** Which of them he took, in order. */
+  readonly finalWaysTaken: string[] = [];
+  /** Whether he means his lamp to burn, whatever the hour; null when it is as usual. */
+  lightWish: boolean | null = null;
+  private isEncounterWaiting = false;
   /** Game minute before which sleep is not worth trying again. */
   restPostponedUntil = 0;
   /** Everything the player was ever short of, and how often. */
@@ -90,6 +126,9 @@ export class AutoPlayer {
     game.events.on('interactableUsed', ({ interactableId }) => { this.lastUsedId = interactableId; });
     game.events.on('codeLockPrompt', ({ interactableId }) => { this.lastPromptId = interactableId; });
     game.events.on('combatStarted', () => { this.fightsSoFar++; });
+    game.events.on('combatEnded', ({ outcome }) => { if (this.fightingFor) this.fightsThatCount.push({ over: this.fightingFor, outcome }); });
+    game.events.on('incident', ({ id }) => { if (id.startsWith('encounter:')) this.isEncounterWaiting = true; });
+    game.events.on('innerDoorOpened', () => this.knowledge.reconsider());
     game.events.on('levelGained', () => this.knowledge.reconsider());
     game.events.on('itemAcquired', ({ item }) => {
       if (item.endsWith('_key') || item === 'lockpick_set' || item === 'crowbar') this.knowledge.reconsider();
@@ -112,6 +151,10 @@ export class AutoPlayer {
   tick(): void {
     this.advance();
     if (this.state.combat) fightOn(this);
+    if (this.isEncounterWaiting && !this.state.combat) {
+      this.isEncounterWaiting = false;
+      answerEncounter(this);
+    }
     this.secondsSinceSelfCheck += this.settings.stepSeconds;
     if (this.secondsSinceSelfCheck < SELF_CHECK_SECONDS) return;
     this.secondsSinceSelfCheck = 0;

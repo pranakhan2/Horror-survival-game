@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_HUMAN_TIME, countWords, extraWalkingSeconds, humanTimeWith, readingSeconds } from '../src/autoplay/humanTime';
 import { playThrough } from '../src/autoplay/playthrough';
 import { PlayRecorder, addTallies, emptyTally, estimatedSeconds } from '../src/autoplay/recorder';
-import { describeSpread, spreadOf } from '../src/autoplay/report';
+import { describeSpread, markdownReport, reproduce, spreadOf } from '../src/autoplay/report';
+import { Knowledge } from '../src/autoplay/knowledge';
 import { StuckDetector } from '../src/autoplay/stuckDetector';
 import { Game } from '../src/game/game';
 
@@ -59,12 +60,37 @@ describe('the books', () => {
     expect(recorder.tally().overhead.reading - first).toBeCloseTo(DEFAULT_HUMAN_TIME.secondsPerCard);
   });
 
+  it('charges something met on the way to its own account, and then goes back', () => {
+    const recorder = new PlayRecorder(Game.startNew('books', 'wanderer'), DEFAULT_HUMAN_TIME);
+    recorder.setFocus('chapter:light');
+    recorder.during('side:encounters', 'encounter:barber', () => recorder.charge('thinking', 8));
+    recorder.charge('thinking', 1);
+    expect(recorder.currentFocus).toBe('chapter:light');
+    expect(recorder.tally('side:encounters').overhead.thinking).toBe(8);
+    expect(recorder.tally('chapter:light').overhead.thinking).toBe(1);
+    expect(recorder.details.get('encounter:barber')).toBeCloseTo(8);
+  });
+
   it('adds tallies up field by field', () => {
     const one = { ...emptyTally(), fightsWon: 2, itemsUsed: { bandage: 1 } };
     const two = { ...emptyTally(), fightsWon: 1, itemsUsed: { bandage: 2, whiskey: 1 } };
     const sum = addTallies([one, two]);
     expect(sum.fightsWon).toBe(3);
     expect(sum.itemsUsed).toEqual({ bandage: 3, whiskey: 1 });
+  });
+});
+
+describe('what he knows', () => {
+  it('remembers a box that something of the story was left in, and forgets one that was emptied of it', () => {
+    const game = Game.startNew('books', 'wanderer');
+    const knowledge = new Knowledge(game, new PlayRecorder(game, DEFAULT_HUMAN_TIME));
+    const box = game.island.interactables.find((thing) => thing.type === 'container')!;
+    if (box.type !== 'container') throw new Error('not a container');
+    expect(knowledge.hasLeftSomethingIn(box)).toBe(false);
+    game.state.interactables[box.id] = { opened: true, contents: [{ item: 'whiskey', quantity: 1 }, { item: 'journal_page', quantity: 1 }] };
+    expect(knowledge.hasLeftSomethingIn(box)).toBe(true);
+    game.state.interactables[box.id] = { opened: true, contents: [{ item: 'whiskey', quantity: 1 }] };
+    expect(knowledge.hasLeftSomethingIn(box)).toBe(false);
   });
 });
 
@@ -106,6 +132,15 @@ describe('the report', () => {
 });
 
 describe('a real game', () => {
+  it('writes down how to play itself again, and what it was dealt', () => {
+    const result = playThrough({ seed: 'play-2', profile: 'direct', difficulty: 'islander', ending: 'ritual_undone', until: 'house_reached', final: 'name_it', guardians: 'fight' });
+    expect(reproduce(result)).toBe('npm run playthrough -- --seed play-2 --profile direct --difficulty islander --ending ritual_undone --final name_it --guardians fight');
+    expect(Object.keys(result.story.tellings).sort()).toEqual(['chapel', 'light', 'marsh', 'radio', 'wreck']);
+    const report = markdownReport({ command: 'a test', timeModel: DEFAULT_HUMAN_TIME, batches: [{ title: 'one', results: [result] }], sensitivity: [] });
+    expect(report).toContain(result.story.tellings.light!);
+    expect(report).not.toMatch(/undefined|NaN/);
+  });
+
   const play = () => playThrough({ seed: 'play-1', profile: 'direct', difficulty: 'wanderer', ending: 'ritual_undone', until: 'house_reached' });
 
   it('walks from the ferry to the house by the ordinary controls, the same way every time', () => {

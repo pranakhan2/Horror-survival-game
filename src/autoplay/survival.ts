@@ -12,7 +12,7 @@ import {
 } from '../sim/gameplay';
 import { difficultyOf } from '../sim/difficulty';
 import { baseResidents, buildingAtTile, dayNumber, isNight, livingMonsters, minuteOfDay } from '../sim/queries';
-import { rest } from '../sim/story';
+import { currentObjective, rest } from '../sim/story';
 import { DAWN_MINUTE, DUSK_MINUTE } from '../sim/types';
 import type { Building } from '../world/types';
 import { bestWeapon } from './combatPolicy';
@@ -51,17 +51,20 @@ const CARRIED: Partial<Record<ItemId, number>> = {
 
 /** More than this of a thing, in the pack and at the house together, is thrown away: the stash has only so many shelves. */
 const WORTH_KEEPING: Partial<Record<ItemId, number>> = {
-  matches: 2, empty_bottle: 3, candle: 8, cloth: 15, nails: 80, scrap_metal: 20, scrap_wood: 60, salt: 20, whiskey: 3, duct_tape: 2, flare: 0, flare_gun: 0,
+  matches: 2, empty_bottle: 3, candle: 8, cloth: 15, nails: 80, scrap_metal: 30, scrap_wood: 60, salt: 20, whiskey: 3, duct_tape: 2, flare: 0, flare_gun: 0,
   tire_iron: 0, kitchen_knife: 0, boat_hook: 0, hatchet: 0, fire_axe: 0, crowbar: 1, flashlight: 1, oil_lantern: 1, torch: 0, toolbox: 1, lockpick_set: 1,
-  batteries: 6, lamp_oil: 4, canned_food: 12, preserves: 8, fresh_fish: 4, herbs: 10, wire: 8, electronics: 6, tea_tin: 4, rope: 4, bandage: 12, painkillers: 4,
-  fuse: 3, fuel_can: 3,
+  batteries: 6, lamp_oil: 8, canned_food: 12, preserves: 8, fresh_fish: 4, herbs: 10, wire: 14, electronics: 8, tea_tin: 4, rope: 4, bandage: 12, painkillers: 4,
+  fuse: 3, fuel_can: 3, laudanum: 3, medicine: 3, first_aid_kit: 4, molotov: 4, salt_ward: 8,
 };
+
+/** Turned up so often that he ends with more than he can use. */
+const HOARDED: readonly ItemId[] = ['laudanum', 'medicine', 'first_aid_kit', 'molotov'];
 
 /** Worth so little that they are left behind first when the pack is full, least useful first. */
 const CHEAPEST_FIRST: readonly ItemId[] = [
   'tire_iron', 'kitchen_knife', 'empty_bottle', 'torch', 'matches', 'fresh_fish', 'duct_tape', 'flare_gun', 'flare', 'oil_lantern', 'boat_hook',
-  'hatchet', 'crowbar', 'flashlight', 'whiskey', 'herbs', 'wire', 'candle', 'cloth', 'scrap_metal', 'lamp_oil', 'painkillers', 'batteries', 'tea_tin',
-  'electronics', 'rope', 'salt', 'canned_food', 'preserves', 'toolbox', 'fire_axe', 'nails', 'scrap_wood',
+  'hatchet', 'crowbar', 'flashlight', 'whiskey', 'tea_tin', 'painkillers', 'batteries', 'herbs', 'cloth', 'candle', 'canned_food', 'preserves', 'toolbox',
+  'fire_axe', 'scrap_metal', 'rope', 'salt', 'lamp_oil', 'wire', 'electronics', 'nails', 'scrap_wood',
 ];
 
 /** Things done on the move, without going anywhere for them. */
@@ -119,7 +122,7 @@ function consumeFirst(player: AutoPlayer, items: readonly ItemId[]): boolean {
 /** A light out of doors after dark, and none when it would be wasted. */
 function mindTheLight(player: AutoPlayer): void {
   const { state, ctx } = player;
-  const isWanted = isNight(state) && buildingAtTile(player.island, state.player.tile) < 0;
+  const isWanted = player.lightWish ?? (isNight(state) && buildingAtTile(player.island, state.player.tile) < 0);
   if (state.player.lightOn === isWanted) return;
   if (!isWanted) {
     toggleLight(ctx);
@@ -127,6 +130,12 @@ function mindTheLight(player: AutoPlayer): void {
   }
   const lights = (['flashlight', 'oil_lantern', 'torch'] as const).filter((light) => player.inPack(light) > 0);
   for (const light of lights) if (equipLight(ctx, light).ok && (state.player.lightOn || toggleLight(ctx).ok)) return;
+}
+
+/** Lights a lamp, or puts it out, and leaves it so until he has no more need of it. */
+export function setLight(player: AutoPlayer, isOn: boolean): void {
+  player.lightWish = isOn;
+  mindTheLight(player);
 }
 
 // ---------------------------------------------------------------------------
@@ -178,7 +187,9 @@ export function putThingsAway(player: AutoPlayer, except: readonly ItemId[] = []
 
 function throwAwayExcess(player: AutoPlayer, item: ItemId): void {
   if (isKeptAlways(player, item) && player.inPack(item) <= 1) return;
-  const kept = Math.max(WORTH_KEEPING[item] ?? Infinity, item === player.state.player.equippedWeapon || item === player.state.player.equippedLight ? 1 : 0);
+  // One good weapon is enough for one pair of hands.
+  const worthKeeping = WORTH_KEEPING[item] ?? (ITEMS[item].category === 'weapon' ? 0 : Infinity);
+  const kept = Math.max(worthKeeping, item === bestWeapon(player) ? 1 : 0, item === player.state.player.equippedWeapon || item === player.state.player.equippedLight ? 1 : 0);
   const excess = Math.min(player.inPack(item), player.owned(item) - kept);
   if (excess > 0 && dropItem(player.ctx, item, excess).ok) player.chargeMenu(player.time.secondsPerInventoryAction);
 }
@@ -194,9 +205,20 @@ export function lightenPack(player: AutoPlayer, slotsWanted: number): boolean {
 }
 
 function leastUsefulInPack(player: AutoPlayer): ItemId | undefined {
+  // A second gun, or more laudanum than anybody should have, goes before anything he could build with.
+  const rank = (item: ItemId): number => {
+    const isSpareGun = ITEMS[item].category === 'weapon' && CARRIED[item] === undefined && !CHEAPEST_FIRST.includes(item);
+    const isTooMuch = HOARDED.includes(item) && player.inPack(item) > CARRIED[item]!;
+    return isSpareGun || isTooMuch ? -1 : usefulness(item);
+  };
   return [...new Set(player.state.player.inventory.map((stack) => stack.item))]
-    .filter((item) => !isKeptAlways(player, item) && !['key', 'story'].includes(ITEMS[item].category))
-    .sort((a, b) => usefulness(a) - usefulness(b))[0];
+    .filter((item) => !isKeptAlways(player, item) && !isPromised(player, item) && !['key', 'story'].includes(ITEMS[item].category))
+    .sort((a, b) => rank(a) - rank(b))[0];
+}
+
+/** Whether it is what he is looking for, or the journal has it down to be brought to somebody: he will not throw it out on the way. */
+function isPromised(player: AutoPlayer, item: ItemId): boolean {
+  return item === player.lastShortage || player.state.quests.some((quest) => quest.status === 'active' && currentObjective(quest)?.item === item);
 }
 
 function lastStackOf(player: AutoPlayer, item: ItemId): number {
@@ -241,6 +263,16 @@ export function findRest(player: AutoPlayer): boolean {
   const slept = goToShelter(player) && sleep(player, hoursOfRestWanted(player));
   if (!slept) player.restPostponedUntil = player.state.clockMinutes + POSTPONE_REST_MINUTES;
   return slept;
+}
+
+/** Sleeps through to a later minute, and does not go to bed again for the rest of that night. Returns whether any sleep was had. */
+export function sleepUntil(player: AutoPlayer, minute: number): boolean {
+  const NIGHT_MINUTES = 10 * 60;
+  if (!goToShelter(player)) return false;
+  const hours = Math.floor((minute - player.state.clockMinutes) / 60);
+  if (hours < 1 || !sleep(player, Math.min(12, hours))) return false;
+  player.restPostponedUntil = minute + NIGHT_MINUTES;
+  return true;
 }
 
 function hoursOfRestWanted(player: AutoPlayer): number {

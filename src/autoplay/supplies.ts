@@ -10,7 +10,8 @@ import { ITEMS } from '../content/items';
 import { distance, inBounds } from '../core/grid';
 import { craft, isPlayerHome, takeFromStash } from '../sim/gameplay';
 import { baseSummary, buildOptions, buildStructure } from '../sim/story';
-import type { Building, ContainerSpot, NoteSpot, Site } from '../world/types';
+import type { Building, ContainerSpot, DeviceSpot, NoteSpot, Site } from '../world/types';
+import { lookAtCurio } from './curios';
 import { AutoPlayer, openContainer, use, walkTo } from './hands';
 import { goHome, lightenPack, putThingsAway } from './survival';
 
@@ -113,12 +114,19 @@ function followLead(player: AutoPlayer, lead: Lead): boolean {
 
 /** Opens a container; one that will not open is not tried again until something changes. */
 export function search(player: AutoPlayer, container: ContainerSpot): boolean {
-  if (!openContainer(player, container)) player.knowledge.giveUpOn(`thing:${container.id}`);
+  const isFinished = openContainer(player, container) && (player.state.combat !== null || !player.knowledge.hasLeftSomethingIn(container));
+  if (!isFinished) player.knowledge.giveUpOnThing(container.id);
   return true;
 }
 
 export function read(player: AutoPlayer, note: NoteSpot): boolean {
-  if (!use(player, note.id)) player.knowledge.giveUpOn(`thing:${note.id}`);
+  if (!use(player, note.id)) player.knowledge.giveUpOnThing(note.id);
+  return true;
+}
+
+/** Looks at a curio, for its own sake. */
+function examine(player: AutoPlayer, curio: DeviceSpot): boolean {
+  if (!lookAtCurio(player, curio)) player.knowledge.giveUpOnThing(curio.id);
   return true;
 }
 
@@ -168,6 +176,8 @@ export function searchSite(player: AutoPlayer, siteId: number, alsoPapers = true
   const note = alsoPapers ? nearest(player, player.knowledge.notesToRead().filter((n) => n.siteId === siteId)) : undefined;
   const lead = leads(player, (id) => id === siteId).filter((l) => l.type !== 'site').sort((a, b) => a.walk - b.walk)[0];
   if (note && (!lead || player.distanceTo(note.tile) <= lead.walk)) return read(player, note);
+  const curio = alsoPapers ? nearest(player, player.knowledge.curiosToLookAt(player.curiosLookedAt).filter((c) => c.siteId === siteId)) : undefined;
+  if (curio && (!lead || player.distanceTo(curio.tile) <= lead.walk)) return examine(player, curio);
   return lead ? followLead(player, lead) : false;
 }
 
@@ -182,7 +192,9 @@ export function lookInPassing(player: AutoPlayer): boolean {
   if (container) return search(player, container);
   if (!player.profile.searchesPlaces) return false;
   const note = nearest(player, player.knowledge.notesToRead().filter((n) => distance(n.tile, player.state.player.tile) <= reach));
-  return note ? read(player, note) : false;
+  if (note) return read(player, note);
+  const curio = nearest(player, player.knowledge.curiosToLookAt(player.curiosLookedAt).filter((c) => distance(c.tile, player.state.player.tile) <= reach));
+  return curio ? examine(player, curio) : false;
 }
 
 /** Goes to the edge of what he has seen. False when he has seen everything he can get to. */
@@ -221,12 +233,17 @@ export function canBuildNow(player: AutoPlayer, kind: StructureKind): boolean {
   return buildOptions(player.ctx).find(({ def }) => def.kind === kind)!.canBuild;
 }
 
-/** With the pack nearly full: takes it all home, and throws out what there is no room for there either. */
+/** With the pack nearly full: takes it all home if that is near, or else throws out what he can best spare. */
 export function unburden(player: AutoPlayer): boolean {
   const FEWEST_FREE_SLOTS = 2;
   const SLOTS_WANTED = 5;
+  /** Going home with a full pack is worth a walk of this many tiles, half a minute at most. */
+  const WORTH_GOING_HOME = 40;
   if (player.freeSlots >= FEWEST_FREE_SLOTS || !player.state.base.established) return false;
-  if (!isPlayerHome(player.ctx) && !goHome(player)) return false;
+  const home = player.island.buildings[player.island.familyHomeBuildingId]!;
+  const isNearHome = isPlayerHome(player.ctx) || player.distanceTo(home.door) <= WORTH_GOING_HOME;
+  if (!isNearHome) return lightenPack(player, SLOTS_WANTED);
+  if (!goHome(player)) return false;
   putThingsAway(player);
   return player.freeSlots >= FEWEST_FREE_SLOTS || lightenPack(player, SLOTS_WANTED);
 }

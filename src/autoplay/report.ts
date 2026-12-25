@@ -4,7 +4,7 @@
  * survey always writes the same report but for the time it took to compute.
  */
 import { DEFAULT_HUMAN_TIME, HumanTimeModel, OVERHEAD_CATEGORIES, totalOverhead } from './humanTime';
-import type { PlaythroughOptions, PlaythroughResult } from './playthrough';
+import type { PlaythroughResult } from './playthrough';
 import { MILESTONES, SEGMENT_IDS, SegmentId, SegmentTally, emptyTally, estimatedSeconds } from './recorder';
 
 /** Games played the same way on different seeds. */
@@ -38,7 +38,9 @@ const SECONDS_PER_HOUR = 3600;
 const SEGMENT_NAMES: Record<SegmentId, string> = {
   act_one: 'Act I: arrival to setting out', 'chapter:light': 'Chapter: the light', 'chapter:chapel': 'Chapter: the chapel', 'chapter:wreck': 'Chapter: the wreck',
   'chapter:marsh': 'Chapter: the marsh', between_chapters: 'Between chapters', act_three: 'Act III: all four pieces to the ending',
-  'side:people': 'Side: meeting people and their favours', 'side:radio': 'Side: radio and ferry', 'side:building': 'Side: building for comfort',
+  'chapter:radio': 'Chapter: the mast', dock: 'The ferry and the dock', rite: 'The rite, and joining the seal',
+  'side:stories': 'Side: people\'s own stories', 'side:encounters': 'Side: encounters', 'side:evidence': 'Side: evidence and beliefs',
+  'side:people': 'Side: meeting people and their favours', 'side:building': 'Side: building for comfort',
   'side:exploring': 'Side: searching off the road', upkeep: 'Upkeep: rest, stash, retreat',
 };
 /** The time after which a shortage is worth naming, in minutes. */
@@ -63,8 +65,9 @@ export function hoursOf(result: PlaythroughResult): number {
 }
 
 /** The command that plays exactly one game again. */
-export function reproduce(options: Pick<PlaythroughOptions, 'seed' | 'profile' | 'difficulty'> & { wantedEnding: string }): string {
-  return `npm run playthrough -- --seed ${options.seed} --profile ${options.profile} --difficulty ${options.difficulty} --ending ${options.wantedEnding}`;
+export function reproduce({ seed, profile, difficulty, wantedEnding, story }: PlaythroughResult): string {
+  const extras = [story.finalWanted === 'plain' ? '' : ` --final ${story.finalWanted}`, story.guardiansWanted === 'as_he_is' ? '' : ` --guardians ${story.guardiansWanted}`];
+  return `npm run playthrough -- --seed ${seed} --profile ${profile} --difficulty ${difficulty} --ending ${wantedEnding}${extras.join('')}`;
 }
 
 export function describeSpread(spread: Spread | null, digits = 1): string {
@@ -136,6 +139,11 @@ export function markdownReport(survey: Survey): string {
     '## What the time goes on', 'Median minutes per finished game. "Simulated" is what the game itself measured; the rest is the model of a person.', timeTable(batches),
     '## The course of a game', courseTable(batches),
     '## Each part in detail', ...batches.map(detailTable),
+    '## The chapters by telling', tellingsTable(batches),
+    '## People and encounters', peopleTables(batches),
+    '## Puzzles', puzzlesTable(batches),
+    '## Guardians and the dock', fightsTable(batches),
+    '## Ways of shutting the gate', finalsTable(batches),
     '## Where the economy runs short', shortageTable(batches),
     '## What was left at the end', leftoverTable(batches),
     '## Games that did not finish', failures(batches),
@@ -153,13 +161,17 @@ function isDefault(model: HumanTimeModel): boolean {
 
 const DIFFERENCES = [
   '- Routes come from the game\'s own path-finder, which knows the whole map, as tapping a far-off spot does for a person. Walks start only for places seen, marked on the map or named by a quest.',
+  '- He reads every paper once, remembers it word for word, and slips on a puzzle he knows the answer to three times in ten. He never tries a puzzle he has no idea about for the pleasure of it.',
+  '- He picks answers in conversations and encounters by the fall of a die, and the clock charges him the same for each.',
+  '- The time charged to a chapter is only what he spent on its steps. Boxes and papers he went through at the same places are charged to searching, and so on.',
+  '- Told in words that a curio wants a certain hour or no lamp, he understands at once.',
   '- Once at a place where somebody is hiding, or where the last of some monsters are, he goes straight to them.',
   '- He leaves a box holding a piece of the seal alone until the story sends him to it, and keeps clear of the ritual site until then.',
   '- He never forgets a box he has seen, never misreads an objective, and never puts the game down and has to pick up the thread.',
   '- Time spent looking about, reading maps and wandering is added to the estimate but does not move the island\'s clock. A person would see more nights go by than the days given here.',
-  '- He does not trade, take companions along except when a favour asks it, or read the running log and the tutorials.',
+  '- He trades only for a thing he has looked everywhere for. He does not take companions along except when a favour asks it, nor read the running log and the tutorials.',
   '- He does not avoid fights by sneaking or going round. On the harder levels this makes him worse than a careful person, so his deaths there prove little.',
-  '- He asks each person for the three favours of their own story and no more. The game goes on offering favours without end, and a person who enjoyed them could go on.',
+  '- He stops asking a person for favours after three. The game goes on offering them, and a person who enjoyed them could go on.',
 ].join('\n');
 
 function answer(batches: readonly Batch[]): string {
@@ -236,6 +248,85 @@ function detailTable({ title, results }: Batch): string {
       median((t) => t.fightsWon + t.fightsFled + t.fightsLost), median((t) => t.damageTaken), median((t) => t.sanityLost), median((t) => t.containersOpened), median((t) => t.notesRead)]];
   });
   return `### ${title}\n\n${table(['Part (medians)', 'Simulated min', 'Added min', 'Game days', 'Tiles', 'Fights', 'Damage', 'Sanity lost', 'Containers', 'Notes'], rows)}`;
+}
+
+// ---------------------------------------------------------------------------
+// The story: what was dealt, and what came of it
+// ---------------------------------------------------------------------------
+
+/** Groups things by a name, in order of name. */
+function grouped<Thing>(things: readonly Thing[], nameOf: (thing: Thing) => string): [string, Thing[]][] {
+  const groups = new Map<string, Thing[]>();
+  for (const thing of things) groups.set(nameOf(thing), [...(groups.get(nameOf(thing)) ?? []), thing]);
+  return [...groups].sort(([a], [b]) => a.localeCompare(b));
+}
+
+const everyGame = (batches: readonly Batch[]): PlaythroughResult[] => batches.flatMap((batch) => batch.results);
+
+const TELLING_MILESTONES = { light: 'light', chapel: 'chapel', wreck: 'wreck', marsh: 'marsh', radio: 'mast' } as const;
+
+/** Each telling of each chapter: how often it was dealt, begun and finished, and how long it took. */
+function tellingsTable(batches: readonly Batch[]): string {
+  const dealt = everyGame(batches).flatMap((result) => (Object.keys(TELLING_MILESTONES) as (keyof typeof TELLING_MILESTONES)[]).map((ground) => {
+    const name = TELLING_MILESTONES[ground];
+    return {
+      telling: result.story.tellings[ground] ?? 'none', seed: result.seed, minutes: estimatedSeconds(result.segments[`chapter:${ground}`] ?? emptyTally()) / 60,
+      isDone: result.milestones[`${name}_done`] !== undefined, isBegun: (result.segments[`chapter:${ground}`]?.simulatedSeconds ?? 0) > 0, isGameFinished: isFinished(result),
+    };
+  }));
+  const rows = grouped(dealt, ({ telling }) => telling).map(([telling, games]) => {
+    const begun = games.filter((game) => game.isBegun);
+    const done = begun.filter((game) => game.isDone);
+    return [telling, new Set(games.map(({ seed }) => seed)).size, begun.length, done.length, begun.filter((game) => !game.isDone && game.isGameFinished).length, describeSpread(spreadOf(done.map(({ minutes }) => minutes)), 0)];
+  });
+  return `Over every game. Minutes are what the chapter's own steps took. The mast can be left alone or left off, and so can chapters by someone who sails away.\n\n${table(['Telling', 'Seeds dealt it', 'Games that worked at it', 'Finished it', 'Not finished, though the game was', 'Minutes'], rows)}`;
+}
+
+function peopleTables(batches: readonly Batch[]): string {
+  const sociable = everyGame(batches).filter((result) => isFinished(result) && result.profile !== 'direct');
+  const roles = grouped(sociable.flatMap((result) => result.story.roles.map((role) => ({ ...role, profile: result.profile }))), ({ role }) => role).map(([role, dealt]) => {
+    const heard = dealt.filter(({ scenesPlayed }) => scenesPlayed > 0);
+    const isComplete = dealt.filter(({ outcome }) => outcome !== null).length;
+    return [role.replace(/_/g, ' '), dealt.length, heard.length, isComplete, describeSpread(spreadOf(heard.map(({ scenesPlayed }) => scenesPlayed)), 0), describeSpread(spreadOf(heard.map(({ seconds }) => seconds / 60)), 0)];
+  });
+  const met = grouped(sociable.flatMap((result) => Object.entries(result.story.encounters)), ([id]) => id);
+  const beliefs = grouped(sociable.flatMap((result) => Object.entries(result.story.beliefs)), ([subject]) => subject);
+  const count = spreadOf(sociable.map((result) => Object.keys(result.story.encounters).length));
+  return [
+    'Finished games of the typical and thorough players. The minutes are for all time spent on that person\'s account, walking there included.',
+    table(['Part in the story', 'Games', 'Any of it heard', 'Came to an outcome', 'Scenes', 'Minutes'], roles),
+    `Encounters in a game: ${describeSpread(count, 0)}; ${met.length} different ones met. Median seconds for one: ${spreadOf(met.flatMap(([, times]) => times.map(([, seconds]) => seconds)))?.median.toFixed(0) ?? 'n/a'}.`,
+    `How often "What I believe" came to a conclusion: ${beliefs.map(([subject, found]) => `${subject} ${found.filter(([, belief]) => belief !== null).length} of ${found.length}`).join('; ')}.`,
+  ].join('\n\n');
+}
+
+function puzzlesTable(batches: readonly Batch[]): string {
+  const tried = everyGame(batches).flatMap((result) => result.story.puzzles);
+  const rows = grouped(tried, ({ puzzle }) => puzzle).map(([puzzle, games]) => [
+    puzzle, games.length, games.filter(({ workedOutAt }) => workedOutAt === 1).length, games.filter(({ workedOutAt }) => workedOutAt === null).length, describeSpread(spreadOf(games.map(({ attempts }) => attempts)), 0),
+  ]);
+  return `Each is worked out from papers already read, or from the journal's hint after wrong tries; the answer is never looked up.\n\n${table(['Puzzle', 'Games', 'Known at the first attempt', 'Never worked out', 'Attempts'], rows)}`;
+}
+
+/** Every fight with a guardian or at the dock, by difficulty. */
+function fightsTable(batches: readonly Batch[]): string {
+  const fights = everyGame(batches).flatMap((result) => result.story.fightsThatCount.map((fight) => ({ ...fight, key: `${result.difficulty}: ${fight.over.replace('guardian:', 'guardian of the ')}` })));
+  const rows = grouped(fights, ({ key }) => key).map(([key, some]) => {
+    const count = (outcome: string): number => some.filter((fight) => fight.outcome === outcome).length;
+    return [key, some.length, count('victory'), count('fled'), count('defeat')];
+  });
+  const met = grouped(everyGame(batches).flatMap((result) => result.story.guardians), ({ ground }) => ground)
+    .map(([ground, some]) => `${ground} ${some.filter(({ way }) => way === 'words').length} of ${some.length}`).join(', ');
+  return `One guardian can take several fights, and nothing here was fought twice for the count. Settled some other way than by fighting: ${met || 'none'}.\n\n${table(['Fight', 'Fought', 'Won', 'Fled', 'Lost'], rows)}`;
+}
+
+function finalsTable(batches: readonly Batch[]): string {
+  const atTheAltar = everyGame(batches).filter((result) => result.story.finalWaysOffered.length > 0);
+  const ways = [...new Set(atTheAltar.flatMap((result) => result.story.finalWaysOffered))].sort();
+  const rows = ways.map((way) => [way.replace(/_/g, ' '), `${atTheAltar.filter((result) => result.story.finalWaysOffered.includes(way)).length} of ${atTheAltar.length}`,
+    atTheAltar.filter((result) => result.story.finalWaysTaken.includes(way)).length,
+    atTheAltar.filter((result) => result.story.finalWaysTaken.at(-1) === way && isFinished(result)).length]);
+  return `Over every game that came to the altar to shut the gate.\n\n${table(['Way', 'Offered', 'Taken', 'Game ended on it'], rows)}`;
 }
 
 function shortageTable(batches: readonly Batch[]): string {

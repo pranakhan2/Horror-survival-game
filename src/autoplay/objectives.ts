@@ -5,9 +5,12 @@
 import type { ItemId } from '../content/ids';
 import { chebyshevDistance, distance } from '../core/grid';
 import { baseResidents, findSurvivor, livingMonsters } from '../sim/queries';
-import { FLAGS, availableStoryChoices, chooseStoryChoice, currentObjective } from '../sim/story';
+import { FLAGS, currentObjective } from '../sim/story';
+import { currentStepId } from '../sim/story/quests/engine';
 import type { QuestObjective, QuestState } from '../sim/types';
 import type { DeviceSpot, Site } from '../world/types';
+import { choose, faceGuardian, isFacingGuardian, readChoices, take } from './choosing';
+import { lookAtCurio } from './curios';
 import { AutoPlayer, openContainer, use, wait, walkTo } from './hands';
 import { recruitSomeone, talkOrGiveUp, talkTo } from './people';
 import { build, getIntoPack, goToSite, makeOne, obtain, searchFor, searchSite } from './supplies';
@@ -108,7 +111,7 @@ function getAWayIn(player: AutoPlayer, key: ItemId | null, buildingId: number | 
 // ---------------------------------------------------------------------------
 
 function useDevice(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
-  if (step.targetId === undefined) return player.state.base.established ? sitAtDesk(player) : goHome(player);
+  if (step.targetId === undefined) return doUncounted(player, quest);
   const device = player.island.interactables[step.targetId];
   if (device?.type !== 'device') return false;
   if (device.buildingId !== null && !player.knowledge.isBuildingOpenTo(device.buildingId)) {
@@ -121,8 +124,39 @@ function useDevice(player: AutoPlayer, quest: QuestState, step: QuestObjective):
     case 'shrine': return cleanse(player, device);
     case 'ritual_altar': return standAtAltar(player, device);
     case 'ferry_ramp': return boardFerry(player, device);
+    case 'curio': return lookAtCurio(player, device);
     default: return use(player, device.id);
   }
+}
+
+/** Things to do that are not a matter of using any one device: the journal says what, in words. */
+function doUncounted(player: AutoPlayer, quest: QuestState): boolean {
+  switch (currentStepId(player.ctx, quest)) {
+    case 'enter': return goHome(player);
+    case 'open': return openLockedRoom(player);
+    case 'hold': return keepTheDock(player);
+    default: return sitAtDesk(player);
+  }
+}
+
+/** The room his uncle kept locked: its door is tried by walking through it, with the key in the pack. */
+function openLockedRoom(player: AutoPlayer): boolean {
+  const { island } = player;
+  const door = island.innerDoors.find((candidate) => candidate.buildingId === island.familyHomeBuildingId && candidate.keyItem !== null);
+  if (!door || !getIntoPack(player, door.keyItem!, 1)) return false;
+  return player.inPack(door.keyItem!) === 0 || goHome(player) && walkTo(player, door.tile);
+}
+
+/** Stands by the landing until the boat will come in, and meets whatever comes first. */
+function keepTheDock(player: AutoPlayer): boolean {
+  const { state, island } = player;
+  if (healthShare(player) < READY_HEALTH && state.clockMinutes >= player.restPostponedUntil) return findRest(player) || true;
+  const dock = island.sites[island.landmarks.ferryDock]!;
+  if (player.distanceTo(dock.centre) > dock.radius / 2 && !walkTo(player, dock.centre, 2)) return false;
+  player.fightingFor = 'dock';
+  wait(player, 10);
+  player.fightingFor = null;
+  return true;
 }
 
 /** Fetches what a device needs, one thing at a time, and then uses it. */
@@ -154,29 +188,36 @@ function cleanse(player: AutoPlayer, shrine: DeviceSpot): boolean {
   return use(player, shrine.id) && choose(player, 'cleanse_shrine');
 }
 
+/** Sits down at the desk: to look through it again, or for whichever part of the last work can be done now. */
 function sitAtDesk(player: AutoPlayer): boolean {
   const desk = player.island.interactables.find((thing) => thing.type === 'device' && thing.kind === 'uncle_desk')!;
-  return use(player, desk.id) && choose(player, 'assemble_seal');
-}
-
-/** Picks one of the decisions on offer, if it is offered. */
-function choose(player: AutoPlayer, choiceId: string): boolean {
-  const choices = availableStoryChoices(player.ctx);
-  for (const { label, description } of choices) player.recorder.read(`${label}. ${description}`);
-  if (!choices.some((choice) => choice.id === choiceId)) {
-    player.stuck.noteRefusal(choiceId, 'the choice was not offered');
-    return false;
-  }
-  const isDone = player.attempt(choiceId, chooseStoryChoice(player.ctx, choiceId));
+  if (!use(player, desk.id)) return false;
   player.advance();
-  return isDone;
+  const next = readChoices(player).find(({ id }) => id === 'prepare_rite' || id === 'assemble_seal');
+  return next === undefined || take(player, next.id);
 }
 
 function standAtAltar(player: AutoPlayer, altar: DeviceSpot): boolean {
   if (player.settings.ending === 'joined_the_fog') return giveIn(player, altar);
-  // A ward holds off what stands there. Fighting it would be the other way.
-  if (player.inPack('salt_ward') === 0) return getIntoPack(player, 'salt_ward', 1);
-  return use(player, altar.id) && choose(player, 'perform_ritual');
+  const { final } = player.settings;
+  // A ward holds off what stands there. Fighting it would be the other way, and so would telling it its own name.
+  if (final !== 'name_it' && player.inPack('salt_ward') === 0) return getIntoPack(player, 'salt_ward', 1);
+  if (!use(player, altar.id)) return false;
+  const offered = readChoices(player).map(({ id }) => id);
+  player.finalWaysOffered = [...new Set([...player.finalWaysOffered, ...offered])];
+  // While it stands there and he knows its name, the harder ways of shutting the gate wait until he has said it.
+  const isInTheWay = final !== 'plain' && offered.includes('name_it');
+  if (isInTheWay) return finishWith(player, 'name_it');
+  if (offered.includes(`gate:${final}`)) return finishWith(player, `gate:${final}`);
+  if (offered.includes('perform_ritual')) return finishWith(player, 'perform_ritual');
+  // He came to tell it its name and could not: he will need the ward after all.
+  return getIntoPack(player, 'salt_ward', 1);
+}
+
+/** Takes one of the ways at the altar, and notes it first: the game may end on it. */
+function finishWith(player: AutoPlayer, choiceId: string): boolean {
+  player.finalWaysTaken.push(choiceId);
+  return choose(player, choiceId);
 }
 
 /** Waits by the altar for his mind to go, and then finishes the hymn. */
@@ -207,14 +248,24 @@ function barHome(player: AutoPlayer): boolean {
   return goHome(player) && barTheDoor(player);
 }
 
-/** Goes where they are and stays until they are dealt with. */
+/** Goes where they are and stays until they are dealt with, or until what waits there has been answered. */
 function hunt(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
+  if (isFacingGuardian(player)) return faceGuardian(player);
+  const isGuardian = quest.templateId.startsWith('chapter:');
+  player.fightingFor = isGuardian ? quest.templateId.replace('chapter:', 'guardian:') : null;
+  const isGettingOn = huntOn(player, quest, step);
+  player.fightingFor = null;
+  return isGettingOn;
+}
+
+function huntOn(player: AutoPlayer, quest: QuestState, step: QuestObjective): boolean {
   if (healthShare(player) < READY_HEALTH && player.state.clockMinutes >= player.restPostponedUntil) return findRest(player) || true;
   const siteId = step.targetId ?? quest.markerSiteId;
   if (siteId === null) return false;
   const site = player.island.sites[siteId]!;
   if (player.distanceTo(site.centre) > site.radius && !walkTo(player, site.centre, Math.max(1, Math.floor(site.radius / 2)))) return false;
   wait(player, 3);
+  if (isFacingGuardian(player)) return true;
   const quarry = livingMonsters(player.state)
     .filter((monster) => !monster.isHallucination && monster.siteId === siteId && (step.monsterKind === undefined || monster.kind === step.monsterKind))
     .sort((a, b) => player.distanceTo(a.tile) - player.distanceTo(b.tile))[0];

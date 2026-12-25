@@ -8,6 +8,11 @@
  * Options: --seeds N | --seed name        --profile direct|typical|thorough|all
  *          --difficulty wanderer|islander|harrowed
  *          --ending ritual_undone|escaped|joined_the_fog
+ *          --final plain|name_it|two_voices|betrayer_holds|stay_behind
+ *                                         how to shut the gate, if it is offered (plain)
+ *          --guardians as_he_is|words|fight
+ *                                         how to deal with what guards the pieces (as the profile would)
+ *          --workers N                    games played side by side (as many as there are processors)
  *          --until <moment>               stop at a milestone, e.g. house_reached
  *          --max-hours N                  estimated hours after which a game is given up (60)
  *          --step seconds                 simulation step (0.1, the most the game allows)
@@ -15,30 +20,40 @@
  *          --time-file model.json         change several
  *          --json out.json   --report path.md   --no-report   --quiet
  */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { FINAL_WAYS } from '../src/autoplay/hands';
 import { BRISK_HUMAN_TIME, HumanTimeModel, UNHURRIED_HUMAN_TIME, humanTimeWith } from '../src/autoplay/humanTime';
-import { DEFAULT_MAX_HOURS, DEFAULT_STEP_SECONDS, PlaythroughOptions, playThrough } from '../src/autoplay/playthrough';
+import { DEFAULT_MAX_HOURS, DEFAULT_STEP_SECONDS, PlaythroughOptions, PlaythroughResult, playThrough } from '../src/autoplay/playthrough';
 import { PROFILE_NAMES, ProfileName } from '../src/autoplay/profiles';
-import { MILESTONES, } from '../src/autoplay/recorder';
+import { MILESTONES } from '../src/autoplay/recorder';
 import { Batch, Sensitivity, Survey, hoursOf, isFinished, markdownReport, spreadOf, terminalLine, terminalSummary } from '../src/autoplay/report';
 
 const DIFFICULTIES = ['wanderer', 'islander', 'harrowed'] as const;
 const ENDINGS = ['ritual_undone', 'escaped', 'joined_the_fog'] as const;
+const GUARDIAN_WAYS = ['as_he_is', 'words', 'fight'] as const;
 const DEFAULT_SEED_COUNT = 5;
 const DEFAULT_REPORT = 'docs/PLAYTHROUGH.md';
 
-type Way = Pick<PlaythroughOptions, 'profile' | 'difficulty' | 'ending'> & { seeds: number };
+type Way = Pick<PlaythroughOptions, 'profile' | 'difficulty' | 'ending' | 'final' | 'guardians'> & { seeds: number };
 
 /** What `--full` plays. */
 const FULL_SURVEY: readonly Way[] = [
   { profile: 'direct', difficulty: 'wanderer', ending: 'ritual_undone', seeds: 20 },
   { profile: 'typical', difficulty: 'wanderer', ending: 'ritual_undone', seeds: 20 },
   { profile: 'thorough', difficulty: 'wanderer', ending: 'ritual_undone', seeds: 20 },
-  { profile: 'typical', difficulty: 'wanderer', ending: 'escaped', seeds: 10 },
+  { profile: 'typical', difficulty: 'wanderer', ending: 'escaped', seeds: 15 },
   { profile: 'typical', difficulty: 'wanderer', ending: 'joined_the_fog', seeds: 5 },
   { profile: 'typical', difficulty: 'islander', ending: 'ritual_undone', seeds: 10 },
   { profile: 'typical', difficulty: 'harrowed', ending: 'ritual_undone', seeds: 10 },
+  { profile: 'typical', difficulty: 'islander', ending: 'escaped', seeds: 10 },
+  { profile: 'typical', difficulty: 'islander', ending: 'ritual_undone', guardians: 'fight', seeds: 10 },
+  { profile: 'thorough', difficulty: 'wanderer', ending: 'ritual_undone', final: 'name_it', seeds: 10 },
+  { profile: 'thorough', difficulty: 'wanderer', ending: 'ritual_undone', final: 'two_voices', seeds: 5 },
+  { profile: 'thorough', difficulty: 'wanderer', ending: 'ritual_undone', final: 'betrayer_holds', seeds: 5 },
+  { profile: 'thorough', difficulty: 'wanderer', ending: 'ritual_undone', final: 'stay_behind', seeds: 5 },
 ];
 
 interface Arguments {
@@ -50,6 +65,7 @@ interface Arguments {
   until: PlaythroughOptions['until'];
   jsonPath: string | null;
   reportPath: string | null;
+  workers: number;
   isQuiet: boolean;
   isFull: boolean;
 }
@@ -67,7 +83,7 @@ function readArguments(words: readonly string[]): Arguments {
       const [key, number] = value.split('=');
       timeChanges[key!] = Number(number);
     } else if (name === 'time-file') Object.assign(timeChanges, JSON.parse(readFileSync(value, 'utf8')));
-    else if (['seeds', 'seed', 'profile', 'difficulty', 'ending', 'until', 'max-hours', 'step', 'json', 'report'].includes(name)) values.set(name, value);
+    else if (['seeds', 'seed', 'profile', 'difficulty', 'ending', 'until', 'max-hours', 'step', 'json', 'report', 'final', 'guardians', 'workers'].includes(name)) values.set(name, value);
     else throw new Error(`There is no option --${name}`);
   }
   const seeds = positive(values.get('seeds'), DEFAULT_SEED_COUNT, '--seeds');
@@ -75,11 +91,13 @@ function readArguments(words: readonly string[]): Arguments {
   const profiles: readonly ProfileName[] = profile === 'all' ? PROFILE_NAMES : [oneOf(PROFILE_NAMES, profile, '--profile')];
   const difficulty = oneOf(DIFFICULTIES, values.get('difficulty') ?? 'wanderer', '--difficulty');
   const ending = oneOf(ENDINGS, values.get('ending') ?? 'ritual_undone', '--ending');
+  const final = oneOf(FINAL_WAYS, values.get('final') ?? 'plain', '--final');
+  const guardians = oneOf(GUARDIAN_WAYS, values.get('guardians') ?? 'as_he_is', '--guardians');
   const seed = values.get('seed');
   const until = values.get('until');
   const isPartial = seed !== undefined || until !== undefined;
   return {
-    ways: flags.has('full') ? [...FULL_SURVEY] : profiles.map((name) => ({ profile: name, difficulty, ending, seeds })),
+    ways: flags.has('full') ? [...FULL_SURVEY] : profiles.map((name) => ({ profile: name, difficulty, ending, final, guardians, seeds })),
     seedNames: seed === undefined ? null : [seed],
     timeModel: humanTimeWith(timeChanges),
     stepSeconds: positive(values.get('step'), DEFAULT_STEP_SECONDS, '--step'),
@@ -88,6 +106,7 @@ function readArguments(words: readonly string[]): Arguments {
     jsonPath: values.get('json') ?? null,
     // One game, or part of one, is no survey: it does not replace the report unless asked to.
     reportPath: flags.has('no-report') ? null : values.get('report') ?? (isPartial ? null : DEFAULT_REPORT),
+    workers: positive(values.get('workers'), availableParallelism(), '--workers'),
     isQuiet: flags.has('quiet'), isFull: flags.has('full'),
   };
 }
@@ -104,43 +123,95 @@ function oneOf<Choice extends string>(choices: readonly Choice[], value: string,
   return found;
 }
 
-function play(way: Way, options: Arguments, timeModel: HumanTimeModel, isQuiet: boolean): Batch {
+/** The games one way of playing comes to. */
+function gamesOf(way: Way, options: Arguments, timeModel: HumanTimeModel): PlaythroughOptions[] {
   const names = options.seedNames ?? Array.from({ length: way.seeds }, (_, index) => `play-${index + 1}`);
-  const results = names.map((seed) => {
-    const { profile, difficulty, ending } = way;
-    const result = playThrough({ seed, profile, difficulty, ending, timeModel, stepSeconds: options.stepSeconds, maxHours: options.maxHours, until: options.until });
-    if (!isQuiet) console.log(terminalLine(result));
-    return result;
-  });
-  return { title: titleOf(way), results };
+  const { seeds: _, ...how } = way;
+  return names.map((seed) => ({ ...how, seed, timeModel, stepSeconds: options.stepSeconds, maxHours: options.maxHours, until: options.until ?? null }));
 }
 
-function titleOf({ profile, difficulty, ending }: Way): string {
-  const asides = [...(difficulty === 'wanderer' ? [] : [difficulty]), ...(ending === 'ritual_undone' ? [] : [ending.replace(/_/g, ' ')])];
+/** Plays every way of playing, several games at once, and sorts the results back into batches. */
+async function playAll(ways: readonly { way: Way; timeModel: HumanTimeModel }[], options: Arguments): Promise<Batch[]> {
+  const games = ways.map(({ way, timeModel }) => gamesOf(way, options, timeModel));
+  const results = await playSideBySide(games.flat(), options);
+  let next = 0;
+  return ways.map(({ way }, index) => ({ title: titleOf(way), results: results.slice(next, (next += games[index]!.length)) }));
+}
+
+async function playSideBySide(games: readonly PlaythroughOptions[], { workers, isQuiet }: Arguments): Promise<PlaythroughResult[]> {
+  const results: PlaythroughResult[] = [];
+  const finish = (index: number, result: PlaythroughResult): void => {
+    results[index] = result;
+    if (!isQuiet) console.log(terminalLine(result));
+  };
+  if (games.length === 1 || workers === 1) {
+    games.forEach((game, index) => finish(index, playThrough(game)));
+    return results;
+  }
+  const folder = mkdtempSync(join(tmpdir(), 'playthrough-'));
+  let next = 0;
+  const work = async (): Promise<void> => {
+    while (next < games.length) {
+      const index = next++;
+      finish(index, await playElsewhere(games[index]!, join(folder, `${index}.json`)));
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(workers, games.length) }, work));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+  return results;
+}
+
+/** Plays one game in a process of its own, which leaves the result where the instructions were. */
+async function playElsewhere(game: PlaythroughOptions, path: string): Promise<PlaythroughResult> {
+  writeFileSync(path, JSON.stringify(game));
+  const code = await new Promise<number | null>((done, fail) => {
+    spawn('npx', ['vite-node', 'tools/playthrough.ts', ONE_GAME, path], { stdio: ['ignore', 'ignore', 'inherit'] }).on('error', fail).on('close', done);
+  });
+  if (code !== 0) throw new Error(`The game on seed ${game.seed} could not be played: its process ended with ${code}`);
+  return JSON.parse(readFileSync(path, 'utf8')) as PlaythroughResult;
+}
+
+/** Said to a process that is to play a single game and nothing more. */
+const ONE_GAME = '--one-game';
+
+function titleOf({ profile, difficulty, ending, final = 'plain', guardians = 'as_he_is' }: Way): string {
+  const asides = [
+    ...(difficulty === 'wanderer' ? [] : [difficulty]), ...(ending === 'ritual_undone' ? [] : [ending.replace(/_/g, ' ')]),
+    ...(final === 'plain' ? [] : [final.replace(/_/g, ' ')]), ...(guardians === 'as_he_is' ? [] : [`guardians: ${guardians}`]),
+  ];
   return asides.length === 0 ? profile : `${profile} (${asides.join(', ')})`;
 }
 
 /** Plays the plain games again with a quicker and a slower person's constants. */
-function measureSensitivity(ways: readonly Way[], batches: readonly Batch[], options: Arguments): Sensitivity[] {
+async function measureSensitivity(ways: readonly Way[], batches: readonly Batch[], options: Arguments): Promise<Sensitivity[]> {
   const hours = (batch: Batch) => spreadOf(batch.results.filter(isFinished).map(hoursOf));
-  return ways.flatMap((way, index) => (way.difficulty !== 'wanderer' || way.ending !== 'ritual_undone' ? [] : [{
-    profile: way.profile,
-    brisk: hours(play(way, options, BRISK_HUMAN_TIME, true)), usual: hours(batches[index]!), unhurried: hours(play(way, options, UNHURRIED_HUMAN_TIME, true)),
-  }]));
+  const plain = ways.flatMap((way, index) => (titleOf(way) === way.profile ? [{ way, usual: batches[index]! }] : []));
+  const again = (timeModel: HumanTimeModel) => playAll(plain.map(({ way }) => ({ way, timeModel })), { ...options, isQuiet: true });
+  const brisk = await again(BRISK_HUMAN_TIME);
+  const unhurried = await again(UNHURRIED_HUMAN_TIME);
+  return plain.map(({ way, usual }, index) => ({ profile: way.profile, brisk: hours(brisk[index]!), usual: hours(usual), unhurried: hours(unhurried[index]!) }));
 }
 
 /** Where the results were written is nobody else's business, and no part of how to get them again. */
 function withoutOutputOptions(words: readonly string[]): string[] {
-  const takesPath = (word: string | undefined): boolean => word === '--json' || word === '--report';
+  const takesPath = (word: string | undefined): boolean => word === '--json' || word === '--report' || word === '--workers';
   return words.filter((word, index) => !takesPath(word) && !takesPath(words[index - 1]) && word !== '--quiet');
 }
 
-function main(): void {
+async function main(): Promise<void> {
+  if (process.argv[2] === ONE_GAME) {
+    const path = process.argv[3]!;
+    writeFileSync(path, JSON.stringify(playThrough(JSON.parse(readFileSync(path, 'utf8')) as PlaythroughOptions)));
+    return;
+  }
   const options = readArguments(process.argv.slice(2));
-  const batches = options.ways.map((way) => play(way, options, options.timeModel, options.isQuiet));
+  const batches = await playAll(options.ways.map((way) => ({ way, timeModel: options.timeModel })), options);
   const survey: Survey = {
     command: ['npm run playthrough --', ...withoutOutputOptions(process.argv.slice(2))].join(' '),
-    timeModel: options.timeModel, batches, sensitivity: options.isFull ? measureSensitivity(options.ways, batches, options) : [],
+    timeModel: options.timeModel, batches, sensitivity: options.isFull ? await measureSensitivity(options.ways, batches, options) : [],
   };
   console.log(terminalSummary(survey));
   if (options.seedNames) {
@@ -156,9 +227,7 @@ function main(): void {
   }
 }
 
-try {
-  main();
-} catch (problem) {
+main().catch((problem: unknown) => {
   console.error(problem instanceof Error ? problem.message : String(problem));
   process.exitCode = 1;
-}
+});

@@ -5,11 +5,14 @@
  */
 import { CHAPTER_IDS } from '../content/text/chapterText';
 import { FLAGS, currentObjective } from '../sim/story';
+import { currentStepId } from '../sim/story/quests/engine';
+import { faceGuardian, isFacingGuardian } from './choosing';
 import type { QuestState } from '../sim/types';
 import { AutoPlayer, wait } from './hands';
 import { giveIn, meetTheNearest, pursueQuest } from './objectives';
-import { askForFavour, mayWantSomething, recruitSomeone, setPeopleToWork } from './people';
+import { barterFor, callOn, mayWantSomething, recruitSomeone, setPeopleToWork } from './people';
 import type { SegmentId } from './recorder';
+import { mayHaveMoreToSay } from './stories';
 import { build, canBuildNow, explore, goToSite, lookInPassing, searchFor, searchSite, unburden } from './supplies';
 import { findRest, goHome, needsRest, sleep } from './survival';
 
@@ -21,6 +24,11 @@ export function takeNextStep(player: AutoPlayer): boolean {
   player.stuck.noteDecision();
   const story = segmentOfStory(player);
   setPeopleToWork(player);
+  noteNewPieces(player);
+  if (isFacingGuardian(player)) {
+    player.recorder.setFocus(story);
+    if (faceGuardian(player)) return true;
+  }
   if (needsRest(player)) {
     player.recorder.setFocus('upkeep');
     if (findRest(player)) return true;
@@ -34,7 +42,33 @@ export function takeNextStep(player: AutoPlayer): boolean {
   if (followStory(player)) return true;
   // The way is blocked: somewhere on the island there may be what is wanted.
   player.recorder.setFocus(story === 'act_one' ? story : 'side:exploring');
-  return searchFor(player) || waitForScavengers(player);
+  return searchFor(player) || tryTheGate(player) || turnToAnotherChapter(player) || waitForScavengers(player);
+}
+
+/** With everywhere else searched, there is still the place he has kept away from. */
+function tryTheGate(player: AutoPlayer): boolean {
+  if (player.knowledge.daresTheGate) return false;
+  player.knowledge.daresTheGate = true;
+  return searchFor(player);
+}
+
+/** What he follows cannot go on for want of something, but a piece of the seal may still be had, and other places opened by it. */
+function turnToAnotherChapter(player: AutoPlayer): boolean {
+  const following = questToFollow(player);
+  const other = CHAPTER_IDS.flatMap((id) => activeStoryQuest(player, `chapter:${id}`) ?? [])
+    .find((quest) => quest !== following && !player.chaptersSetAside.has(quest.id));
+  if (!other) return false;
+  player.recorder.setFocus(other.templateId as SegmentId);
+  if (!pursueQuest(player, other)) player.chaptersSetAside.add(other.id);
+  return true;
+}
+
+/** With another piece in hand, people have more to say. */
+function noteNewPieces(player: AutoPlayer): void {
+  const chaptersDone = player.state.quests.filter((quest) => quest.templateId.startsWith('chapter:') && quest.status === 'completed').length;
+  if (chaptersDone === player.chaptersDone) return;
+  player.chaptersDone = chaptersDone;
+  player.emptyVisits.clear();
 }
 
 /** With the island picked clean, sleeps a night at the house and sees what the others have brought in. */
@@ -42,6 +76,7 @@ function waitForScavengers(player: AutoPlayer): boolean {
   const MOST_NIGHTS_WAITED = 60;
   const NIGHT_HOURS = 12;
   const { state } = player;
+  if (player.lastShortage && player.state.base.established && barterFor(player, player.lastShortage)) return true;
   // Nobody but a mechanic ever brings home the insides of a radio.
   const needsMechanic = player.lastShortage === 'electronics' && !state.survivors.some((s) => s.status === 'resident' && s.profession === 'mechanic');
   if (needsMechanic && state.base.established && recruitSomeone(player, 'mechanic')) return true;
@@ -86,11 +121,18 @@ function questToFollow(player: AutoPlayer): QuestState | undefined {
 function segmentOfStory(player: AutoPlayer): SegmentId {
   const stage = player.state.storyteller.mainStoryStage;
   if (stage === 'arrival' || stage === 'homecoming' || stage === 'the_study') return 'act_one';
-  if (stage === 'the_choice' || stage === 'ended') return 'act_three';
   const quest = questToFollow(player);
-  if (quest?.templateId === 'main:radio' || quest?.templateId === 'main:ferry') return 'side:radio';
+  if (quest?.templateId === 'main:radio') return 'chapter:radio';
+  if (quest?.templateId === 'main:ferry') return 'dock';
+  if (stage === 'the_choice' || stage === 'ended') return isPreparingRite(player, quest) ? 'rite' : 'act_three';
   const chapter = CHAPTER_IDS.find((id) => quest?.templateId === `chapter:${id}`);
   return chapter ? `chapter:${chapter}` : 'between_chapters';
+}
+
+/** Gathering what the rite wants, making it ready, and joining the pieces. */
+function isPreparingRite(player: AutoPlayer, quest: QuestState | undefined): boolean {
+  const step = quest?.templateId === 'main:seal' ? currentStepId(player.ctx, quest) : null;
+  return step !== null && (step.startsWith('need_') || step === 'rite' || step === 'join');
 }
 
 function followStory(player: AutoPlayer): boolean {
@@ -113,6 +155,9 @@ function followStory(player: AutoPlayer): boolean {
 /** Anything this player does besides the story. Returns whether he did something. */
 function takeDetour(player: AutoPlayer, story: SegmentId): boolean {
   const { profile, recorder, state } = player;
+  // Nothing calls him away from the landing while the boat is standing off.
+  const quest = questToFollow(player);
+  if (story === 'dock' && quest && currentStepId(player.ctx, quest) === 'hold') return false;
   if (story !== 'act_one') recorder.setFocus('side:people');
   if (meetTheNearest(player)) return true;
   if (profile.searchesPlaces) {
@@ -123,7 +168,6 @@ function takeDetour(player: AutoPlayer, story: SegmentId): boolean {
   if (!state.base.established || story === 'act_one') return false;
   recorder.setFocus('side:building');
   if (buildComforts(player)) return true;
-  recorder.setFocus('side:people');
   if (doFavours(player)) return true;
   return profile.leavesNothingUndone && finishTheIsland(player, story);
 }
@@ -139,31 +183,69 @@ function buildComforts(player: AutoPlayer): boolean {
   return ready !== undefined && build(player, ready);
 }
 
+/** Smaller parts of the main story that nobody is made to follow. */
+const ASIDES: readonly string[] = ['main:cellar', 'main:grave'];
+
+/** Whether a quest is something to be done on the side, by someone who does such things. */
+function isOnTheSide(quest: QuestState): boolean {
+  if (ASIDES.includes(quest.templateId)) return !quest.isMainStory;
+  return !quest.templateId.startsWith('main:') && !quest.templateId.startsWith('chapter:');
+}
+
+/** How far this kind of player would go out of his way for it (tiles). */
+function worthWalking({ profile }: AutoPlayer, quest: QuestState): number {
+  if (quest.templateId === 'missing_resident') return Infinity;
+  return ASIDES.includes(quest.templateId) || quest.templateId.startsWith('errand:') ? profile.walkForStories : profile.walkForFavours;
+}
+
+function focusOn(player: AutoPlayer, quest: QuestState): void {
+  if (ASIDES.includes(quest.templateId)) player.recorder.setFocus('between_chapters');
+  else if (quest.templateId.startsWith('errand:')) player.recorder.setFocus('side:stories', `person:${quest.giverSurvivorId}`);
+  else player.recorder.setFocus('side:people');
+}
+
+function lacksWhatIsAsked(player: AutoPlayer, quest: QuestState): boolean {
+  const step = currentObjective(quest);
+  return step?.item !== undefined && player.owned(step.item) < step.count;
+}
+
+/** Whether he has looked long enough for what a favour wants, and will take it up again if the thing turns up. */
+function isOnlyWatchingFor(player: AutoPlayer, quest: QuestState): boolean {
+  return lacksWhatIsAsked(player, quest) && (player.favourSearches.get(quest.id) ?? 0) >= player.profile.patienceForFavours * 60;
+}
+
 function doFavours(player: AutoPlayer): boolean {
   const { profile, state } = player;
   if (profile.mostFavours === 0) return false;
   const walkTo = (siteId: number | null): number => (siteId === null ? 0 : player.distanceTo(player.island.sites[siteId]!.centre));
+  // Someone of his own household is looked for however far off they are, and before anything else.
   const favour = state.quests
-    .filter((quest) => quest.status === 'active' && !quest.templateId.startsWith('main:') && !quest.templateId.startsWith('chapter:'))
-    .filter((quest) => currentObjective(quest) !== undefined && !player.favoursGivenUp.has(quest.id))
+    .filter((quest) => quest.status === 'active' && isOnTheSide(quest))
+    .filter((quest) => currentObjective(quest) !== undefined && !player.favoursGivenUp.has(quest.id) && !isOnlyWatchingFor(player, quest) && walkTo(quest.markerSiteId) <= worthWalking(player, quest))
     .sort((a, b) => Number(b.templateId === 'missing_resident') - Number(a.templateId === 'missing_resident') || walkTo(a.markerSiteId) - walkTo(b.markerSiteId))[0];
-  // Someone of his own household is looked for however far off they are.
-  if (favour && (favour.templateId === 'missing_resident' || walkTo(favour.markerSiteId) <= profile.walkForFavours)) {
+  if (favour) {
+    focusOn(player, favour);
+    const before = player.recorder.estimatedSeconds;
+    const isLacking = lacksWhatIsAsked(player, favour);
     if (!pursueQuest(player, favour)) player.favoursGivenUp.add(favour.id);
+    if (isLacking) player.favourSearches.set(favour.id, (player.favourSearches.get(favour.id) ?? 0) + player.recorder.estimatedSeconds - before);
     return true;
   }
   return askAround(player);
 }
 
+/** Calls on the nearest person who may want something done, or have more of their own story to tell. */
 function askAround(player: AutoPlayer): boolean {
   const { clockMinutes, survivors } = player.state;
+  const { walkForFavours, walkForStories } = player.profile;
   const person = survivors
-    .filter((s) => mayWantSomething(player, s) && player.knowledge.isWhereaboutsKnown(s) && player.knowledge.canReach(`person:${s.id}`))
-    .filter((s) => clockMinutes >= (player.askAgainAt.get(s.id) ?? 0) && player.distanceTo(s.tile) <= player.profile.walkForFavours)
+    .filter((s) => player.knowledge.isWhereaboutsKnown(s) && player.knowledge.canReach(`person:${s.id}`) && clockMinutes >= (player.askAgainAt.get(s.id) ?? 0))
+    .filter((s) => (mayWantSomething(player, s) && player.distanceTo(s.tile) <= walkForFavours) || (mayHaveMoreToSay(player, s) && player.distanceTo(s.tile) <= walkForStories))
     .sort((a, b) => player.distanceTo(a.tile) - player.distanceTo(b.tile))[0];
   if (!person) return false;
   player.askAgainAt.set(person.id, clockMinutes + ASK_AGAIN_MINUTES);
-  askForFavour(player, person.id);
+  player.recorder.setFocus(mayWantSomething(player, person) ? 'side:people' : 'side:stories', `person:${person.id}`);
+  callOn(player, person.id, mayWantSomething(player, person));
   return true;
 }
 
@@ -181,7 +263,7 @@ function finishTheIsland(player: AutoPlayer, story: SegmentId): boolean {
   recorder.setFocus('side:building');
   const missing = player.profile.comforts.find((kind) => !state.base.structures.some((structure) => structure.kind === kind));
   if (missing && build(player, missing)) return true;
-  recorder.setFocus('side:radio');
-  const radio = activeStoryQuest(player, 'main:radio') ?? activeStoryQuest(player, 'main:grave');
-  return radio !== undefined && pursueQuest(player, radio);
+  recorder.setFocus('chapter:radio');
+  const mast = activeStoryQuest(player, 'main:radio');
+  return mast !== undefined && pursueQuest(player, mast);
 }

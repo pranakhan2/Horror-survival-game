@@ -5,7 +5,9 @@ import type { ItemId, StructureKind } from '../content/ids';
 import { distance } from '../core/grid';
 import { Game } from '../game/game';
 import type { DifficultyLevel } from '../sim/difficulty';
-import { baseResidents, findWalkingPath, livingMonsters } from '../sim/queries';
+import { findPlayerPath } from '../sim/gameplay';
+import { baseResidents, livingMonsters } from '../sim/queries';
+import { debugStoryTruth } from '../sim/story';
 import type { GameState } from '../sim/types';
 import { leadingQuest, takeNextStep } from './decisions';
 import { AutoPlayer, PlayerSettings, StopPlaying, StopReason, wait } from './hands';
@@ -26,6 +28,8 @@ export interface PlaythroughOptions {
   stepSeconds?: number;
   maxHours?: number;
   until?: Milestone | null;
+  final?: PlayerSettings['final'];
+  guardians?: PlayerSettings['guardians'];
 }
 
 /** Where a game stood when it had to be given up. */
@@ -72,10 +76,35 @@ export interface PlaythroughResult {
   containersInAll: number;
   notesUnread: number;
   sitesUnvisited: string[];
+  story: StoryRecord;
   /** Pages of the uncle's diary, which the story needs, that lie well outside the place the quest marks for them. */
   strayPages: number;
   /** Real seconds of computing. Not part of the game's own account, and different every time. */
   wallSeconds: number;
+}
+
+/** What the game was dealt, looked up only when play was over, and how much of it the player came to. */
+export interface StoryRecord {
+  truth: Record<string, string>;
+  /** Chapter to telling. */
+  tellings: Record<string, string>;
+  roles: { role: string; scenesPlayed: number; outcome: string | null; seconds: number }[];
+  /** By encounter: estimated seconds it took. Only those met. */
+  encounters: Record<string, number>;
+  /** What the journal's page of beliefs came to say, by subject; null where it stayed unsure. */
+  beliefs: Record<string, string | null>;
+  puzzles: { puzzle: string; attempts: number; workedOutAt: number | null }[];
+  guardians: { ground: string; way: 'words' | 'fight' }[];
+  /** Fights with guardians that were fought, and fights at the dock. */
+  fightsThatCount: { over: string; outcome: string }[];
+  curiosLookedAt: number;
+  curiosInAll: number;
+  /** Which way the gate was meant to be shut, and which were offered at the altar. */
+  finalWanted: string;
+  finalWaysOffered: string[];
+  finalWaysTaken: string[];
+  /** How he had been told to deal with guardians. */
+  guardiansWanted: string;
 }
 
 /** Plays a game through. Never throws on account of the game: a crash is one of the outcomes. */
@@ -89,6 +118,8 @@ export function playThrough(options: PlaythroughOptions): PlaythroughResult {
     stepSeconds: options.stepSeconds ?? DEFAULT_STEP_SECONDS,
     maxHours: options.maxHours ?? DEFAULT_MAX_HOURS,
     until: options.until ?? null,
+    final: options.final ?? 'plain',
+    guardians: options.guardians ?? 'as_he_is',
   });
   const outcome = playUntilStopped(player);
   player.recorder.sample();
@@ -140,7 +171,27 @@ function describe(player: AutoPlayer, options: PlaythroughOptions, outcome: Play
     containersUnopened: containers.filter((thing) => !state.interactables[thing.id]?.opened).length, containersInAll: containers.length,
     notesUnread: island.interactables.filter((thing) => thing.type === 'note' && !state.interactables[thing.id]?.read).length,
     sitesUnvisited: island.sites.filter((site) => !recorder.sitesVisited.has(site.id)).map((site) => site.name),
-    strayPages: countStrayPages(player), wallSeconds,
+    story: recordStory(player), strayPages: countStrayPages(player), wallSeconds,
+  };
+}
+
+/** REPORTING ONLY: the one place that asks the game what it dealt, after the last move has been made. */
+function recordStory(player: AutoPlayer): StoryRecord {
+  const { state, recorder, island } = player;
+  const { truth, cast, chapters, encounters, beliefs } = debugStoryTruth(player.ctx);
+  const secondsOf = (key: string): number => recorder.details.get(key) ?? 0;
+  const idOf = (name: string): number => state.survivors.find((survivor) => survivor.name === name)?.id ?? -1;
+  return {
+    truth: { ...truth },
+    tellings: Object.fromEntries(chapters.map(({ ground, variant }) => [ground, variant])),
+    roles: cast.map(({ role, name, scenesPlayed, outcome }) => ({ role, scenesPlayed, outcome, seconds: secondsOf(`person:${idOf(name)}`) })),
+    encounters: Object.fromEntries(encounters.filter(({ met }) => met).map(({ id }) => [id, secondsOf(`encounter:${id}`)])),
+    beliefs: { ...beliefs },
+    puzzles: [...player.puzzles].map(([puzzle, record]) => ({ puzzle, ...record })),
+    guardians: [...player.guardiansMet], fightsThatCount: [...player.fightsThatCount],
+    curiosLookedAt: player.curiosLookedAt.size,
+    curiosInAll: island.interactables.filter((thing) => thing.type === 'device' && thing.kind === 'curio').length,
+    finalWanted: player.settings.final, finalWaysOffered: player.finalWaysOffered, finalWaysTaken: player.finalWaysTaken, guardiansWanted: player.settings.guardians,
   };
 }
 
@@ -175,7 +226,7 @@ function describeImpasse(player: AutoPlayer): Impasse {
 function suspect(player: AutoPlayer): string {
   const { ctx, state, island } = player;
   const canWalkTo = (tile: { x: number; y: number }): boolean =>
-    findWalkingPath(ctx, state.player.tile, tile, { stopWithin: 1, maxExpansions: island.size * island.size }) !== null;
+    findPlayerPath(ctx, state.player.tile, tile, 1) !== null;
   for (const quest of state.quests.filter((candidate) => candidate.status === 'active')) {
     const step = quest.objectives.find((objective) => !objective.hidden && !objective.done);
     if (step?.kind !== 'kill_monsters') continue;

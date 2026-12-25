@@ -15,7 +15,7 @@ export interface StuckLimits {
 }
 
 export const DEFAULT_STUCK_LIMITS: Readonly<StuckLimits> = {
-  playSeconds: 40 * 60,
+  playSeconds: 60 * 60,
   gameMinutes: 6 * 24 * 60,
   refusals: 40,
   decisions: 1500,
